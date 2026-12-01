@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.01-0920';
+const VERSAO = '2026.12.01-0925';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -2326,6 +2326,9 @@ async function dadosLote(lote) {
     q(sb.from('notas_fiscais').select('parceiro_id,numero,arquivo_path,status,valor,tipo,adiantamento_id,anexos').eq('competencia_id', lote.competencia_id).in('parceiro_id', ids).in('status', ['recebida', 'conferida'])),
     q(sb.from('nf_resumo').select('parceiro_id,situacao').eq('competencia_id', lote.competencia_id).in('parceiro_id', ids)),
   ]);
+  // adiantamento de outra competência no mesmo lote: a NF dele está no mês do adiantamento
+  const fora = adis.filter(a => a.competencia_id !== lote.competencia_id);
+  if (fora.length) { const extra = await q(sb.from('notas_fiscais').select('parceiro_id,numero,arquivo_path,status,valor,tipo,adiantamento_id,anexos').in('adiantamento_id', fora.map(a => a.id)).in('status', ['recebida', 'conferida'])); nfs.push(...extra); }
   const pm = Object.fromEntries(parcs.map(p => [p.id, p])); const pv = Object.fromEntries(prev.map(p => [p.parceiro_id, Number(p.previsto)]));
   const sit = Object.fromEntries(res.map(r => [r.parceiro_id, r.situacao]));
   const fixo = id => { const c = contr.filter(k => k.parceiro_id === id && k.inicio <= comp.mes && (!k.fim || k.fim >= comp.mes)).sort((a, b) => b.inicio.localeCompare(a.inicio))[0]; return c ? Number(c.valor_fixo) : 0; };
@@ -2340,9 +2343,9 @@ async function dadosLote(lote) {
       if (l.nfs.length < 2 || Math.abs(soma - l.pagar) > 0.01) return [l];
       return l.nfs.slice().sort((a, b) => n(b.valor) - n(a.valor)).map((x, i) => i === 0 ? { ...l, nf: x.numero, nfs: [x], pagar: n(x.valor), parte: `1/${l.nfs.length}` }
         : { ...l, contrato: null, calend: null, malote: null, caixas: null, extrasMal: null, desc: null, final: null, dif: null, adiantado: 0, nf: x.numero, nfs: [x], pagar: n(x.valor), parte: `${i + 1}/${l.nfs.length}` }); })
-    .concat(adis.map(a => { const p = pm[a.parceiro_id] || {}; const f = fechMes.find(x => x.parceiro_id === a.parceiro_id) || {}; const calend = f.calendarizado != null ? n(f.calendarizado) : (pv[a.parceiro_id] ?? 0); const final = f.valor_aprovado != null ? n(f.valor_aprovado) : null;
+    .concat(adis.map(a => { const p = pm[a.parceiro_id] || {}; const f = a.competencia_id === lote.competencia_id ? fechMes.find(x => x.parceiro_id === a.parceiro_id) || {} : {}; const calend = f.calendarizado != null ? n(f.calendarizado) : (pv[a.parceiro_id] ?? 0); const final = f.valor_aprovado != null ? n(f.valor_aprovado) : null;
       return { id: a.parceiro_id, regiao: p.regiao, nome: p.nome, razao: p.razao_social, cnpj: fmtCNPJ(p.cnpj), contrato: fixo(a.parceiro_id), calend, malote: f.malote != null ? n(f.malote) : null, caixas: f.kits != null ? n(f.kits) : null, extrasMal: f.fora_umov != null ? n(f.fora_umov) : null, desc: f.descontos != null ? n(f.descontos) : null,
-        final, dif: final != null ? final - calend : null, pagar: n(a.valor_liquido), adiantado: 0, data: lote.data_pagamento, status: a.status === 'pago' ? 'Pago' : 'Ok',
+        final, dif: final != null ? final - calend : null, pagar: n(a.valor_liquido), adiantado: 0, data: lote.data_pagamento, status: a.status === 'pago' ? 'Pago' : nfs.some(x => x.adiantamento_id === a.id && x.status === 'conferida') ? 'Ok' : 'Aguardando NF',
         doc: p.tipo_documento, nf: nfs.filter(x => x.adiantamento_id === a.id).map(x => x.numero).join(' / ') || '-', emp: p.empresa_gsm, forma: p.forma_pagamento, dados: p.dados_pagamento, tipo: p.tipo, modelo: /adiant/i.test(p.modelo_capa || '') ? p.modelo_capa : 'Parceiro (Adiantamento)', nfs: nfs.filter(x => x.adiantamento_id === a.id), pago: a.pago_em, adiantamento: a }; }))
     .sort((a, b) => (a.status === 'Ok' ? 0 : 1) - (b.status === 'Ok' ? 0 : 1) || (a.regiao || '').localeCompare(b.regiao || ''));
   return { lote, comp, linhas };
