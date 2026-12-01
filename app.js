@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.01-0858';
+const VERSAO = '2026.12.01-0915';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3063,11 +3063,13 @@ async function vNotas() {
   m.querySelectorAll('[data-nm]').forEach(b => b.onclick = () => { S.nfModo = b.dataset.nm; vNotas(); });
   const c = comp();
   if (S.nfModo === 'docs') { const bx = $('#nfs'); bx.className = ''; S.docSt = S.docSt || {}; return documentosFin(bx, S.docSt, c, {}); }
-  const [res0, nfs, parcs, fpag] = await Promise.all([
+  const [res0, nfs, parcs, fpag, adis, nfsAd] = await Promise.all([
     todas(() => sb.from('nf_resumo').select('*').eq('competencia_id', c.id)),
     todas(() => sb.from('notas_fiscais').select('*').eq('competencia_id', c.id).eq('tipo', 'fechamento').order('enviado_em')),
     q(sb.from('parceiros').select('id,codigo,regiao,nome,cnpj,dia_pagamento')),
     todas(() => sb.from('fechamento_parceiro').select('parceiro_id,antec_status,antec_data').eq('competencia_id', c.id)),
+    todas(() => sb.from('adiantamentos').select('id,parceiro_id,valor,valor_liquido,data_pagamento,status').eq('competencia_id', c.id).in('status', ['liberado', 'nf_recebida', 'enviado_financeiro', 'pago'])).catch(() => []),
+    todas(() => sb.from('notas_fiscais').select('*').eq('competencia_id', c.id).eq('tipo', 'adiantamento').order('enviado_em')).catch(() => []),
   ]);
   const pm = Object.fromEntries(parcs.map(p => [p.id, p]));
   const fpm = Object.fromEntries(fpag.map(f => [f.parceiro_id, f]));
@@ -3087,6 +3089,18 @@ async function vNotas() {
       ${DIAS.map(d => { const g = GR[d]; const dt = /^\d{4}-/.test(g.dt) && !d.startsWith('Antecipação') ? ' · ' + fmtD(g.dt) : '';
         return `<button class="btn ${S.nfDia === d ? '' : 'sec'} peq" data-nd="${esc(d)}" title="${g.ok} de ${g.n} com NF conferida · ${BRL2(g.v)}">${esc(d)}${dt} (${g.ok}/${g.n})</button>`; }).join('')}</div>
       <p class="nota" style="margin:8px 0 0">${S.nfDia === 'todos' ? 'Escolha a data para ver só quem recebe nela. Entre parênteses: NF conferida / parceiros aprovados.' : `<b>${GR[S.nfDia].ok} de ${GR[S.nfDia].n}</b> com NF conferida · líquido esperado ${BRL2(GR[S.nfDia].v)}.`}</p></section>` : '';
+  const botaoAnexo = (tipo, pid, alvo, adi = '') => `<label class="btn sec peq" style="cursor:pointer" title="Escolha a NF (e, se quiser, boleto/fatura junto). O portal lê o arquivo e você confirma.">Anexar NF<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden data-up="${tipo}" data-pid="${pid}" data-alvo="${alvo}" data-adi="${adi}"></label>`;
+  const blocoAdiNF = () => { if (!adis.length) return '';
+    const ST_A = { liberado: 'Liberado', nf_recebida: 'NF recebida', enviado_financeiro: 'No financeiro', pago: 'Pago' };
+    return `<section class="bloco"><h2 style="margin:0 0 4px">Adiantamentos do mês</h2><p class="nota" style="margin:0 0 8px">NF ou boleto de cada adiantamento. Só entra em lote de pagamento com o documento conferido.</p>
+    <div class="tabela"><table id="nfadtab"><thead><tr><th>Parceiro</th><th class="n">Valor da NF</th><th class="n">Líquido pago</th><th>Pagamento</th><th>Documento</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${adis.slice().sort((a, b) => (pm[a.parceiro_id]?.regiao || '').localeCompare(pm[b.parceiro_id]?.regiao || '')).map(a => { const p = pm[a.parceiro_id] || {};
+      const n = nfsAd.find(x => x.adiantamento_id === a.id && x.status !== 'recusada') || nfsAd.find(x => x.adiantamento_id === a.id);
+      const [rot, cls] = n ? (SIT_NF[n.status === 'recebida' ? 'a_conferir' : n.status] || ST_NF[n.status] || [n.status, '']) : ['Aguardando NF', 'alerta'];
+      const doc = n ? `<div style="font-size:13px">Nº <b>${esc(n.numero || 's/nº')}</b> · <b>${BRL2(n.valor)}</b>${n.arquivo_path ? ` · <a href="#" data-nfarq="${esc(n.arquivo_path)}">abrir</a>` : ''}${(n.anexos || []).map(x => ` · <a href="#" data-nfarq="${esc(x.path)}">${esc(x.tipo || 'Anexo')}</a>`).join('')}${n.status === 'recusada' && n.motivo_recusa ? `<br><span class="nota">Recusada: ${esc(n.motivo_recusa)}</span>` : ''}</div>` : '<span class="nota">—</span>';
+      const ac = c.status === 'fechada' || a.status === 'pago' ? '' : n && n.status === 'recebida' ? `<button class="btn peq" data-ok="${n.id}">Conferir</button> <button class="btn sec peq" data-rec="${n.id}">Recusar</button>` : n && n.status === 'conferida' ? `<button class="btn sec peq" data-reab="${n.id}">Desfazer</button>` : botaoAnexo('adi', a.parceiro_id, Number(a.valor), a.id);
+      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))}</span></td><td class="n">${BRL2(a.valor)}</td><td class="n">${a.valor_liquido != null ? BRL2(a.valor_liquido) : '—'}</td><td>${fmtD(a.data_pagamento)}</td><td>${doc}</td><td><span class="pill ${cls}">${rot}</span><br><span class="nota">${ST_A[a.status] || a.status}</span></td><td style="white-space:nowrap">${ac}</td></tr>`; }).join('')}
+    </tbody></table></div></section>`; };
   $('#nfs').outerHTML = chipsDia + (res.length ? `
     <div class="kpis">
       <div class="kpi"><small>Valor líquido esperado</small><b>${BRL(soma('valor_esperado'))}</b><span>${res.length} parceiros aprovados</span></div>
@@ -3114,20 +3128,69 @@ async function vNotas() {
       return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))} · ${esc(grupoPag(r).k)}</span></td><td class="n">${BRL2(r.valor_aprovado)}</td><td class="n">${Number(r.adiantado) ? BRL2(r.adiantado) : '—'}</td><td class="n"><b>${BRL2(r.valor_esperado)}</b>${r.antec_status === 'liberada' && Number(r.antec_desconto) ? `<br><span class="nota">antecipação −${BRL2(r.antec_desconto)}</span>` : r.antec_status === 'solicitada' ? '<br><span class="nota">antecipação pedida</span>' : ''}</td>
         <td>${r.sem_nf ? '<span class="nota">Parceiro não emite NF: pagamento pela confirmação do valor</span>' : minhas.length ? minhas.map(blocoNF).join('') + (minhas.length > 1 ? `<span class="nota">${minhas.length} NFs · soma ${BRL2(r.valor_nfs)}</span>` : '') : '<span class="nota">—</span>'}</td>
         <td class="n" style="color:${Math.abs(dif) > 0.009 && r.nfs ? 'var(--brand-deep)' : 'var(--ink)'}">${r.nfs ? (dif > 0 ? '+' : '') + BRL2(dif) : '—'}</td><td><span class="pill ${cls}">${rot}</span></td>
-        <td style="white-space:nowrap">${minhas.map(acoesNF).join('')}</td></tr>`; }).join('')}
-    </tbody></table></div></section>` : '<div class="msg alerta">Nenhum parceiro com valor aprovado neste mês. A NF entra depois da aprovação em "Conferência e aprovação".</div>');
+        <td style="white-space:nowrap">${minhas.map(acoesNF).join('')}${c.status !== 'fechada' && !r.sem_nf && r.situacao !== 'conferida' ? `<div style="margin-top:4px">${botaoAnexo('fech', r.parceiro_id, Math.max(0, Number(r.valor_esperado) - Number(r.valor_nfs || 0)))}</div>` : ''}</td></tr>`; }).join('')}
+    </tbody></table></div></section>` : '<div class="msg alerta">Nenhum parceiro com valor aprovado neste mês. A NF entra depois da aprovação em "Conferência e aprovação".</div>') + blocoAdiNF();
   m.querySelectorAll('[data-nf]').forEach(b => b.onclick = () => { S.nfFiltro = b.dataset.nf; vNotas(); });
   m.querySelectorAll('[data-nd]').forEach(b => b.onclick = () => { S.nfDia = b.dataset.nd; vNotas(); });
   m.querySelectorAll('[data-nfarq]').forEach(a => a.onclick = async ev => { ev.preventDefault(); const u = await linkArquivo(a.dataset.nfarq); if (u) window.open(u, '_blank'); });
   const run = async (b, args) => { b.disabled = true; try { await q(sb.rpc('conferir_nf', args)); vNotas(); } catch (e) { b.disabled = false; alertaTopo(e.message); } };
   m.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => run(b, { p_nf: b.dataset.ok, p_decisao: 'conferida' }));
   m.querySelectorAll('[data-reab]').forEach(b => b.onclick = () => run(b, { p_nf: b.dataset.reab, p_decisao: 'reabrir' }));
+  m.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; inp.value = ''; if (!fs.length) return;
+    formLinhaNF(inp.closest('tr'), fs, { c, parc: pm[inp.dataset.pid] || { id: inp.dataset.pid }, alvo: Number(inp.dataset.alvo), adi: inp.dataset.adi || null, cols: inp.dataset.up === 'adi' ? 7 : 8, depois: vNotas }); });
   m.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => {
     const tr = b.closest('tr'); if (tr.nextElementSibling?.classList.contains('extra')) { tr.nextElementSibling.remove(); return; }
     const l = document.createElement('tr'); l.className = 'extra';
     l.innerHTML = `<td colspan="8" style="background:var(--field)"><div class="linha"><input class="peq" id="rec-m" placeholder="Motivo da recusa (o parceiro vê)" style="flex:1;min-width:280px"><button class="btn peq" id="rec-ok">Recusar NF</button></div></td>`;
     tr.after(l); l.querySelector('#rec-ok').onclick = ev => run(ev.currentTarget, { p_nf: b.dataset.rec, p_decisao: 'recusada', p_motivo: l.querySelector('#rec-m').value });
   });
+}
+
+// Anexo de NF pela GSM direto na linha do parceiro (fechamento ou adiantamento): lê o arquivo, confirma os dados e registra
+async function formLinhaNF(tr, files, o) {
+  tr.parentNode.querySelectorAll('tr.extra').forEach(x => x.remove());
+  const l = document.createElement('tr'); l.className = 'extra'; tr.after(l);
+  const cel = h => { l.innerHTML = `<td colspan="${o.cols}" style="background:var(--field)">${h}</td>`; };
+  const arr = files.filter(f => /\.(pdf|jpe?g|png)$/i.test(f.name));
+  if (!arr.length) return cel('<div class="msg erro">Envie a NF em PDF (ou foto JPG/PNG).</div>');
+  const tipoAnx = n => /boleto/i.test(n) ? 'Boleto' : /fatura|duplicata/i.test(n) ? 'Fatura' : /dacte|ct-?e/i.test(n) ? 'DACTE' : 'Anexo';
+  const main = arr.find(f => !/boleto/i.test(f.name)) || arr[0]; const anx = arr.filter(f => f !== main);
+  cel('<div class="carregando" style="padding:8px 0" id="ln-lendo">Lendo o arquivo…</div>');
+  const ctx = { cnpjParceiro: o.parc.cnpj || '', esperado: o.alvo };
+  let lido = { texto: false }, ocr = false;
+  try { if (/\.pdf$/i.test(main.name)) lido = lerNF(await textoPDF(main), ctx); } catch (e) { lido = { texto: false }; }
+  if (!lido.texto || (!lido.numero && lido.valor == null)) { ocr = true; try { lido = lerNF(await ocrComPulo(main, 'ln-lendo', p => { const e = $('#ln-lendo'); if (e) e.textContent = `Arquivo em imagem: lendo… ${p}%`; }), ctx); } catch (e) { lido = { texto: false }; } }
+  const val0 = lido.valor != null ? lido.valor : o.alvo;
+  cel(`<div style="padding:4px 0"><b style="font-size:14px">${o.adi ? 'Documento do adiantamento' : 'NF do fechamento'} · ${esc(o.parc.regiao || '')}</b>
+    <span class="nota"> · arquivo <b>${esc(main.name)}</b>${anx.length ? ` · junto: ${anx.map(x => `${tipoAnx(x.name)} <b>${esc(x.name)}</b>`).join(', ')}` : ''} · ${lido.texto ? `dados lidos${ocr ? ' pela imagem' : ''}, confira` : 'não deu para ler, preencha'}</span>
+    <div class="linha" style="align-items:flex-end;margin-top:6px">
+      <label class="campo">Número<input class="peq" id="ln-num" value="${esc(lido.numero || '')}" style="width:140px"></label>
+      <label class="campo">Emissão<input class="peq" id="ln-dt" type="date" value="${esc(lido.data || '')}"></label>
+      <label class="campo">CNPJ emitente<input class="peq" id="ln-cnpj" value="${esc(fmtCNPJ(lido.cnpj || o.parc.cnpj || ''))}" style="width:180px"></label>
+      <label class="campo">Valor (R$)<input class="peq" id="ln-val" value="${Number(val0).toFixed(2).replace('.', ',')}" style="width:120px"></label>
+      <label style="font-size:14px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="ln-conf" ${lido.valor == null || Math.abs(lido.valor - o.alvo) < 0.01 ? 'checked' : ''}> já marcar como conferida</label>
+      <button class="btn marca peq" id="ln-env">Registrar</button><button class="btn sec peq" id="ln-canc">Cancelar</button></div>
+    <div class="nota" style="margin-top:4px">Esperado: <b>${BRL2(o.alvo)}</b>${lido.valor != null && Math.abs(lido.valor - o.alvo) >= 0.01 ? ` · <b style="color:var(--brand-deep)">valor lido ${BRL2(lido.valor)} diferente do esperado</b>` : ''}</div><div id="ln-msg"></div></div>`);
+  $('#ln-canc').onclick = () => l.remove();
+  $('#ln-env').onclick = async () => { const b = $('#ln-env'); const v = numBR($('#ln-val').value); const num = $('#ln-num').value.trim();
+    if (!num) { $('#ln-msg').innerHTML = '<div class="msg erro">Informe o número.</div>'; return; }
+    if (v == null || Number.isNaN(v) || v <= 0) { $('#ln-msg').innerHTML = '<div class="msg erro">Valor inválido.</div>'; return; }
+    b.disabled = true; b.textContent = 'Enviando…';
+    try { const pasta = `${o.parc.id}/${o.c.mes.slice(0, 7)}/${o.adi ? 'nf_adiantamento' : 'nf'}/`;
+      const path = pasta + `${Date.now()}_${safeName(main.name)}`;
+      const up = await sb.storage.from('envios').upload(path, main); if (up.error) throw new Error('Falha ao guardar o arquivo: ' + up.error.message);
+      const dt = $('#ln-dt').value || null, cn = digitos($('#ln-cnpj').value);
+      const ck = { texto: !!lido.texto, ocr, cnpj_no_pdf: !!lido.cnpj_parceiro_no_pdf, tomador_gsm: !!lido.tomador_gsm, numero_lido: lido.numero || null, data_lida: lido.data || null, valor_lido: lido.valor ?? null, valor_confere_pdf: lido.valor != null ? Math.abs(lido.valor - v) < 0.01 : null, anexado_pela_gsm: true };
+      const reg = o.adi
+        ? await q(sb.rpc('registrar_nf_adiantamento', { p_adiant: o.adi, p_arquivo: path, p_numero: num, p_cnpj: cn, p_valor: v, p_data: dt, p_checagens: ck, p_parceiro: o.parc.id }))
+        : await q(sb.rpc('registrar_nf', { p_comp: o.c.id, p_parceiro: o.parc.id, p_arquivo: path, p_numero: num, p_cnpj: cn, p_valor: v, p_data: dt, p_checagens: ck }));
+      const nid = reg?.id || (await q(sb.from('notas_fiscais').select('id').eq('arquivo_path', path).limit(1)))[0]?.id;
+      if (anx.length && nid) { b.textContent = 'Enviando anexos…'; const lista = [];
+        for (const x of anx) { const p2 = pasta + `${Date.now()}_${safeName(x.name)}`; const u = await sb.storage.from('envios').upload(p2, x); if (u.error) throw new Error(`Falha ao guardar ${x.name}: ${u.error.message}`); lista.push({ path: p2, nome: x.name, tipo: tipoAnx(x.name) }); }
+        await q(sb.rpc('anexar_nf', { p_nf: nid, p_anexos: lista })); }
+      if ($('#ln-conf').checked && nid) await q(sb.rpc('conferir_nf', { p_nf: nid, p_decisao: 'conferida' }));
+      o.depois();
+    } catch (e) { $('#ln-msg').innerHTML = `<div class="msg erro">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'Registrar'; } };
 }
 
 // ================= Conferência e aprovação (admin) =================
