@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.01-0850';
+const VERSAO = '2026.12.01-0858';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3139,12 +3139,18 @@ async function vConferencia() {
   m.innerHTML = `<div class="topo"><div><h1>Conferência e aprovação</h1><p>Relatórios enviados pelos parceiros, já conferidos com o Umov. Decida cada item em aberto, registre ajustes e aprove o valor do mês. Nada é aprovado com item sem decisão.</p></div>${seletorComp(false)}</div><div id="conf" class="carregando">Carregando…</div>`;
   ligarSeletor(vConferencia);
   const c = comp();
-  const [envs, fech, divs, movs] = await Promise.all([
+  const [envs, fech, divs, movs, ajs, adis] = await Promise.all([
     todas(() => sb.from('envios').select('id,parceiro_id,versao,enviado_em,status,totais').eq('competencia_id', c.id).neq('status', 'substituido').order('versao', { ascending: false })),
-    todas(() => sb.from('fechamento_parceiro').select('parceiro_id,status,valor_aprovado,valor_final').eq('competencia_id', c.id)),
+    todas(() => sb.from('fechamento_parceiro').select('parceiro_id,status,valor_aprovado,valor_final,adiantado,a_pagar').eq('competencia_id', c.id)),
     todas(() => sb.from('divergencias').select('envio_id,situacao').eq('competencia_id', c.id).in('situacao', ['precisa_acao', 'em_analise'])),
     carregarMovs(c.id),
+    todas(() => sb.from('ajustes').select('parceiro_id,valor').eq('competencia_id', c.id)).catch(() => []),
+    todas(() => sb.from('adiantamentos').select('parceiro_id,valor,status').eq('competencia_id', c.id).in('status', ['liberado', 'nf_recebida', 'enviado_financeiro', 'pago'])).catch(() => []),
   ]);
+  const ajP = {}; ajs.forEach(a => ajP[a.parceiro_id] = (ajP[a.parceiro_id] || 0) + Number(a.valor || 0));
+  const adP = {}; adis.forEach(a => adP[a.parceiro_id] = (adP[a.parceiro_id] || 0) + Number(a.valor || 0));
+  // líquido = valor da NF + ajustes/descontos − adiantamentos (aprovado: o a_pagar do fechamento, que já desconta antecipação liberada)
+  const liq = (p, e, f) => e?.status === 'aprovado' && f?.a_pagar != null ? Number(f.a_pagar) : e ? Number(e.totais?.total || 0) + (ajP[p.id] || 0) - (adP[p.id] || 0) : null;
   const mvU = {}; movs.forEach(x => { if (!mvU[x.parceiro_id]) mvU[x.parceiro_id] = x; });
   const ult = {}; envs.forEach(e => { if (!ult[e.parceiro_id]) ult[e.parceiro_id] = e; });
   const fPor = Object.fromEntries(fech.map(f => [f.parceiro_id, f]));
@@ -3167,12 +3173,13 @@ async function vConferencia() {
       <div class="kpi"><small>Aprovados</small><b>${cont('aprovado')}</b><span>${BRL2(totAprov)}</span></div>
     </div>
     <section class="bloco"><div class="linha">${filtros.map(([k, n, q]) => `<button class="btn ${S.confFiltro === k ? '' : 'sec'} peq" data-f="${k}">${n} (${q})</button>`).join('')}</div>
-    <div class="tabela"><table><thead><tr><th>Parceiro</th><th>Envio</th><th>Situação</th><th class="n">Informado</th><th class="n">Malote: parceiro x Umov</th><th class="n">Em aberto</th><th></th></tr></thead><tbody>
+    <div class="tabela"><table><thead><tr><th>Parceiro</th><th>Envio</th><th>Situação</th><th class="n">Valor da NF</th><th class="n">Líquido a pagar</th><th class="n">Malote: parceiro x Umov</th><th class="n">Em aberto</th><th></th></tr></thead><tbody>
     ${vis.map(({ p, e, pd, f }) => { const t = e?.totais || {}; const mv = mvU[p.id]; const [rot, cls] = e ? ST_ENV[e.status] || [e.status, ''] : mv ? [mv.status, grupoMov(mv.status) === 'gsm' ? 'marca' : grupoMov(mv.status) === 'ok' ? '' : 'alerta'] : ['Sem envio', ''];
       return `<tr><td><b>${esc(p.regiao)}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.codigo)} · ${esc(p.nome)}</span></td>
       <td style="font-size:13px">${e ? `Envio ${e.versao}<br>${fmtDH(e.enviado_em)}` : '—'}</td>
       <td><span class="pill ${cls}">${esc(rot)}</span>${!e && mv ? `<br><span class="nota">${fmtD(mv.criado_em.slice(0, 10))}${mv.observacao ? ' · ' + esc(mv.observacao.slice(0, 50)) : ''}</span>` : ''}${f?.valor_aprovado != null && e?.status === 'aprovado' ? `<br><span class="nota">${BRL2(f.valor_aprovado)}</span>` : ''}</td>
       <td class="n">${e ? BRL2(t.total) : '—'}</td>
+      <td class="n">${e ? `<b>${BRL2(liq(p, e, f))}</b>${(ajP[p.id] || adP[p.id]) ? `<br><span class="nota">${ajP[p.id] ? 'desc. ' + BRL2(-ajP[p.id]) : ''}${ajP[p.id] && adP[p.id] ? ' · ' : ''}${adP[p.id] ? 'adiant. ' + BRL2(adP[p.id]) : ''}</span>` : ''}` : '—'}</td>
       <td class="n">${e ? `${fmtN(t.malote_qtd)} x ${fmtN(t.umov_qtd)}` : '—'}</td>
       <td class="n">${pd && (pd.acao + pd.analise) ? `${pd.acao ? `<span class="pill alerta">${pd.acao} com o parceiro</span> ` : ''}${pd.analise ? `<span class="pill marca">${pd.analise} com a GSM</span>` : ''}` : '—'}</td>
       <td style="white-space:nowrap">${e ? `<button class="btn ${e.status === 'aprovado' ? 'sec' : ''} peq" data-abrir="${p.id}">${e.status === 'aprovado' ? 'Ver' : 'Conferir'}</button>` : `<button class="btn sec peq" data-movc="${p.id}">Movimentar</button>`}</td></tr>`; }).join('')}
