@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.11.27-0815';
+const VERSAO = '2026.12.01-0850';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -90,6 +90,33 @@ async function iniciar() {
   await carregarBase();
   window.addEventListener('hashchange', rotear);
   rotear();
+  ligarAvisosEnvios();
+}
+
+// Aviso em tempo real: parceiro (ou GSM) enviou/alterou o fechamento -> pop no canto e Conferência se atualiza sozinha
+const ENV_MSG = { enviado: 'enviou o fechamento', com_divergencias: 'enviou o fechamento, com itens para conferir', validado: 'enviou o fechamento, pronto para aprovar' };
+function ligarAvisosEnvios() {
+  if (S.avisosEnv) return; S.avisosEnv = true;
+  let t = null; const vistos = new Set();
+  sb.channel('envios-gsm').on('postgres_changes', { event: '*', schema: 'public', table: 'envios' }, ({ new: e }) => {
+    if (!e || e.status === 'substituido') return;
+    const doParceiro = ['enviado', 'com_divergencias', 'validado'].includes(e.status) && e.enviado_por !== S.user.id;
+    if (doParceiro && !vistos.has(e.id)) { vistos.add(e.id);
+      const p = S.parceiros.find(x => x.id === e.parceiro_id); const c = S.comps.find(x => x.id === e.competencia_id);
+      popAviso(`<b>${esc(p ? p.regiao : 'Parceiro')}</b> ${ENV_MSG[e.status] || 'atualizou o fechamento'}${c ? ' · ' + nomeMes(c.mes) : ''}`, () => { S.compId = e.competencia_id; S.confParc = e.parceiro_id; if (location.hash === '#conferencia') vConferencia(); else location.hash = '#conferencia'; });
+    }
+    if (S.view === 'conferencia' && !S.confParc && e.competencia_id === S.compId) { clearTimeout(t); t = setTimeout(() => { if (S.view === 'conferencia' && !S.confParc) vConferencia(); }, 1200); }
+  }).subscribe();
+}
+function popAviso(html, abrir) {
+  let box = document.getElementById('pop-avisos');
+  if (!box) { box = document.createElement('div'); box.id = 'pop-avisos'; document.body.appendChild(box); }
+  const d = document.createElement('div'); d.className = 'pop-aviso'; d.setAttribute('role', 'status');
+  d.innerHTML = `<div>${html}</div><div class="linha" style="gap:6px;margin-top:8px"><button class="btn peq" data-v>Conferir</button><button class="btn sec peq" data-x>Fechar</button></div>`;
+  box.prepend(d);
+  const fim = () => { d.classList.add('sai'); setTimeout(() => d.remove(), 250); };
+  d.querySelector('[data-v]').onclick = () => { fim(); abrir(); }; d.querySelector('[data-x]').onclick = fim;
+  setTimeout(fim, 20000);
 }
 
 function telaLogin(aba = 'entrar', msg = '') {
