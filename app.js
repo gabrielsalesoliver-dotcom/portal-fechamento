@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.01-0915';
+const VERSAO = '2026.12.01-0912b';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3160,6 +3160,15 @@ async function formLinhaNF(tr, files, o) {
   let lido = { texto: false }, ocr = false;
   try { if (/\.pdf$/i.test(main.name)) lido = lerNF(await textoPDF(main), ctx); } catch (e) { lido = { texto: false }; }
   if (!lido.texto || (!lido.numero && lido.valor == null)) { ocr = true; try { lido = lerNF(await ocrComPulo(main, 'ln-lendo', p => { const e = $('#ln-lendo'); if (e) e.textContent = `Arquivo em imagem: lendo… ${p}%`; }), ctx); } catch (e) { lido = { texto: false }; } }
+  // Valor: rótulos explícitos (líquido / a pagar / valor do boleto) vencem o "maior valor" da página, que em fatura pega soma de CT-e
+  const R = '(\\d{1,3}(?:\\.\\d{3})*,\\d{2})';
+  const achaV = (t, res) => { for (const r of res) { const m = String(t || '').replace(/\s+/g, ' ').match(new RegExp(r + '[^\\d]{0,60}?' + R, 'i')); if (m) return moedaN(m[1]); } return null; };
+  let tMain = ''; try { if (/\.pdf$/i.test(main.name)) tMain = await textoPDF(main); } catch (e) { tMain = ''; }
+  const vRot = achaV(tMain, ['Valor\\s+L[ií]quido', 'Valor\\s+a\\s+pagar', 'Valor\\s+cobrado', 'Valor\\s+L[ií]quido\\s+da\\s+(?:NFS-?e|Nota)', 'Valor\\s+(?:da\\s+)?Fatura']);
+  const vBol = []; for (const x of anx.filter(x => /boleto/i.test(x.name) && /\.pdf$/i.test(x.name))) { try { const v = achaV(await textoPDF(x), ['Valor\\s+(?:do\\s+)?documento', 'VALOR\\s+R\\$']); if (v != null) vBol.push(v); } catch (e) { /* segue */ } }
+  const cands = [...vBol, vRot, lido.valor].filter(v => v != null && v > 0);
+  const igual = cands.find(v => Math.abs(v - o.alvo) < 0.01);
+  if (igual != null) lido.valor = igual; else if (vBol.length) lido.valor = vBol[0]; else if (vRot != null) lido.valor = vRot;
   const val0 = lido.valor != null ? lido.valor : o.alvo;
   cel(`<div style="padding:4px 0"><b style="font-size:14px">${o.adi ? 'Documento do adiantamento' : 'NF do fechamento'} · ${esc(o.parc.regiao || '')}</b>
     <span class="nota"> · arquivo <b>${esc(main.name)}</b>${anx.length ? ` · junto: ${anx.map(x => `${tipoAnx(x.name)} <b>${esc(x.name)}</b>`).join(', ')}` : ''} · ${lido.texto ? `dados lidos${ocr ? ' pela imagem' : ''}, confira` : 'não deu para ler, preencha'}</span>
