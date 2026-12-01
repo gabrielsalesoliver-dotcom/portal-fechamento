@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.01-0912b';
+const VERSAO = '2026.12.01-0920';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3089,19 +3089,19 @@ async function vNotas() {
       ${DIAS.map(d => { const g = GR[d]; const dt = /^\d{4}-/.test(g.dt) && !d.startsWith('Antecipação') ? ' · ' + fmtD(g.dt) : '';
         return `<button class="btn ${S.nfDia === d ? '' : 'sec'} peq" data-nd="${esc(d)}" title="${g.ok} de ${g.n} com NF conferida · ${BRL2(g.v)}">${esc(d)}${dt} (${g.ok}/${g.n})</button>`; }).join('')}</div>
       <p class="nota" style="margin:8px 0 0">${S.nfDia === 'todos' ? 'Escolha a data para ver só quem recebe nela. Entre parênteses: NF conferida / parceiros aprovados.' : `<b>${GR[S.nfDia].ok} de ${GR[S.nfDia].n}</b> com NF conferida · líquido esperado ${BRL2(GR[S.nfDia].v)}.`}</p></section>` : '';
-  const botaoAnexo = (tipo, pid, alvo, adi = '') => `<label class="btn sec peq" style="cursor:pointer" title="Escolha a NF (e, se quiser, boleto/fatura junto). O portal lê o arquivo e você confirma.">Anexar NF<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden data-up="${tipo}" data-pid="${pid}" data-alvo="${alvo}" data-adi="${adi}"></label>`;
+  const botaoAnexo = (tipo, pid, alvo, adi = '', rot = 'Anexar NF do fechamento') => `<label class="btn ${tipo === 'adi' ? '' : 'sec'} peq" style="cursor:pointer" title="Escolha a NF (e, se quiser, boleto/fatura junto). O portal lê o arquivo e você confirma.">${rot}<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden data-up="${tipo}" data-pid="${pid}" data-alvo="${alvo}" data-adi="${adi}"></label>`;
   const blocoAdiNF = () => { if (!adis.length) return '';
     const ST_A = { liberado: 'Liberado', nf_recebida: 'NF recebida', enviado_financeiro: 'No financeiro', pago: 'Pago' };
-    return `<section class="bloco"><h2 style="margin:0 0 4px">Adiantamentos do mês</h2><p class="nota" style="margin:0 0 8px">NF ou boleto de cada adiantamento. Só entra em lote de pagamento com o documento conferido.</p>
-    <div class="tabela"><table id="nfadtab"><thead><tr><th>Parceiro</th><th class="n">Valor da NF</th><th class="n">Líquido pago</th><th>Pagamento</th><th>Documento</th><th>Situação</th><th></th></tr></thead><tbody>
+    return `<section class="bloco"><h2 style="margin:0 0 4px">NF dos adiantamentos</h2><p class="nota" style="margin:0 0 8px">A NF do adiantamento sai pelo valor líquido pago (sem a taxa). Só entra em lote de pagamento com a NF conferida. A NF do fechamento fica na tabela de baixo.</p>
+    <div class="tabela"><table id="nfadtab"><thead><tr><th>Parceiro</th><th class="n">Valor do adiantamento</th><th class="n">Valor da NF (líquido)</th><th>Pagamento</th><th>Documento</th><th>Situação</th><th></th></tr></thead><tbody>
     ${adis.slice().sort((a, b) => (pm[a.parceiro_id]?.regiao || '').localeCompare(pm[b.parceiro_id]?.regiao || '')).map(a => { const p = pm[a.parceiro_id] || {};
       const n = nfsAd.find(x => x.adiantamento_id === a.id && x.status !== 'recusada') || nfsAd.find(x => x.adiantamento_id === a.id);
       const [rot, cls] = n ? (SIT_NF[n.status === 'recebida' ? 'a_conferir' : n.status] || ST_NF[n.status] || [n.status, '']) : ['Aguardando NF', 'alerta'];
       const doc = n ? `<div style="font-size:13px">Nº <b>${esc(n.numero || 's/nº')}</b> · <b>${BRL2(n.valor)}</b>${n.arquivo_path ? ` · <a href="#" data-nfarq="${esc(n.arquivo_path)}">abrir</a>` : ''}${(n.anexos || []).map(x => ` · <a href="#" data-nfarq="${esc(x.path)}">${esc(x.tipo || 'Anexo')}</a>`).join('')}${n.status === 'recusada' && n.motivo_recusa ? `<br><span class="nota">Recusada: ${esc(n.motivo_recusa)}</span>` : ''}</div>` : '<span class="nota">—</span>';
-      const ac = c.status === 'fechada' || a.status === 'pago' ? '' : n && n.status === 'recebida' ? `<button class="btn peq" data-ok="${n.id}">Conferir</button> <button class="btn sec peq" data-rec="${n.id}">Recusar</button>` : n && n.status === 'conferida' ? `<button class="btn sec peq" data-reab="${n.id}">Desfazer</button>` : botaoAnexo('adi', a.parceiro_id, Number(a.valor), a.id);
+      const ac = c.status === 'fechada' || a.status === 'pago' ? '' : n && n.status === 'recebida' ? `<button class="btn peq" data-ok="${n.id}">Conferir</button> <button class="btn sec peq" data-rec="${n.id}">Recusar</button>` : n && n.status === 'conferida' ? `<button class="btn sec peq" data-reab="${n.id}">Desfazer</button>` : botaoAnexo('adi', a.parceiro_id, Number(a.valor_liquido ?? a.valor), a.id, 'Anexar NF do adiantamento');
       return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))}</span></td><td class="n">${BRL2(a.valor)}</td><td class="n">${a.valor_liquido != null ? BRL2(a.valor_liquido) : '—'}</td><td>${fmtD(a.data_pagamento)}</td><td>${doc}</td><td><span class="pill ${cls}">${rot}</span><br><span class="nota">${ST_A[a.status] || a.status}</span></td><td style="white-space:nowrap">${ac}</td></tr>`; }).join('')}
     </tbody></table></div></section>`; };
-  $('#nfs').outerHTML = chipsDia + (res.length ? `
+  $('#nfs').outerHTML = blocoAdiNF() + chipsDia + (res.length ? `
     <div class="kpis">
       <div class="kpi"><small>Valor líquido esperado</small><b>${BRL(soma('valor_esperado'))}</b><span>${res.length} parceiros aprovados</span></div>
       <div class="kpi ${cont('a_conferir') ? 'alerta' : 'neutro'}"><small>NFs a conferir</small><b>${cont('a_conferir')}</b><span>parceiros com NF nova</span></div>
@@ -3129,7 +3129,7 @@ async function vNotas() {
         <td>${r.sem_nf ? '<span class="nota">Parceiro não emite NF: pagamento pela confirmação do valor</span>' : minhas.length ? minhas.map(blocoNF).join('') + (minhas.length > 1 ? `<span class="nota">${minhas.length} NFs · soma ${BRL2(r.valor_nfs)}</span>` : '') : '<span class="nota">—</span>'}</td>
         <td class="n" style="color:${Math.abs(dif) > 0.009 && r.nfs ? 'var(--brand-deep)' : 'var(--ink)'}">${r.nfs ? (dif > 0 ? '+' : '') + BRL2(dif) : '—'}</td><td><span class="pill ${cls}">${rot}</span></td>
         <td style="white-space:nowrap">${minhas.map(acoesNF).join('')}${c.status !== 'fechada' && !r.sem_nf && r.situacao !== 'conferida' ? `<div style="margin-top:4px">${botaoAnexo('fech', r.parceiro_id, Math.max(0, Number(r.valor_esperado) - Number(r.valor_nfs || 0)))}</div>` : ''}</td></tr>`; }).join('')}
-    </tbody></table></div></section>` : '<div class="msg alerta">Nenhum parceiro com valor aprovado neste mês. A NF entra depois da aprovação em "Conferência e aprovação".</div>') + blocoAdiNF();
+    </tbody></table></div></section>` : '<div class="msg alerta">Nenhum parceiro com valor aprovado neste mês. A NF entra depois da aprovação em "Conferência e aprovação".</div>');
   m.querySelectorAll('[data-nf]').forEach(b => b.onclick = () => { S.nfFiltro = b.dataset.nf; vNotas(); });
   m.querySelectorAll('[data-nd]').forEach(b => b.onclick = () => { S.nfDia = b.dataset.nd; vNotas(); });
   m.querySelectorAll('[data-nfarq]').forEach(a => a.onclick = async ev => { ev.preventDefault(); const u = await linkArquivo(a.dataset.nfarq); if (u) window.open(u, '_blank'); });
