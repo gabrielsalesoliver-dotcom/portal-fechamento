@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1915';
+const VERSAO = '2026.12.02-1920';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5723,8 +5723,8 @@ function desenharEscritorio(T) {
     $('#esc').style.padding = '12px';
     $('#esc').innerHTML = escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed;
     S.escT = T;
-    $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => { escAbrirSala(b.dataset.sala); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-    const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
+    $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => { escAbrirSala(b.dataset.sala).then(() => { const e = $('#esc'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }); });
+    const vt = $('#esc-voltar'); if (vt) vt.onclick = () => { escFecharSala(); const e = $('#esc'); if (e) e.scrollIntoView(); };
     return;
   }
   $('#esc').style.padding = '';
