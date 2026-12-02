@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1800';
+const VERSAO = '2026.12.02-1805';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -504,7 +504,7 @@ async function vVerParceiro() {
 
 function rotear() {
   const v = (location.hash || '#pendencias').slice(1);
-  S.previa = false; pararTv(); if (typeof escFecharSala === 'function' && $('#esc-sala')) escFecharSala();
+  S.previa = false; pararTv(); if (typeof escFecharSala === 'function' && document.getElementById('esc-sala')) escFecharSala();
   S.tvGeral = v === 'tvgeral';
   if (v === 'tv') { S.view = 'tv'; return vTv(); }
   if (v === 'tvdir') { S.view = 'tv'; return vTvDir(); }
@@ -5716,9 +5716,9 @@ function desenharEscritorio(T) {
 // Janela da sala: o que acontece lá dentro (robôs da sala, últimas idas e voltas e, na Recepção, quem está logado agora)
 async function escAbrirSala(k) {
   const f = ESC_F[k]; if (!f) return; S.escSala = k;
-  let box = $('#esc-sala');
+  let box = document.getElementById('esc-sala');
   if (!box) { document.body.insertAdjacentHTML('beforeend', `<div id="esc-sala" style="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;justify-content:flex-end"><div id="esc-sala-p" role="dialog" aria-modal="true" style="width:min(520px,100%);height:100%;overflow-y:auto;background:#141317;color:#F2F2F3;border-left:3px solid #3E3C46;font-family:Poppins,sans-serif;box-sizing:border-box;padding:22px"></div></div>`);
-    box = $('#esc-sala'); box.onclick = ev => { if (ev.target === box) escFecharSala(); }; }
+    box = document.getElementById('esc-sala'); box.onclick = ev => { if (ev.target === box) escFecharSala(); }; }
   const T = S.escT || {}, robos = (T.robos || []).filter(r => (ESC_R[r.jobname] || {}).f === k);
   const hora = d => d ? new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
   const dia = d => d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
@@ -5750,11 +5750,11 @@ async function escAbrirSala(k) {
   corpo += robos.map(r => { const c = ESC_R[r.jobname]; const prox = proximaCron(r.schedule);
     return tit(`${c.nome} · ${esc(r.jobname)}`) + `<p style="font-size:12px;color:#A9A9AD;margin:0 0 4px">${esc(r.descricao || '')}</p>` + linha('Próxima saída', prox ? `${dia(prox)} ${hora(prox)}` : '—')
       + (r.historico || []).slice(0, 8).map(h => linha(`${dia(h.inicio)} ${hora(h.inicio)}`, h.status === 'succeeded' ? `voltou em ${durTxt(h.fim ? (new Date(h.fim) - new Date(h.inicio)) / 1000 : null)}` : h.status === 'running' ? 'trabalhando agora' : esc(h.status), h.status === 'failed' ? '#FF5A6E' : h.status === 'running' ? c.cor : '#C9C9CC')).join(''); }).join('');
-  $('#esc-sala-p').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#A9A9AD">${f.sala}</span><h2 style="margin:2px 0 0;font-size:22px">${f.nome}</h2></div>
+  document.getElementById('esc-sala-p').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#A9A9AD">${f.sala}</span><h2 style="margin:2px 0 0;font-size:22px">${f.nome}</h2></div>
     <button type="button" id="esc-sala-x" class="btn sec peq" style="min-height:44px" aria-label="Fechar">Fechar</button></div>${corpo}`;
-  $('#esc-sala-x').onclick = escFecharSala;
+  document.getElementById('esc-sala-x').onclick = escFecharSala;
 }
-function escFecharSala() { S.escSala = null; const b = $('#esc-sala'); if (b) b.remove(); }
+function escFecharSala() { S.escSala = null; const b = document.getElementById('esc-sala'); if (b) b.remove(); }
 
 // ================= Torre de controle · modo TV (tela cheia para monitor/TV) =================
 const TV_META = 0.95;
