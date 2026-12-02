@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1655';
+const VERSAO = '2026.12.02-1700';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5560,10 +5560,24 @@ async function vEscritorio() {
     } catch (e) { $('#esc-msg').innerHTML = `<div class="msg erro" style="margin-bottom:12px">${esc(e.message)}</div>`; }
     b.disabled = false; b.textContent = 'Acordar todos os robôs'; };
   let T; try { T = await q(sb.rpc('torre_robos')); } catch (e) { $('#esc').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
-  desenharEscritorio(T);
+  desenharEscritorio(T); escAtividade();
+  clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
   S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); }, 1000);
   S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
     try { desenharEscritorio(await q(sb.rpc('torre_robos'))); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
+}
+
+async function escAtividade() {
+  let L; try { L = await q(sb.rpc('escritorio_atividade', { p_limite: 30 })); } catch (e) { return; }
+  const ult = S.escUlt || 0, novos = L.filter(e => new Date(e.t) > ult).length; S.escN = (S.escN || 0) + 1;
+  if (L.length) S.escUlt = Math.max(ult, ...L.map(e => +new Date(e.t)));
+  const cor = e => e.tipo === 'falha' ? '#FF5A6E' : (ESC_R[e.robo] || {}).cor || '#7CE0A3';
+  const quem = e => e.tipo === 'campo' ? 'Campo' : (ESC_R[e.robo] || {}).nome || e.robo;
+  const txt = e => { const f = ESC_F[(ESC_R[e.robo] || {}).f]; return String(e.txt).replace(/^voltou em (\d+) s$/, (_, n) => `voltou${f ? ' de ' + f.nome : ''} em ${durTxt(+n)}`).replace(/^saiu para buscar$/, `saiu para buscar${f ? ' no ' + f.nome : ''}`); };
+  S.escFeedHtml = L.slice(0, 14).map(e => { const nv = ult && new Date(e.t) > ult;
+    return `<div class="${nv ? 'esc-novo' : ''}" style="display:flex;gap:8px;align-items:baseline;${nv ? 'background:#10301F;border-radius:6px;padding:0 6px;margin:0 -6px' : ''}"><span style="color:#8E8D96;flex:0 0 auto">${new Date(e.t).toLocaleTimeString('pt-BR')}</span><span style="color:${cor(e)};flex:0 0 auto">${esc(quem(e))}</span><span style="color:${e.tipo === 'campo' ? '#A9A9AD' : '#C9C9CC'}">${esc(txt(e))}</span>${nv ? '<b style="color:#7CE0A3;font-size:10px">NOVO</b>' : ''}</div>`; }).join('') || '<span style="color:#8E8D96">Sem atividade nas últimas 12 horas.</span>';
+  const f = $('#esc-feed'); if (f) f.innerHTML = S.escFeedHtml;
+  const c = $('#esc-consulta'); if (c) c.textContent = `consulta nº ${S.escN} às ${new Date().toLocaleTimeString('pt-BR')} · ${ult ? novos : L.length} novidade(s)`;
 }
 function desenharEscritorio(T) {
   const acord = {}; (T.robos || []).forEach(r => { if (/^acordar-/.test(r.jobname)) acord[r.jobname.slice(8)] = (r.ultima || {}).status || 'agendado'; });
@@ -5598,14 +5612,7 @@ function desenharEscritorio(T) {
       <span style="position:absolute;top:-9px;left:10px">${escSvgIc(ESC_AC[r.ac], 13)}</span></div>
       <span style="font-size:10px;color:#C9C9CC;text-align:center;line-height:1.2">${esc(r.nome)}</span>
       <span class="mono" style="font-size:9px;color:#8E8D96">${prox ? prox.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—'}</span></div>`; }).join('');
-  // atividade: últimas execuções de todos (o Atendente só entra se falhar, roda a cada minuto)
-  const ev = []; robos.forEach(r => (r.historico || []).slice(0, 6).forEach(h => { if (r.jobname === 'umov-base-pedidos' && h.status === 'succeeded') return;
-    const lg = r.jobname.startsWith('umov-sync') ? logs.find(l => Math.abs(new Date(l.inicio) - new Date(h.inicio)) < 120000) : null;
-    const dur = h.fim ? (new Date(h.fim) - new Date(h.inicio)) / 1000 : null; const f = ESC_F[r.f].nome;
-    const txt = h.status === 'failed' ? (RX_INTERROMPIDO.test(h.msg || '') ? 'interrompido manualmente' : `FALHOU: ${h.msg || 'erro'}`)
-      : h.status === 'running' || h.status === 'starting' ? `saiu para ${f}` : `voltou de ${f} em ${durTxt(dur)}${lg ? ` · ${lg.novos || 0} novos · ${lg.detalhes || 0} detalhes` : ''}`;
-    ev.push({ t: new Date(h.fim || h.inicio), quem: r.nome, cor: h.status === 'failed' && !RX_INTERROMPIDO.test(h.msg || '') ? '#FF5A6E' : r.cor, txt }); }));
-  ev.sort((a, b) => b.t - a.t);
+
   const card = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column"><span class="mono" style="font-size:20px;font-weight:600;color:${c}">${v}</span><span style="font-size:11px;color:#A9A9AD">${t}</span></div>`;
   $('#esc').innerHTML = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <span class="mono" style="font-size:13px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span>
@@ -5620,9 +5627,9 @@ function desenharEscritorio(T) {
       <div style="position:absolute;left:400px;top:470px;width:400px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px">${pa}</div>
     </div></div>
     <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
-      <section class="mono" style="flex:1 1 420px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.9">
-        <b style="font-family:Poppins,sans-serif;font-size:15px;display:block;margin-bottom:6px">Atividade</b>
-        ${ev.slice(0, 8).map(e => `<div><span style="color:#8E8D96">${e.t.toLocaleTimeString('pt-BR')}</span> <span style="color:${e.cor}">${esc(e.quem)}</span> <span style="color:#C9C9CC">${esc(e.txt)}</span></div>`).join('') || '<span style="color:#8E8D96">Sem atividade registrada.</span>'}</section>
+      <section class="mono" style="flex:1 1 420px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
+        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:11px;color:#8E8D96"></span></div>
+        <div id="esc-feed">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:1 1 300px;background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
         ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">portal ⇄ ${ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
