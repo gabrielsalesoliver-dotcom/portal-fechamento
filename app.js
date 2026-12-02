@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1735';
+const VERSAO = '2026.12.02-1745';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5529,6 +5529,7 @@ const ESC_R = {
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
 const ESC_CSS = `#esc{--bg:#0E0D0E;color:#F2F2F3;background:#0E0D0E;border-radius:18px;padding:22px;font-family:Poppins,system-ui,sans-serif}
+#esc-tv #esc{padding:0;background:transparent}
 #esc .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
 @keyframes escIda{0%{offset-distance:0%}45%,55%{offset-distance:100%}100%{offset-distance:0%}}
 @keyframes escVolta{0%{offset-distance:100%;opacity:0}10%,90%{opacity:1}100%{offset-distance:0%;opacity:0}}
@@ -5560,7 +5561,7 @@ async function vEscritorio(tv = false) {
         <div style="display:flex;align-items:center;gap:14px"><img src="logo_escuro.png" alt="GSM Log" style="height:34px"><div style="display:flex;flex-direction:column"><b style="font-size:20px">Escritório dos robôs</b><span style="font-size:12px;color:#A9A9AD">Portal de Fechamento · ao vivo</span></div></div>
         <div style="display:flex;align-items:center;gap:10px"><b class="mono" id="esc-tvhora" style="font-size:26px;font-family:'JetBrains Mono',monospace">--:--:--</b>
           <button type="button" class="btn sec peq" id="esc-tvfull" style="min-height:44px">Tela cheia</button><button type="button" class="btn sec peq" id="esc-tvsair" style="min-height:44px">Sair</button></div></header>
-      <div id="esc-palco" style="flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden"><div id="esc-escala" style="width:1260px;transform-origin:top center"><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div></div></div></div>`;
+      <div id="esc-palco" style="flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden"><div id="esc-escala" style="width:1616px;flex:0 0 1616px;padding-top:12px;transform-origin:top center"><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div></div></div></div>`;
     $('#esc-tvsair').onclick = () => { S.escTv = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = '#escritorio'; };
     $('#esc-tvfull').onclick = () => { const t = $('#esc-tv'); document.fullscreenElement ? document.exitFullscreen() : (t.requestFullscreen && t.requestFullscreen().catch(() => {})); };
     document.onkeydown = ev => { if (S.escTv && ev.key === 'Escape' && !document.fullscreenElement) $('#esc-tvsair').click(); };
@@ -5610,7 +5611,7 @@ function escMoveis(k, c) {
 const ESC_PLANTA = (x, y) => `<div aria-hidden="true" style="position:absolute;left:${x}px;top:${y}px"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="12" fill="#5A4636"/><circle cx="12" cy="13" r="8" fill="#2F6B45"/><circle cx="22" cy="14" r="8" fill="#3E8A58"/><circle cx="17" cy="22" r="8" fill="#2A5E3D"/></svg></div>`;
 
 function escAjustarTv() { const p = $('#esc-palco'), e = $('#esc-escala'); if (!p || !e) return;
-  e.style.transform = 'none'; const k = Math.min(p.clientWidth / 1280, p.clientHeight / (e.scrollHeight + 20), 1.6); e.style.transform = `scale(${k.toFixed(3)})`; }
+  e.style.transform = 'none'; const k = Math.min(p.clientWidth / 1640, p.clientHeight / (e.scrollHeight + 16), 1.8); e.style.transform = `scale(${k.toFixed(3)})`; }
 function desenharEscritorio(T) {
   const acord = {}; (T.robos || []).forEach(r => { if (/^acordar-/.test(r.jobname)) acord[r.jobname.slice(8)] = (r.ultima || {}).status || 'agendado'; });
   const robos = (T.robos || []).filter(r => r.active && !/^acordar-/.test(r.jobname)).map(r => { const c = ESC_R[r.jobname] || { nome: r.titulo || r.jobname, f: 'banco', cor: '#8E8D96', corpo: '#2C2B33', ac: 'calc', cg: 'folha', dur: 6 };
@@ -5657,10 +5658,11 @@ function desenharEscritorio(T) {
       <span class="mono" style="font-size:9px;color:#8E8D96;margin-top:2px">próxima ronda ${gProx ? gProx.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—'}</span></div>` : '';
 
   const card = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column"><span class="mono" style="font-size:20px;font-weight:600;color:${c}">${v}</span><span style="font-size:11px;color:#A9A9AD">${t}</span></div>`;
-  $('#esc').innerHTML = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+  const topo = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <span class="mono" style="font-size:13px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span>
       <div class="linha" style="gap:10px;flex-wrap:wrap">${card(viaj.length, 'em viagem agora', '#7CE0A3')}${card(novosHoje.toLocaleString('pt-BR'), 'atendimentos trazidos hoje')}${card(falhas24, 'falhas em 24h', falhas24 ? '#FF5A6E' : '#F2F2F3')}${card(((T.umov || {}).fila || 0).toLocaleString('pt-BR'), 'detalhes na fila')}</div></div>
-    <div style="${S.escTv ? 'overflow:hidden' : 'overflow-x:auto;overflow-y:hidden'};border-radius:18px;background:#0B0A0C">
+`;
+  const mapa = `    <div style="${S.escTv ? 'overflow:hidden' : 'overflow-x:auto;overflow-y:hidden'};border-radius:18px;background:#0B0A0C">
     <div style="position:relative;width:1200px;height:770px;margin:0 auto;box-sizing:border-box;border:10px solid #3E3C46;border-radius:12px;background-color:#2A231E;background-image:repeating-linear-gradient(90deg,#2E2620 0 58px,#28211B 58px 60px),repeating-linear-gradient(0deg,transparent 0 118px,#221C17 118px 120px)">
       ${[90, 330, 820, 1060].map(x => `<div aria-hidden="true" style="position:absolute;top:-10px;left:${x}px;width:90px;height:10px;background:linear-gradient(90deg,#6FA8DC,#A9D1F5,#6FA8DC)"></div>`).join('')}
       <div style="position:absolute;top:6px;right:14px;display:flex;align-items:center;gap:6px;background:#1B1A1F;border:2px solid #3E3C46;border-radius:20px;padding:3px 10px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2F2F3" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="mono" id="esc-relogio" style="font-size:12px">${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
@@ -5680,14 +5682,19 @@ function desenharEscritorio(T) {
         <b style="font-size:15px">Portal de Fechamento</b></div>
 
     </div></div>
-    <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
-      <section class="mono" style="flex:1 1 420px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
+`;
+  const lado = `    <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
+      <section class="mono" style="flex:${S.escTv ? '1 1 auto;min-height:0;overflow:hidden' : '1 1 420px'};background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
         <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:11px;color:#8E8D96"></span></div>
         <div id="esc-feed">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
-      <section style="flex:1 1 300px;background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
+      <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
         ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">portal ⇄ ${ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
     </div>`;
+  $('#esc').innerHTML = S.escTv
+    ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapa}</div>
+       <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
+    : topo + mapa + lado;
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 
