@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1750';
+const VERSAO = '2026.12.02-1800';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -82,7 +82,7 @@ async function iniciar() {
   } catch (e) { S.perfil = null; }
   if (!S.perfil) return telaSemPerfil();
   if (S.perfil.ativo === false) return telaSimples('Acesso bloqueado', 'Seu login está bloqueado no portal. Fale com o Fechamento GSM.');
-  vigiarInatividade();
+  vigiarInatividade(); ligarPresenca();
   if (S.perfil.papel === 'parceiro' && S.perfil.aceite_privacidade_versao !== PRIV_VERSAO) return telaPrivacidade();
   if (S.perfil.papel === 'parceiro') return iniciarParceiro();
   if (S.perfil.papel === 'diretoria' || S.perfil.papel === 'financeiro') return iniciarConsulta();
@@ -91,6 +91,19 @@ async function iniciar() {
   window.addEventListener('hashchange', rotear);
   rotear();
   ligarAvisosEnvios();
+}
+
+
+// Presença ao vivo: cada pessoa logada avisa que está no portal e em qual tela (aparece na Recepção do Escritório dos robôs)
+function ligarPresenca() {
+  if (S.presenca) return;
+  const ch = sb.channel('portal-presenca', { config: { presence: { key: S.user.id } } });
+  S.presenca = ch;
+  S.presencaInfo = () => ({ nome: S.perfil.nome || (S.user.email || '').split('@')[0], email: S.user.email, papel: S.perfil.papel, parceiro_id: S.perfil.parceiro_id || null,
+    tela: S.perfil.papel === 'admin' ? (location.hash || '#').slice(1) || 'inicio' : S.perfil.papel === 'parceiro' ? 'portal do parceiro' : 'consulta', desde: S.presencaDesde || (S.presencaDesde = new Date().toISOString()) });
+  ch.on('presence', { event: 'sync' }, () => { if (S.view === 'escritorio' && S.escSala === 'usuarios') escAbrirSala('usuarios'); })
+    .subscribe(st => { if (st === 'SUBSCRIBED') ch.track(S.presencaInfo()); });
+  window.addEventListener('hashchange', () => { if (S.presenca) S.presenca.track(S.presencaInfo()); });
 }
 
 // Aviso em tempo real: parceiro (ou GSM) enviou/alterou o fechamento -> pop no canto e Conferência se atualiza sozinha
@@ -491,7 +504,7 @@ async function vVerParceiro() {
 
 function rotear() {
   const v = (location.hash || '#pendencias').slice(1);
-  S.previa = false; pararTv();
+  S.previa = false; pararTv(); if (typeof escFecharSala === 'function' && $('#esc-sala')) escFecharSala();
   S.tvGeral = v === 'tvgeral';
   if (v === 'tv') { S.view = 'tv'; return vTv(); }
   if (v === 'tvdir') { S.view = 'tv'; return vTvDir(); }
@@ -5586,15 +5599,15 @@ async function vEscritorio(tv = false) {
 }
 
 async function escAtividade() {
-  let L; try { L = await q(sb.rpc('escritorio_atividade', { p_limite: 30 })); } catch (e) { return; }
+  let L; try { L = await q(sb.rpc('escritorio_atividade', { p_limite: 60 })); } catch (e) { return; }
   const ult = S.escUlt || 0, novos = L.filter(e => new Date(e.t) > ult).length; S.escN = (S.escN || 0) + 1;
   if (L.length) S.escUlt = Math.max(ult, ...L.map(e => +new Date(e.t)));
   const cor = e => e.tipo === 'falha' ? '#FF5A6E' : (ESC_R[e.robo] || {}).cor || '#7CE0A3';
   const quem = e => e.tipo === 'campo' ? 'Campo' : (ESC_R[e.robo] || {}).nome || e.robo;
   const txt = e => { const f = ESC_F[(ESC_R[e.robo] || {}).f]; return String(e.txt).replace(/^voltou em (\d+) s$/, (_, n) => `voltou${f ? ' de ' + f.nome : ''} em ${durTxt(+n)}`).replace(/^saiu para buscar$/, `saiu para buscar${f ? ' no ' + f.nome : ''}`); };
-  S.escFeedHtml = L.slice(0, 14).map(e => { const nv = ult && new Date(e.t) > ult;
+  S.escFeedList = L; S.escFeedHtml = L.slice(0, 40).map(e => { const nv = ult && new Date(e.t) > ult;
     return `<div class="${nv ? 'esc-novo' : ''}" style="display:flex;gap:8px;align-items:baseline;${nv ? 'background:#10301F;border-radius:6px;padding:0 6px;margin:0 -6px' : ''}"><span style="color:#8E8D96;flex:0 0 auto">${new Date(e.t).toLocaleTimeString('pt-BR')}</span><span style="color:${cor(e)};flex:0 0 auto">${esc(quem(e))}</span><span style="color:${e.tipo === 'campo' ? '#A9A9AD' : '#C9C9CC'}">${esc(txt(e))}</span>${nv ? '<b style="color:#7CE0A3;font-size:10px">NOVO</b>' : ''}</div>`; }).join('') || '<span style="color:#8E8D96">Sem atividade nas últimas 12 horas.</span>';
-  const f = $('#esc-feed'); if (f) f.innerHTML = S.escFeedHtml;
+  const f = $('#esc-feed'); if (f) { const st = f.scrollTop; f.innerHTML = S.escFeedHtml; f.scrollTop = st; }
   const c = $('#esc-consulta'); if (c) c.textContent = `consulta nº ${S.escN} às ${new Date().toLocaleTimeString('pt-BR')} · ${ult ? novos : L.length} novidade(s)`;
 }
 
@@ -5624,10 +5637,10 @@ function desenharEscritorio(T) {
   const viaj = robos.filter(r => r.est === 'viajando'), par = robos.filter(r => r.est === 'parado'), fal = robos.filter(r => r.est === 'falha');
   const linhas = Object.entries(ESC_F).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
   const fontes = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
-    return `<div style="position:absolute;left:${f.x - 115}px;top:${f.y - 62}px;width:230px;height:124px;box-sizing:border-box;border:5px solid #3E3C46;border-radius:6px;background:${c ? c + '14' : '#1D1B21'};box-shadow:inset 0 0 0 1px #00000055${c ? `,0 0 26px ${c}44` : ''};display:flex;flex-direction:column">
+    return `<button type="button" data-sala="${k}" title="Abrir ${f.sala}" style="position:absolute;left:${f.x - 115}px;top:${f.y - 62}px;width:230px;height:124px;box-sizing:border-box;cursor:pointer;color:inherit;font:inherit;text-align:left;padding:0;border:5px solid #3E3C46;border-radius:6px;background:${c ? c + '14' : '#1D1B21'};box-shadow:inset 0 0 0 1px #00000055${c ? `,0 0 26px ${c}44` : ''};display:flex;flex-direction:column">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;background:#2A2830"><b style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:${c || '#A9A9AD'}">${f.sala}</b><span class="mono" style="font-size:9px;color:#8E8D96">${f.nome}</span></div>
       <div style="flex:1;display:flex;align-items:center;justify-content:center">${escMoveis(k, c)}</div>
-      <div style="position:absolute;left:50%;bottom:-5px;width:44px;margin-left:-22px;height:5px;background:${c || '#5A4636'}"></div></div>`; }).join('');
+      <div style="position:absolute;left:50%;bottom:-5px;width:44px;margin-left:-22px;height:5px;background:${c || '#5A4636'}"></div></button>`; }).join('');
   const corpoRobo = (r, w) => `<svg role="img" aria-label="${esc(r.nome)}" width="${w}" height="${w * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.cor}"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/><circle cx="19" cy="18.5" r="2.6" fill="${r.cor}"/><circle cx="29" cy="18.5" r="2.6" fill="${r.cor}"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/><rect x="6" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/><rect x="35" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/></svg>`;
   const vi = viaj.map(r => { const f = ESC_F[r.f], p = `path('M600 360 L${f.x} ${f.y}')`;
     return `<div class="dado" style="--d:${r.dur}s;offset-path:${p};width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:${r.cor};box-shadow:0 0 10px ${r.cor}"></div>
@@ -5684,9 +5697,9 @@ function desenharEscritorio(T) {
     </div></div>
 `;
   const lado = `    <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
-      <section class="mono" style="flex:${S.escTv ? '1 1 auto;min-height:0;overflow:hidden' : '1 1 420px'};background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
+      <section class="mono" style="flex:${S.escTv ? '1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column' : '1 1 420px'};background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
         <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:11px;color:#8E8D96"></span></div>
-        <div id="esc-feed">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
+        <div id="esc-feed" style="overflow-y:auto;${S.escTv ? 'flex:1;min-height:0' : 'max-height:330px'};padding-right:6px">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
         ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">portal ⇄ ${ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
@@ -5695,8 +5708,53 @@ function desenharEscritorio(T) {
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapa}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
     : topo + mapa + lado;
+  S.escT = T;
+  $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => escAbrirSala(b.dataset.sala));
+  if (S.escSala) escAbrirSala(S.escSala);
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
+// Janela da sala: o que acontece lá dentro (robôs da sala, últimas idas e voltas e, na Recepção, quem está logado agora)
+async function escAbrirSala(k) {
+  const f = ESC_F[k]; if (!f) return; S.escSala = k;
+  let box = $('#esc-sala');
+  if (!box) { document.body.insertAdjacentHTML('beforeend', `<div id="esc-sala" style="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;justify-content:flex-end"><div id="esc-sala-p" role="dialog" aria-modal="true" style="width:min(520px,100%);height:100%;overflow-y:auto;background:#141317;color:#F2F2F3;border-left:3px solid #3E3C46;font-family:Poppins,sans-serif;box-sizing:border-box;padding:22px"></div></div>`);
+    box = $('#esc-sala'); box.onclick = ev => { if (ev.target === box) escFecharSala(); }; }
+  const T = S.escT || {}, robos = (T.robos || []).filter(r => (ESC_R[r.jobname] || {}).f === k);
+  const hora = d => d ? new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const dia = d => d ? new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
+  const linha = (a, b, c = '#C9C9CC') => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #24232A;font-size:13px"><span>${a}</span><span style="color:${c};text-align:right">${b}</span></div>`;
+  const tit = t => `<h3 style="margin:18px 0 6px;font-size:14px;color:#A9A9AD;text-transform:uppercase;letter-spacing:.08em">${t}</h3>`;
+  let corpo = '';
+  if (k === 'usuarios') {
+    const st = S.presenca ? S.presenca.presenceState() : {}; const on = Object.values(st).map(v => v[0]).filter(Boolean);
+    if (!S.escParcNomes) { try { S.escParcNomes = Object.fromEntries((await q(sb.from('parceiros').select('id,regiao'))).map(p => [p.id, p.regiao])); } catch (e) { S.escParcNomes = {}; } }
+    const papel = u => u.papel === 'parceiro' ? `Parceiro · ${esc(S.escParcNomes[u.parceiro_id] || '')}` : u.papel === 'admin' ? 'GSM · administração' : u.papel === 'diretoria' ? 'Diretoria' : u.papel === 'financeiro' ? 'Financeiro' : esc(u.papel || '');
+    corpo += tit(`Online agora (${on.length})`) + (on.length ? on.sort((a, b) => (a.papel > b.papel ? 1 : -1)).map(u => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #24232A">
+        <span class="pisca" style="width:10px;height:10px;border-radius:5px;background:#4CD98A;flex:0 0 auto"></span>
+        <div style="flex:1;min-width:0"><b style="font-size:14px">${esc(u.nome || u.email || 'Usuário')}</b><div style="font-size:12px;color:#A9A9AD">${papel(u)}</div></div>
+        <div style="text-align:right;font-size:11px;color:#8E8D96">na tela <b style="color:#C9C9CC">${esc(u.tela || '')}</b><br>desde ${hora(u.desde)}</div></div>`).join('') : '<p style="color:#8E8D96;font-size:13px">Ninguém logado além de quem está nesta tela.</p>')
+      + `<p style="font-size:11px;color:#8E8D96;margin:6px 0 0">Atualiza sozinho quando alguém entra ou sai. Quem abriu o portal antes desta versão aparece depois de recarregar a página.</p>`;
+    const mov = (S.escFeedList || []).filter(e => e.tipo === 'portal').slice(0, 15);
+    corpo += tit('Movimentos no portal (12 h)') + (mov.map(e => linha(esc(e.txt), `${dia(e.t)} ${hora(e.t)}`, '#8E8D96')).join('') || '<p style="color:#8E8D96;font-size:13px">Sem movimentos.</p>');
+  }
+  if (k === 'umov') {
+    const U = T.umov || {};
+    corpo += tit('Agora') + linha('Detalhes na fila', (U.fila || 0).toLocaleString('pt-BR')) + linha('Dias guardados', U.dias || '—');
+    corpo += tit('Últimas viagens ao Umov') + (U.logs || []).slice(0, 10).map(l => linha(`${dia(l.inicio)} ${hora(l.inicio)} · ${durTxt(l.fim ? (new Date(l.fim) - new Date(l.inicio)) / 1000 : null)}`, `${l.novos || 0} novos · ${l.detalhes || 0} detalhes · ${(l.chamadas || 0).toLocaleString('pt-BR')} consultas`)).join('');
+    const bx = (S.escFeedList || []).filter(e => e.tipo === 'campo').slice(0, 12);
+    corpo += tit('Baixas em campo trazidas') + (bx.map(e => linha(esc(e.txt.replace(/^baixa em campo: /, '')), hora(e.t), '#8E8D96')).join('') || '<p style="color:#8E8D96;font-size:13px">Sem baixas recentes.</p>');
+  }
+  if (k === 'banco') {
+    try { const M = S.mem || (S.mem = await q(sb.rpc('uso_banco'))); corpo += tit('Espaço') + linha('Banco de dados', `${MB(M.db_bytes)} de ${MB(M.db_limite)} · ${Math.round(100 * M.db_bytes / M.db_limite)}%`) + linha('Arquivos (NFs, planilhas)', `${MB(M.storage_bytes)} de ${MB(M.storage_limite)}`) + (M.dias_ate_limite_db != null ? linha('Limite no ritmo atual', `cerca de ${M.dias_ate_limite_db} dias`, '#F2B544') : ''); } catch (e) { /* segue sem o espaço */ }
+  }
+  corpo += robos.map(r => { const c = ESC_R[r.jobname]; const prox = proximaCron(r.schedule);
+    return tit(`${c.nome} · ${esc(r.jobname)}`) + `<p style="font-size:12px;color:#A9A9AD;margin:0 0 4px">${esc(r.descricao || '')}</p>` + linha('Próxima saída', prox ? `${dia(prox)} ${hora(prox)}` : '—')
+      + (r.historico || []).slice(0, 8).map(h => linha(`${dia(h.inicio)} ${hora(h.inicio)}`, h.status === 'succeeded' ? `voltou em ${durTxt(h.fim ? (new Date(h.fim) - new Date(h.inicio)) / 1000 : null)}` : h.status === 'running' ? 'trabalhando agora' : esc(h.status), h.status === 'failed' ? '#FF5A6E' : h.status === 'running' ? c.cor : '#C9C9CC')).join(''); }).join('');
+  $('#esc-sala-p').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#A9A9AD">${f.sala}</span><h2 style="margin:2px 0 0;font-size:22px">${f.nome}</h2></div>
+    <button type="button" id="esc-sala-x" class="btn sec peq" style="min-height:44px" aria-label="Fechar">Fechar</button></div>${corpo}`;
+  $('#esc-sala-x').onclick = escFecharSala;
+}
+function escFecharSala() { S.escSala = null; const b = $('#esc-sala'); if (b) b.remove(); }
 
 // ================= Torre de controle · modo TV (tela cheia para monitor/TV) =================
 const TV_META = 0.95;
