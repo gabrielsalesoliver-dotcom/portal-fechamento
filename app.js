@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1720';
+const VERSAO = '2026.12.02-1730';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -496,6 +496,8 @@ function rotear() {
   if (v === 'tv') { S.view = 'tv'; return vTv(); }
   if (v === 'tvdir') { S.view = 'tv'; return vTvDir(); }
   if (v === 'tvgeral') { S.view = 'tv'; S.tvSl = 0; return vTv(); }
+  if (v === 'tvesc') { S.view = 'escritorio'; S.escTv = true; return vEscritorio(true); }
+  S.escTv = false;
   S.view = VIEWS[v] ? v : 'pendencias';
   casca();
   VIEWS[S.view]();
@@ -5549,13 +5551,26 @@ function escEstado(r) {
   return 'parado';
 }
 const escSvgIc = (d, sz = 16, vb = '0 0 18 18') => `<svg aria-hidden="true" width="${sz}" height="${sz}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`;
-async function vEscritorio() {
-  const m = $('#main'); clearInterval(S.escTimer); clearInterval(S.escRel);
+async function vEscritorio(tv = false) {
+  clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed);
   if (!$('#esc-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-css">${ESC_CSS}</style>`);
-  if (!m.querySelector('#esc')) m.innerHTML = `<div class="topo"><div><h1>Escritório dos robôs</h1><p>O portal no centro; cada robô sai, busca a informação na fonte e traz de volta. Atualiza sozinho a cada 20 segundos.</p></div>
-    <div class="linha"><button class="btn marca peq" id="esc-acordar" style="min-height:44px">Acordar todos os robôs</button><button class="btn sec peq" id="esc-torre" style="min-height:44px">Ver Torre de controle</button></div></div><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div>`;
-  $('#esc-torre').onclick = () => { location.hash = '#torre'; };
-  $('#esc-acordar').onclick = async () => { const b = $('#esc-acordar'); b.disabled = true; b.textContent = 'Acordando…';
+  if (tv) {
+    app.innerHTML = `<div id="esc-tv" style="position:fixed;inset:0;background:#0B0A0C;color:#F2F2F3;font-family:Poppins,sans-serif;overflow:hidden;display:flex;flex-direction:column">
+      <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 28px;border-bottom:1px solid #24232A">
+        <div style="display:flex;align-items:center;gap:14px"><img src="logo_escuro.png" alt="GSM Log" style="height:34px"><div style="display:flex;flex-direction:column"><b style="font-size:20px">Escritório dos robôs</b><span style="font-size:12px;color:#A9A9AD">Portal de Fechamento · ao vivo</span></div></div>
+        <div style="display:flex;align-items:center;gap:10px"><b class="mono" id="esc-tvhora" style="font-size:26px;font-family:'JetBrains Mono',monospace">--:--:--</b>
+          <button type="button" class="btn sec peq" id="esc-tvfull" style="min-height:44px">Tela cheia</button><button type="button" class="btn sec peq" id="esc-tvsair" style="min-height:44px">Sair</button></div></header>
+      <div id="esc-palco" style="flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden"><div id="esc-escala" style="width:1260px;transform-origin:top center"><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div></div></div></div>`;
+    $('#esc-tvsair').onclick = () => { S.escTv = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = '#escritorio'; };
+    $('#esc-tvfull').onclick = () => { const t = $('#esc-tv'); document.fullscreenElement ? document.exitFullscreen() : (t.requestFullscreen && t.requestFullscreen().catch(() => {})); };
+    document.onkeydown = ev => { if (S.escTv && ev.key === 'Escape' && !document.fullscreenElement) $('#esc-tvsair').click(); };
+    window.onresize = escAjustarTv;
+  }
+  const m = $('#main');
+  if (!tv && !m.querySelector('#esc')) m.innerHTML = `<div class="topo"><div><h1>Escritório dos robôs</h1><p>O portal no centro; cada robô sai, busca a informação na fonte e traz de volta. Atualiza sozinho a cada 20 segundos.</p></div>
+    <div class="linha"><button class="btn marca peq" id="esc-acordar" style="min-height:44px">Acordar todos os robôs</button><button class="btn marca peq" id="esc-tvbtn" style="min-height:44px">Modo TV</button><button class="btn sec peq" id="esc-torre" style="min-height:44px">Ver Torre de controle</button></div></div><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div>`;
+  if (!tv) { $('#esc-torre').onclick = () => { location.hash = '#torre'; }; $('#esc-tvbtn').onclick = () => { location.hash = '#tvesc'; }; }
+  if (!tv) $('#esc-acordar').onclick = async () => { const b = $('#esc-acordar'); b.disabled = true; b.textContent = 'Acordando…';
     try { const r = await q(sb.rpc('acordar_robos')); const nm = j => (ESC_R[j] || {}).nome || j; const hr = new Date(r.saem_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       $('#esc-msg').innerHTML = `<div class="msg ok" style="margin-bottom:12px">${r.acordados.length ? `<b>${r.acordados.map(nm).join(', ')}</b> acordado(s): saem juntos às <b>${hr}</b>.` : 'Nenhum robô precisou acordar.'}${r.ja_trabalhando.length ? ` Já estavam trabalhando: ${r.ja_trabalhando.map(nm).join(', ')}.` : ''} O Atendente já trabalha a cada minuto; Turno da noite, Zelador e Anonimizador ficam de fora (rodadas pesadas ou de limpeza).</div>`;
       desenharEscritorio(await q(sb.rpc('torre_robos')));
@@ -5564,7 +5579,7 @@ async function vEscritorio() {
   let T; try { T = await q(sb.rpc('torre_robos')); } catch (e) { $('#esc').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
   desenharEscritorio(T); escAtividade();
   clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
-  S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
+  S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const th = $('#esc-tvhora'); if (th) th.textContent = z.textContent; const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
   S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
     try { desenharEscritorio(await q(sb.rpc('torre_robos'))); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
 }
@@ -5593,6 +5608,9 @@ function escMoveis(k, c) {
   return `<svg aria-hidden="true" width="196" height="52" viewBox="0 0 196 52">${mesa(6)}${mesa(72)}${mesa(138)}</svg>`;
 }
 const ESC_PLANTA = (x, y) => `<div aria-hidden="true" style="position:absolute;left:${x}px;top:${y}px"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="12" fill="#5A4636"/><circle cx="12" cy="13" r="8" fill="#2F6B45"/><circle cx="22" cy="14" r="8" fill="#3E8A58"/><circle cx="17" cy="22" r="8" fill="#2A5E3D"/></svg></div>`;
+
+function escAjustarTv() { const p = $('#esc-palco'), e = $('#esc-escala'); if (!p || !e) return;
+  e.style.transform = 'none'; const k = Math.min(p.clientWidth / 1280, p.clientHeight / (e.scrollHeight + 20), 1.6); e.style.transform = `scale(${k.toFixed(3)})`; }
 function desenharEscritorio(T) {
   const acord = {}; (T.robos || []).forEach(r => { if (/^acordar-/.test(r.jobname)) acord[r.jobname.slice(8)] = (r.ultima || {}).status || 'agendado'; });
   const robos = (T.robos || []).filter(r => r.active && !/^acordar-/.test(r.jobname)).map(r => { const c = ESC_R[r.jobname] || { nome: r.titulo || r.jobname, f: 'banco', cor: '#8E8D96', corpo: '#2C2B33', ac: 'calc', cg: 'folha', dur: 6 };
@@ -5670,6 +5688,7 @@ function desenharEscritorio(T) {
         <b style="font-size:15px">Quem busca o quê</b>
         ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">portal ⇄ ${ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
     </div>`;
+  if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 
 // ================= Torre de controle · modo TV (tela cheia para monitor/TV) =================
