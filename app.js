@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1730';
+const VERSAO = '2026.12.02-1735';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5660,7 +5660,7 @@ function desenharEscritorio(T) {
   $('#esc').innerHTML = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <span class="mono" style="font-size:13px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span>
       <div class="linha" style="gap:10px;flex-wrap:wrap">${card(viaj.length, 'em viagem agora', '#7CE0A3')}${card(novosHoje.toLocaleString('pt-BR'), 'atendimentos trazidos hoje')}${card(falhas24, 'falhas em 24h', falhas24 ? '#FF5A6E' : '#F2F2F3')}${card(((T.umov || {}).fila || 0).toLocaleString('pt-BR'), 'detalhes na fila')}</div></div>
-    <div style="overflow-x:auto;border-radius:18px;background:#0B0A0C">
+    <div style="${S.escTv ? 'overflow:hidden' : 'overflow-x:auto;overflow-y:hidden'};border-radius:18px;background:#0B0A0C">
     <div style="position:relative;width:1200px;height:770px;margin:0 auto;box-sizing:border-box;border:10px solid #3E3C46;border-radius:12px;background-color:#2A231E;background-image:repeating-linear-gradient(90deg,#2E2620 0 58px,#28211B 58px 60px),repeating-linear-gradient(0deg,transparent 0 118px,#221C17 118px 120px)">
       ${[90, 330, 820, 1060].map(x => `<div aria-hidden="true" style="position:absolute;top:-10px;left:${x}px;width:90px;height:10px;background:linear-gradient(90deg,#6FA8DC,#A9D1F5,#6FA8DC)"></div>`).join('')}
       <div style="position:absolute;top:6px;right:14px;display:flex;align-items:center;gap:6px;background:#1B1A1F;border:2px solid #3E3C46;border-radius:20px;padding:3px 10px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2F2F3" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="mono" id="esc-relogio" style="font-size:12px">${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
