@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1700';
+const VERSAO = '2026.12.02-1710';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5502,11 +5502,11 @@ async function avisoExtrasParceiro(m, c, p) {
 
 // ================= Escritório dos robôs: mapa ao vivo (portal no centro, robôs indo às fontes) =================
 const ESC_F = {
-  umov: { nome: 'Umov', sub: 'atendimentos e baixas', x: 170, y: 120, ic: '<path d="M8 22h17a6 6 0 000-12 8 8 0 00-15-2A7 7 0 008 22z"/>' },
-  locais: { nome: 'Cadastro de pontos', sub: 'endereços e clientes', x: 160, y: 600, ic: '<path d="M16 28s-8-8-8-14a8 8 0 0116 0c0 6-8 14-8 14z"/><circle cx="16" cy="14" r="3"/>' },
-  usuarios: { nome: 'Usuários do portal', sub: 'pedidos e envios', x: 1040, y: 600, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
-  planilha: { nome: 'Planilha da carteira', sub: 'carteira de pontos', x: 1030, y: 120, ic: '<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M5 12h22M5 20h22M14 4v24"/>' },
-  banco: { nome: 'Banco de dados', sub: 'espaço e limpeza', x: 600, y: 60, ic: '<ellipse cx="16" cy="7" rx="10" ry="4"/><path d="M6 7v18c0 2.2 4.5 4 10 4s10-1.8 10-4V7M6 16c0 2.2 4.5 4 10 4s10-1.8 10-4"/>' },
+  umov: { nome: 'Umov', sala: 'Sala Umov', sub: 'atendimentos e baixas', x: 190, y: 120, ic: '<path d="M8 22h17a6 6 0 000-12 8 8 0 00-15-2A7 7 0 008 22z"/>' },
+  banco: { nome: 'Banco de dados', sala: 'Data center', sub: 'espaço e limpeza', x: 600, y: 85, ic: '<ellipse cx="16" cy="7" rx="10" ry="4"/><path d="M6 7v18c0 2.2 4.5 4 10 4s10-1.8 10-4V7M6 16c0 2.2 4.5 4 10 4s10-1.8 10-4"/>' },
+  planilha: { nome: 'Planilha da carteira', sala: 'Arquivo', sub: 'carteira de pontos', x: 1010, y: 120, ic: '<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M5 12h22M5 20h22M14 4v24"/>' },
+  locais: { nome: 'Cadastro de pontos', sala: 'Cadastro', sub: 'endereços e clientes', x: 160, y: 400, ic: '<path d="M16 28s-8-8-8-14a8 8 0 0116 0c0 6-8 14-8 14z"/><circle cx="16" cy="14" r="3"/>' },
+  usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
 const ESC_AC = { wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
   fone: '<path d="M3 11V9a6 6 0 0112 0v2"/><rect x="2" y="10" width="4" height="6" rx="1.5" fill="currentColor"/><rect x="12" y="10" width="4" height="6" rx="1.5" fill="currentColor"/>',
@@ -5538,6 +5538,8 @@ const ESC_CSS = `#esc{--bg:#0E0D0E;color:#F2F2F3;background:#0E0D0E;border-radiu
 #esc .dado{position:absolute;left:0;top:0;offset-rotate:0deg;animation:escVolta var(--d) linear infinite}
 #esc .on{stroke-dasharray:8 4;animation:escFluxo .6s linear infinite}#esc .pisca{animation:escPisca .8s steps(2) infinite}
 #esc .pulso{animation:escPulso 1.8s ease-out infinite}#esc .zz{animation:escZz 2.4s ease-out infinite}#esc .sobe{animation:escSobe 1.2s ease-out infinite}
+@keyframes escCarga{0%{width:12%}100%{width:100%}}@keyframes escRonda{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
+#esc .carga{animation:escCarga 3.2s ease-in-out infinite}#esc .ronda{animation:escRonda 4s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){#esc *{animation:none!important}}`;
 function escEstado(r) {
   const u = r.ultima || {}, agora = Date.now();
@@ -5591,9 +5593,10 @@ function desenharEscritorio(T) {
   const viaj = robos.filter(r => r.est === 'viajando'), par = robos.filter(r => r.est === 'parado'), fal = robos.filter(r => r.est === 'falha');
   const linhas = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#3A3942'}" stroke-width="3" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
   const fontes = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
-    return `<div style="position:absolute;left:${f.x - 100}px;top:${f.y - 32}px;width:200px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center">
-      <div style="width:64px;height:64px;border-radius:18px;background:#1E1D23;border:2px solid ${c || '#3A3942'};box-shadow:0 0 18px ${c ? c + '66' : 'transparent'};display:flex;align-items:center;justify-content:center;color:${c || '#8E8D96'}">${escSvgIc(f.ic, 30, '0 0 32 32')}</div>
-      <b style="font-size:14px">${f.nome}</b><span class="mono" style="font-size:11px;color:#A9A9AD">${f.sub}</span></div>`; }).join('');
+    return `<div style="position:absolute;left:${f.x - 110}px;top:${f.y - 58}px;width:220px;height:116px;box-sizing:border-box;border-radius:14px;background:#19181D;border:2px solid ${c || '#34333B'};box-shadow:${c ? `0 0 22px ${c}55` : 'none'};display:flex;flex-direction:column;overflow:hidden">
+      <div style="background:${c ? c + '22' : '#222128'};padding:5px 10px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${c || '#A9A9AD'}">${f.sala}</b><span style="width:8px;height:8px;border-radius:4px;background:${c || '#3A3942'}" class="${c ? 'pisca' : ''}"></span></div>
+      <div style="flex:1;display:flex;align-items:center;gap:10px;padding:0 12px;color:${c || '#8E8D96'}">${escSvgIc(f.ic, 30, '0 0 32 32')}<div style="display:flex;flex-direction:column;color:#F2F2F3"><b style="font-size:13px">${f.nome}</b><span class="mono" style="font-size:10px;color:#A9A9AD">${f.sub}</span></div></div>
+      <div style="height:6px;background:repeating-linear-gradient(90deg,#2A2930 0 10px,#1F1E24 10px 20px)"></div></div>`; }).join('');
   const corpoRobo = (r, w) => `<svg role="img" aria-label="${esc(r.nome)}" width="${w}" height="${w * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.cor}"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/><circle cx="19" cy="18.5" r="2.6" fill="${r.cor}"/><circle cx="29" cy="18.5" r="2.6" fill="${r.cor}"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/><rect x="6" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/><rect x="35" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/></svg>`;
   const vi = viaj.map(r => { const f = ESC_F[r.f], p = `path('M600 360 L${f.x} ${f.y}')`;
     return `<div class="dado" style="--d:${r.dur}s;offset-path:${p};width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:${r.cor};box-shadow:0 0 10px ${r.cor}"></div>
@@ -5605,26 +5608,42 @@ function desenharEscritorio(T) {
     return `<div style="position:absolute;left:${(600 + f.x) / 2}px;top:${(360 + f.y) / 2}px;width:150px;margin:-30px 0 0 -75px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 10px #FF5A6E)">
       <b class="pisca" style="color:#FF5A6E;font-size:18px">!</b>${corpoRobo({ ...r, cor: '#FF5A6E', corpo: '#5A1E27' }, 44)}
       <span class="mono" title="${esc((r.ultima || {}).msg || '')}" style="font-size:10px;background:#3A1118;color:#FF8A99;padding:2px 7px;border-radius:7px;text-align:center">${esc(r.nome)} · falhou</span></div>`; }).join('');
-  const pa = par.map(r => { const prox = proximaCron(r.schedule);
-    return `<div style="position:relative;display:flex;flex-direction:column;align-items:center;width:70px;color:${r.cor}">
-      <span class="zz" style="position:absolute;top:-10px;right:8px;font-size:11px;color:#8E8D96">z</span>
-      <div style="position:relative;opacity:.7"><svg role="img" aria-label="${esc(r.nome)} esperando" width="32" height="34" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.corpo}" stroke="${r.cor}" stroke-width="2"/><path d="M15 19h7M26 19h7" stroke="${r.cor}" stroke-width="2"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/></svg>
-      <span style="position:absolute;top:-9px;left:10px">${escSvgIc(ESC_AC[r.ac], 13)}</span></div>
-      <span style="font-size:10px;color:#C9C9CC;text-align:center;line-height:1.2">${esc(r.nome)}</span>
-      <span class="mono" style="font-size:9px;color:#8E8D96">${prox ? prox.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—'}</span></div>`; }).join('');
+  const guarda = par.find(r => r.jobname === 'anonimizar-umov-mensal'); const parq = par.filter(r => r !== guarda);
+  const pa = parq.map(r => { const prox = proximaCron(r.schedule);
+    return `<div style="display:flex;flex-direction:column;align-items:center;width:78px;color:${r.cor}">
+      <div style="position:relative"><span class="zz" style="position:absolute;top:-8px;right:-4px;font-size:11px;color:#8E8D96">z</span>
+      <svg role="img" aria-label="${esc(r.nome)} carregando a bateria" width="34" height="36" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.corpo}" stroke="${r.cor}" stroke-width="2"/><path d="M15 19h7M26 19h7" stroke="${r.cor}" stroke-width="2"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/></svg>
+      <span style="position:absolute;top:-9px;left:10px;opacity:.8">${escSvgIc(ESC_AC[r.ac], 13)}</span></div>
+      <div style="width:44px;height:9px;border:1.5px solid ${r.cor};border-radius:3px;padding:1px;position:relative;margin-top:2px"><div class="carga" style="height:100%;background:${r.cor};border-radius:1px"></div><span style="position:absolute;right:-5px;top:2px;width:3px;height:4px;background:${r.cor};border-radius:1px"></span></div>
+      <div style="width:56px;height:5px;border-radius:3px;background:#2A2930;margin-top:3px"></div>
+      <span style="font-size:10px;color:#C9C9CC;text-align:center;line-height:1.2;margin-top:3px">${esc(r.nome)}</span>
+      <span class="mono" style="font-size:9px;color:#8E8D96">sai ${prox ? prox.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—'}</span></div>`; }).join('');
+  const gProx = guarda ? proximaCron(guarda.schedule) : null;
+  const portaria = guarda ? `<div class="ronda" style="display:flex;flex-direction:column;align-items:center">
+      <svg role="img" aria-label="Segurança da LGPD na portaria" width="58" height="66" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="6" y="11" width="36" height="4" rx="2" fill="#2E3F66"/><circle cx="24" cy="7.5" r="2.4" fill="#FFD23F"/>
+        <rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/>
+        <rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg>
+      <span class="mono" style="font-size:10px;background:#1F2A44;border:1px solid #4D9FFF;color:#BFD7FF;padding:1px 8px;border-radius:7px">Segurança LGPD</span>
+      <span class="mono" style="font-size:9px;color:#8E8D96;margin-top:2px">próxima ronda ${gProx ? gProx.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—'}</span></div>` : '';
 
   const card = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column"><span class="mono" style="font-size:20px;font-weight:600;color:${c}">${v}</span><span style="font-size:11px;color:#A9A9AD">${t}</span></div>`;
   $('#esc').innerHTML = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <span class="mono" style="font-size:13px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span>
       <div class="linha" style="gap:10px;flex-wrap:wrap">${card(viaj.length, 'em viagem agora', '#7CE0A3')}${card(novosHoje.toLocaleString('pt-BR'), 'atendimentos trazidos hoje')}${card(falhas24, 'falhas em 24h', falhas24 ? '#FF5A6E' : '#F2F2F3')}${card(((T.umov || {}).fila || 0).toLocaleString('pt-BR'), 'detalhes na fila')}</div></div>
     <div style="overflow-x:auto;border:1px solid #24232A;border-radius:18px;background-color:#121115;background-image:radial-gradient(#26252C 1px,transparent 1px);background-size:22px 22px">
-    <div style="position:relative;width:1200px;height:720px;margin:0 auto">
-      <svg aria-hidden="true" width="1200" height="720" style="position:absolute;left:0;top:0">${linhas}</svg>${fontes}${vi}${fa}
+    <div style="position:relative;width:1200px;height:770px;margin:0 auto">
+      <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/></svg>${fontes}
+      <div style="position:absolute;left:40px;top:560px;width:450px;min-height:190px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:8px 12px">
+        <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px 4px;margin-top:8px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
+      <div style="position:absolute;left:500px;top:620px;width:200px;height:140px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
+        <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>
+      ${vi}${fa}
       <div style="position:absolute;left:500px;top:270px;width:200px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
         ${viaj.length ? `<span class="sobe mono" style="position:absolute;top:4px;right:34px;font-size:15px;font-weight:700;color:#7CE0A3">+${ult.novos || viaj.length}</span>` : ''}
         <div class="pulso" style="width:112px;height:112px;border-radius:28px;background:#1A1012;border:3px solid #DB2242;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:24px;color:#DB2242">GSM</b><span style="font-size:10px;letter-spacing:.1em">PORTAL</span></div>
         <b style="font-size:15px">Portal de Fechamento</b></div>
-      <div style="position:absolute;left:400px;top:470px;width:400px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px">${pa}</div>
+
     </div></div>
     <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
       <section class="mono" style="flex:1 1 420px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
