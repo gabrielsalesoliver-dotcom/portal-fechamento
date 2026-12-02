@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1900';
+const VERSAO = '2026.12.02-1905';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5322,7 +5322,7 @@ function cartaoRobo({ r, s }, agora) {
     ${H.length ? `<div class="tr-mini" aria-label="Duração das últimas execuções">${barras}</div><div class="tr-meta" style="margin-top:-6px"><span>duração das últimas ${H.length} execuções</span><span>média ${durTxt(r.duracao_media_s)}</span></div>` : `<div class="tr-mini vazio">ainda não rodou</div>`}
     <div class="tr-nums"><div><b class="eco">${fmtN(r.ok_24h)}</b><small>ok em 24 h</small></div><div><b style="${r.falhas_24h ? 'color:var(--brand)' : ''}">${r.falhas_24h}</b><small>falha(s)</small></div><div><b>${haTxt(r.ultimo_ok)}</b><small>último sucesso</small></div></div>
     ${u.status === 'failed' ? (RX_INTERROMPIDO.test(u.msg || '') ? `<div class="msg alerta" style="margin:0">Última execução interrompida manualmente (para aplicar uma mudança). Não é falha; a próxima retoma de onde parou.</div>` : `<div class="msg erro" style="margin:0"><b>Erro:</b> ${esc(u.msg || 'sem mensagem')}</div>`) : ''}
-    <footer><button class="btn sec peq" data-trh="${r.jobid}">${aberto ? 'Fechar histórico' : 'Histórico'}</button><button class="btn sec peq" data-tra="${r.jobid}" data-on="0">Pausar</button></footer>
+    ${r.jobid ? `<footer><button class="btn sec peq" data-trh="${r.jobid}">${aberto ? 'Fechar histórico' : 'Histórico'}</button><button class="btn sec peq" data-tra="${r.jobid}" data-on="0">Pausar</button></footer>` : '<footer><span class="nota">Roda pelo Chrome do computador do Sales (tarefa agendada)</span></footer>'}
     ${aberto ? `<div class="tabela"><table><thead><tr><th>Início</th><th class="n">Duração</th><th>Resultado</th><th>Mensagem</th></tr></thead><tbody>${(r.historico || []).map(h => { const it = h.status === 'failed' && RX_INTERROMPIDO.test(h.msg || '');
       return `<tr><td style="white-space:nowrap">${fmtDH(h.inicio)}</td><td class="n">${h.fim ? durTxt((new Date(h.fim) - new Date(h.inicio)) / 1000) : '—'}</td><td><span class="pill ${it ? 'alerta' : h.status === 'failed' ? 'marca' : h.status === 'succeeded' ? '' : 'alerta'}">${h.status === 'succeeded' ? 'OK' : it ? 'Interrompido' : h.status === 'failed' ? 'Falhou' : 'Rodando'}</span></td><td style="font-size:13px;max-width:460px;word-break:break-word">${esc(h.msg || '')}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
   </article>`;
