@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1745';
+const VERSAO = '2026.12.02-1750';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5611,7 +5611,7 @@ function escMoveis(k, c) {
 const ESC_PLANTA = (x, y) => `<div aria-hidden="true" style="position:absolute;left:${x}px;top:${y}px"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="12" fill="#5A4636"/><circle cx="12" cy="13" r="8" fill="#2F6B45"/><circle cx="22" cy="14" r="8" fill="#3E8A58"/><circle cx="17" cy="22" r="8" fill="#2A5E3D"/></svg></div>`;
 
 function escAjustarTv() { const p = $('#esc-palco'), e = $('#esc-escala'); if (!p || !e) return;
-  e.style.transform = 'none'; const k = Math.min(p.clientWidth / 1640, p.clientHeight / (e.scrollHeight + 16), 1.8); e.style.transform = `scale(${k.toFixed(3)})`; }
+  e.style.transform = 'none'; const k = Math.min(p.clientWidth / 1640, p.clientHeight / (e.scrollHeight + 44), 1.8); e.style.transform = `scale(${k.toFixed(3)})`; }
 function desenharEscritorio(T) {
   const acord = {}; (T.robos || []).forEach(r => { if (/^acordar-/.test(r.jobname)) acord[r.jobname.slice(8)] = (r.ultima || {}).status || 'agendado'; });
   const robos = (T.robos || []).filter(r => r.active && !/^acordar-/.test(r.jobname)).map(r => { const c = ESC_R[r.jobname] || { nome: r.titulo || r.jobname, f: 'banco', cor: '#8E8D96', corpo: '#2C2B33', ac: 'calc', cg: 'folha', dur: 6 };
