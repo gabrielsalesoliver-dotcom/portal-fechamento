@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1710';
+const VERSAO = '2026.12.02-1720';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5564,7 +5564,7 @@ async function vEscritorio() {
   let T; try { T = await q(sb.rpc('torre_robos')); } catch (e) { $('#esc').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
   desenharEscritorio(T); escAtividade();
   clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
-  S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); }, 1000);
+  S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
   S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
     try { desenharEscritorio(await q(sb.rpc('torre_robos'))); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
 }
@@ -5581,6 +5581,18 @@ async function escAtividade() {
   const f = $('#esc-feed'); if (f) f.innerHTML = S.escFeedHtml;
   const c = $('#esc-consulta'); if (c) c.textContent = `consulta nº ${S.escN} às ${new Date().toLocaleTimeString('pt-BR')} · ${ult ? novos : L.length} novidade(s)`;
 }
+
+// móveis de cada sala (vista de cima): mesas, telas, armários, racks; acendem na cor do robô quando ele está lá
+function escMoveis(k, c) {
+  const tela = c || '#2C2B33', luz = c ? 'class="pisca"' : '';
+  const mesa = (x) => `<rect x="${x}" y="8" width="46" height="22" rx="3" fill="#5A4636"/><rect x="${x + 10}" y="11" width="26" height="9" rx="2" fill="${tela}"/><rect x="${x + 16}" y="22" width="14" height="4" rx="1" fill="#3A2E25"/><circle cx="${x + 23}" cy="40" r="7" fill="#2E2D35"/>`;
+  if (k === 'banco') return `<svg aria-hidden="true" width="196" height="52" viewBox="0 0 196 52">${[8, 44, 80, 116, 152].map(x => `<rect x="${x}" y="4" width="30" height="44" rx="3" fill="#25242B" stroke="#3A3942"/>${[12, 22, 32].map(y => `<rect x="${x + 4}" y="${y}" width="22" height="5" rx="1" fill="#1A1A1F"/><circle ${luz} cx="${x + 23}" cy="${y + 2.5}" r="1.6" fill="${c || '#4A4952'}"/>`).join('')}`).join('')}</svg>`;
+  if (k === 'planilha') return `<svg aria-hidden="true" width="196" height="52" viewBox="0 0 196 52">${[8, 46, 84].map(x => `<rect x="${x}" y="4" width="32" height="44" rx="2" fill="#4A4F5A"/>${[8, 22, 36].map(y => `<rect x="${x + 3}" y="${y}" width="26" height="10" rx="1" fill="#5E6470"/><rect x="${x + 12}" y="${y + 4}" width="8" height="2" fill="#2A2D33"/>`).join('')}`).join('')}${mesa(128)}</svg>`;
+  if (k === 'usuarios') return `<svg aria-hidden="true" width="196" height="52" viewBox="0 0 196 52"><rect x="6" y="6" width="80" height="16" rx="8" fill="#6B3E4C"/><rect x="6" y="20" width="80" height="22" rx="6" fill="#7E4A5A"/><circle cx="104" cy="22" r="10" fill="#2F5C43"/><circle cx="100" cy="18" r="6" fill="#3E7A58"/><circle cx="108" cy="25" r="6" fill="#4CD98A" opacity=".5"/>${mesa(128)}</svg>`;
+  if (k === 'locais') return `<svg aria-hidden="true" width="196" height="52" viewBox="0 0 196 52"><rect x="6" y="4" width="70" height="44" rx="3" fill="#2A3A2E" stroke="#3A3942"/><path d="M12 36l16-14 12 8 14-16 14 10" stroke="#5B7A62" stroke-width="2" fill="none"/><circle cx="28" cy="22" r="3" fill="${c || '#8E8D96'}"/><circle cx="54" cy="14" r="3" fill="${c || '#8E8D96'}"/>${mesa(88)}${mesa(140)}</svg>`;
+  return `<svg aria-hidden="true" width="196" height="52" viewBox="0 0 196 52">${mesa(6)}${mesa(72)}${mesa(138)}</svg>`;
+}
+const ESC_PLANTA = (x, y) => `<div aria-hidden="true" style="position:absolute;left:${x}px;top:${y}px"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="12" fill="#5A4636"/><circle cx="12" cy="13" r="8" fill="#2F6B45"/><circle cx="22" cy="14" r="8" fill="#3E8A58"/><circle cx="17" cy="22" r="8" fill="#2A5E3D"/></svg></div>`;
 function desenharEscritorio(T) {
   const acord = {}; (T.robos || []).forEach(r => { if (/^acordar-/.test(r.jobname)) acord[r.jobname.slice(8)] = (r.ultima || {}).status || 'agendado'; });
   const robos = (T.robos || []).filter(r => r.active && !/^acordar-/.test(r.jobname)).map(r => { const c = ESC_R[r.jobname] || { nome: r.titulo || r.jobname, f: 'banco', cor: '#8E8D96', corpo: '#2C2B33', ac: 'calc', cg: 'folha', dur: 6 };
@@ -5591,12 +5603,12 @@ function desenharEscritorio(T) {
   const ult = logs[0] || {};
   const falhas24 = robos.reduce((a, r) => a + (r.historico || []).filter(h => h.status === 'failed' && !RX_INTERROMPIDO.test(h.msg || '') && Date.now() - new Date(h.inicio) < 864e5).length, 0);
   const viaj = robos.filter(r => r.est === 'viajando'), par = robos.filter(r => r.est === 'parado'), fal = robos.filter(r => r.est === 'falha');
-  const linhas = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#3A3942'}" stroke-width="3" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
+  const linhas = Object.entries(ESC_F).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
   const fontes = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
-    return `<div style="position:absolute;left:${f.x - 110}px;top:${f.y - 58}px;width:220px;height:116px;box-sizing:border-box;border-radius:14px;background:#19181D;border:2px solid ${c || '#34333B'};box-shadow:${c ? `0 0 22px ${c}55` : 'none'};display:flex;flex-direction:column;overflow:hidden">
-      <div style="background:${c ? c + '22' : '#222128'};padding:5px 10px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${c || '#A9A9AD'}">${f.sala}</b><span style="width:8px;height:8px;border-radius:4px;background:${c || '#3A3942'}" class="${c ? 'pisca' : ''}"></span></div>
-      <div style="flex:1;display:flex;align-items:center;gap:10px;padding:0 12px;color:${c || '#8E8D96'}">${escSvgIc(f.ic, 30, '0 0 32 32')}<div style="display:flex;flex-direction:column;color:#F2F2F3"><b style="font-size:13px">${f.nome}</b><span class="mono" style="font-size:10px;color:#A9A9AD">${f.sub}</span></div></div>
-      <div style="height:6px;background:repeating-linear-gradient(90deg,#2A2930 0 10px,#1F1E24 10px 20px)"></div></div>`; }).join('');
+    return `<div style="position:absolute;left:${f.x - 115}px;top:${f.y - 62}px;width:230px;height:124px;box-sizing:border-box;border:5px solid #3E3C46;border-radius:6px;background:${c ? c + '14' : '#1D1B21'};box-shadow:inset 0 0 0 1px #00000055${c ? `,0 0 26px ${c}44` : ''};display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;background:#2A2830"><b style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:${c || '#A9A9AD'}">${f.sala}</b><span class="mono" style="font-size:9px;color:#8E8D96">${f.nome}</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center">${escMoveis(k, c)}</div>
+      <div style="position:absolute;left:50%;bottom:-5px;width:44px;margin-left:-22px;height:5px;background:${c || '#5A4636'}"></div></div>`; }).join('');
   const corpoRobo = (r, w) => `<svg role="img" aria-label="${esc(r.nome)}" width="${w}" height="${w * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.cor}"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/><circle cx="19" cy="18.5" r="2.6" fill="${r.cor}"/><circle cx="29" cy="18.5" r="2.6" fill="${r.cor}"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/><rect x="6" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/><rect x="35" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/></svg>`;
   const vi = viaj.map(r => { const f = ESC_F[r.f], p = `path('M600 360 L${f.x} ${f.y}')`;
     return `<div class="dado" style="--d:${r.dur}s;offset-path:${p};width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:${r.cor};box-shadow:0 0 10px ${r.cor}"></div>
@@ -5630,8 +5642,13 @@ function desenharEscritorio(T) {
   $('#esc').innerHTML = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <span class="mono" style="font-size:13px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span>
       <div class="linha" style="gap:10px;flex-wrap:wrap">${card(viaj.length, 'em viagem agora', '#7CE0A3')}${card(novosHoje.toLocaleString('pt-BR'), 'atendimentos trazidos hoje')}${card(falhas24, 'falhas em 24h', falhas24 ? '#FF5A6E' : '#F2F2F3')}${card(((T.umov || {}).fila || 0).toLocaleString('pt-BR'), 'detalhes na fila')}</div></div>
-    <div style="overflow-x:auto;border:1px solid #24232A;border-radius:18px;background-color:#121115;background-image:radial-gradient(#26252C 1px,transparent 1px);background-size:22px 22px">
-    <div style="position:relative;width:1200px;height:770px;margin:0 auto">
+    <div style="overflow-x:auto;border-radius:18px;background:#0B0A0C">
+    <div style="position:relative;width:1200px;height:770px;margin:0 auto;box-sizing:border-box;border:10px solid #3E3C46;border-radius:12px;background-color:#2A231E;background-image:repeating-linear-gradient(90deg,#2E2620 0 58px,#28211B 58px 60px),repeating-linear-gradient(0deg,transparent 0 118px,#221C17 118px 120px)">
+      ${[90, 330, 820, 1060].map(x => `<div aria-hidden="true" style="position:absolute;top:-10px;left:${x}px;width:90px;height:10px;background:linear-gradient(90deg,#6FA8DC,#A9D1F5,#6FA8DC)"></div>`).join('')}
+      <div style="position:absolute;top:6px;right:14px;display:flex;align-items:center;gap:6px;background:#1B1A1F;border:2px solid #3E3C46;border-radius:20px;padding:3px 10px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2F2F3" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="mono" id="esc-relogio" style="font-size:12px">${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
+      ${ESC_PLANTA(20, 20)}${ESC_PLANTA(380, 20)}${ESC_PLANTA(790, 20)}${ESC_PLANTA(1140, 520)}${ESC_PLANTA(20, 500)}
+      <div aria-hidden="true" title="Bebedouro" style="position:absolute;left:700px;top:430px"><svg width="26" height="40" viewBox="0 0 26 40"><rect x="5" y="14" width="16" height="24" rx="3" fill="#D8DDE4"/><rect x="7" y="2" width="12" height="14" rx="5" fill="#6FA8DC" opacity=".8"/><rect x="10" y="22" width="6" height="3" fill="#4D9FFF"/></svg></div>
+      <div style="position:absolute;left:470px;top:262px;width:260px;height:196px;border-radius:50%;background:radial-gradient(#3A2A30,#2A231E 70%);"></div>
       <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/></svg>${fontes}
       <div style="position:absolute;left:40px;top:560px;width:450px;min-height:190px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:8px 12px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
