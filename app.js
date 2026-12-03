@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2035';
+const VERSAO = '2026.12.03-2100';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5752,13 +5752,14 @@ function desenharEscritorio(T) {
     const tp = $('#main .topo'); if (tp) { tp.classList.add('esc-topo-mob'); }
     $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => { escAbrirSala(b.dataset.sala).then(() => { const e = $('#esc'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }); });
     const vt = $('#esc-voltar'); if (vt) vt.onclick = () => { escFecharSala(); const e = $('#esc'); if (e) e.scrollIntoView(); };
+    $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
+    esc3dMontar(robos);
     return;
   }
   $('#esc').style.padding = ''; { const tp = $('#main .topo'); if (tp) tp.classList.remove('esc-topo-mob'); }
-  const abas = `<div role="tablist" aria-label="Andares do prédio" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Prédio', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
-    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}</div>`;
+  const abas = escAbasHtml(robos, viaj);
   const predio = escPredioHtml(robos);
-  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (S.escAndar === 'predio' ? predio : mapa);
+  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o prédio em 3D…</div></div>` : S.escAndar === 'predio' ? predio : mapa);
   $('#esc').innerHTML = S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
@@ -5767,9 +5768,27 @@ function desenharEscritorio(T) {
   $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = ev => { ev.stopPropagation(); escAbrirSala(b.dataset.sala); });
   $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
   const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
+  esc3dMontar(robos);
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
+function escAbasHtml(robos, viaj) {
+  return `<div role="tablist" aria-label="Andares do prédio" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Prédio', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
+    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}</div>`;
+}
+// 3D: carrega o Three.js uma vez e reaproveita a mesma cena entre as atualizações
+async function esc3dGarantir() {
+  if (S.esc3d) return S.esc3d;
+  if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=2026.12.03-2100').then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
+    onSala: k => escAbrirSala(k), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
+  return S.esc3dCarregando;
+}
+function esc3dMontar(robos) {
+  const slot = $('#esc3d-slot'); if (!slot) return;
+  esc3dGarantir().then(api => { const sl = $('#esc3d-slot'); if (!sl) return; if (api.el.parentNode !== sl) sl.appendChild(api.el); api.atualizar(robos, S.escAndar || 'predio', { auto: !!S.escTv }); })
+    .catch(e => { console.warn('3D indisponível', e); S.esc3dOk = false; S.esc3dCarregando = null; if (S.escT) desenharEscritorio(S.escT); });
+}
+const esc3dSim = () => S.esc3dOk !== false && !!window.WebGLRenderingContext;
 function escPredioHtml(robos) {
   const est = k => { const rs = robos.filter(r => r.f === k); return rs.some(r => r.est === 'falha') ? 'falha' : rs.some(r => r.est === 'viajando') ? 'on' : 'off'; };
   const andar = (a, i) => { const rs = robos.filter(r => a.salas.includes(r.f)), ativos = rs.filter(r => r.est === 'viajando').length;
@@ -5838,7 +5857,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
       <div style="display:flex;gap:12px;overflow-x:auto;padding:8px 2px 2px;-webkit-overflow-scrolling:touch">${parq.map(r => `<div style="flex:0 0 auto;width:66px;display:flex;flex-direction:column;align-items:center;text-align:center">${escMiniRobo(r, 26)}<div style="width:34px;height:7px;border:1.5px solid ${r.cor};border-radius:3px;padding:1px;margin-top:2px"><div class="carga" style="height:100%;background:${r.cor}"></div></div><span style="font-size:10px;line-height:1.2;margin-top:2px">${esc(r.nome)}</span><span class="mono" style="font-size:8px;color:#8E8D96">sai ${proxC(r)}</span></div>`).join('') || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>`;
   return `<div class="linha" style="justify-content:space-between;margin-bottom:8px"><span class="mono" style="font-size:11px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span><span style="font-size:10px;color:#8E8D96">toque numa sala</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px">${cardsHtml}</div>
-    ${S.escSala ? '' : mapa + recarga}`;
+    ${S.escSala ? '' : esc3dSim() ? escAbasHtml(robos, robos.filter(r => r.est === 'viajando')) + '<div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o prédio em 3D…</div></div>' : mapa + recarga}`;
 }
 function escMobAjustar() { const m = $('#esc-mob-mapa'), e = $('#esc-mob-escala'); if (!m || !e) return; const k = m.clientWidth / 400; e.style.transform = `scale(${k})`; m.style.height = (600 * k) + 'px'; }
 function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
