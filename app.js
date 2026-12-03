@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0140';
+const VERSAO = '2026.12.03-0735';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5662,17 +5662,15 @@ function desenharEscritorio(T) {
       <span class="mono" title="${esc((r.ultima || {}).msg || '')}" style="font-size:10px;background:#3A1118;color:#FF8A99;padding:2px 7px;border-radius:7px;text-align:center">${esc(r.nome)} · falhou</span></div>`; }).join('');
   const guarda = par.find(r => r.jobname === 'anonimizar-umov-mensal'); const parq = par.filter(r => r !== guarda);
   const pa = parq.map(r => { const prox = proximaCron(r.schedule);
-    return `<div style="display:flex;flex-direction:column;align-items:center;width:78px;color:${r.cor}">
-      <div style="position:relative"><span class="zz" style="position:absolute;top:-8px;right:-4px;font-size:11px;color:#8E8D96">z</span>
-      <svg role="img" aria-label="${esc(r.nome)} carregando a bateria" width="34" height="36" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.corpo}" stroke="${r.cor}" stroke-width="2"/><path d="M15 19h7M26 19h7" stroke="${r.cor}" stroke-width="2"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/></svg>
-      <span style="position:absolute;top:-9px;left:10px;opacity:.8">${escSvgIc(ESC_AC[r.ac], 13)}</span></div>
-      <div style="width:44px;height:9px;border:1.5px solid ${r.cor};border-radius:3px;padding:1px;position:relative;margin-top:2px"><div class="carga" style="height:100%;background:${r.cor};border-radius:1px"></div><span style="position:absolute;right:-5px;top:2px;width:3px;height:4px;background:${r.cor};border-radius:1px"></span></div>
-      <div style="width:56px;height:5px;border-radius:3px;background:#2A2930;margin-top:3px"></div>
-      <span style="font-size:10px;color:#C9C9CC;text-align:center;line-height:1.2;margin-top:3px">${esc(r.nome)}</span>
-      <span class="mono" style="font-size:9px;color:#8E8D96">sai ${prox ? prox.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—'}</span></div>`; }).join('');
+    return `<div title="${esc(r.nome)}" style="display:flex;align-items:center;gap:6px;min-width:0;color:${r.cor};background:#1B1A20;border-radius:8px;padding:4px 6px">
+      <div style="position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center"><span class="zz" style="position:absolute;top:-7px;right:-4px;font-size:10px;color:#8E8D96">z</span>
+        <svg role="img" aria-label="${esc(r.nome)} carregando a bateria" width="28" height="30" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.corpo}" stroke="${r.cor}" stroke-width="2"/><path d="M15 19h7M26 19h7" stroke="${r.cor}" stroke-width="2"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/></svg>
+        <div style="width:28px;height:7px;border:1.5px solid ${r.cor};border-radius:2px;padding:1px;margin-top:1px"><div class="carga" style="height:100%;background:${r.cor};border-radius:1px"></div></div></div>
+      <div style="min-width:0;display:flex;flex-direction:column;line-height:1.15"><span style="font-size:11px;font-weight:600;color:#E6E6E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.nome)}</span>
+        <span class="mono" style="font-size:9px;color:#8E8D96;white-space:nowrap">sai ${prox ? prox.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—'}</span></div></div>`; }).join('');
   const gProx = guarda ? proximaCron(guarda.schedule) : null;
   const portaria = guarda ? `<div class="ronda" style="display:flex;flex-direction:column;align-items:center">
-      <svg role="img" aria-label="Segurança da LGPD na portaria" width="58" height="66" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="6" y="11" width="36" height="4" rx="2" fill="#2E3F66"/><circle cx="24" cy="7.5" r="2.4" fill="#FFD23F"/>
+      <svg role="img" aria-label="Segurança da LGPD na portaria" width="48" height="56" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="6" y="11" width="36" height="4" rx="2" fill="#2E3F66"/><circle cx="24" cy="7.5" r="2.4" fill="#FFD23F"/>
         <rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/>
         <rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg>
       <span class="mono" style="font-size:10px;background:#1F2A44;border:1px solid #4D9FFF;color:#BFD7FF;padding:1px 8px;border-radius:7px">Segurança LGPD</span>
@@ -5691,10 +5689,10 @@ function desenharEscritorio(T) {
       <div aria-hidden="true" title="Bebedouro" style="position:absolute;left:440px;top:480px"><svg width="26" height="40" viewBox="0 0 26 40"><rect x="5" y="14" width="16" height="24" rx="3" fill="#D8DDE4"/><rect x="7" y="2" width="12" height="14" rx="5" fill="#6FA8DC" opacity=".8"/><rect x="10" y="22" width="6" height="3" fill="#4D9FFF"/></svg></div>
       <div style="position:absolute;left:470px;top:262px;width:260px;height:196px;border-radius:50%;background:radial-gradient(#3A2A30,#2A231E 70%);"></div>
       <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/></svg>${fontes}
-      <div style="position:absolute;left:40px;top:560px;width:450px;min-height:190px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:8px 12px">
+      <div style="position:absolute;left:30px;top:548px;width:460px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:8px 10px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px 4px;margin-top:8px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
-      <div style="position:absolute;left:500px;top:620px;width:200px;height:140px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
+        <div style="display:grid;grid-template-columns:repeat(${parq.length > 6 ? 4 : 3},minmax(0,1fr));gap:6px;margin-top:8px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
+      <div style="position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
         <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>
       ${vi}${fa}
       <div style="position:absolute;left:500px;top:270px;width:200px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
