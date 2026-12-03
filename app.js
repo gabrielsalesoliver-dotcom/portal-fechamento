@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2010';
+const VERSAO = '2026.12.03-2030';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5533,6 +5533,15 @@ const ESC_F = {
   renasoft: { nome: 'RenaSoft', sala: 'Mesa de Documentação', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
   usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
+// prédio: cada andar tem suas salas; o portal é o elevador no centro de todos os andares
+const ESC_ANDARES = [
+  { id: 'documentacao', nome: '2º andar', sub: 'Documentação e canhotos', salas: ['whatsapp', 'renasoft'], cor: '#FF5C8A' },
+  { id: 'operacao', nome: '1º andar', sub: 'Operação', salas: ['umov', 'locais', 'planilha'], cor: '#4D9FFF' },
+  { id: 'terreo', nome: 'Térreo', sub: 'Recepção e portaria', salas: ['usuarios'], cor: '#4CD98A' },
+  { id: 'subsolo', nome: 'Subsolo', sub: 'Data center', salas: ['banco'], cor: '#9DB4CC' },
+];
+const ESC_POS = { documentacao: { whatsapp: [290, 170], renasoft: [910, 170] }, operacao: { umov: [260, 150], planilha: [940, 150], locais: [960, 600] }, terreo: { usuarios: [300, 170] }, subsolo: { banco: [600, 120] } };
+const ESC_ROT = ['predio', 'documentacao', 'operacao', 'terreo', 'subsolo'];
 const ESC_AC = { caixa: '<path d="M3 6l6-3 6 3v7l-6 3-6-3z" fill="currentColor" opacity=".85"/><path d="M3 6l6 3 6-3M9 9v7" stroke="#0006" fill="none"/>', wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
   fone: '<path d="M3 11V9a6 6 0 0112 0v2"/><rect x="2" y="10" width="4" height="6" rx="1.5" fill="currentColor"/><rect x="12" y="10" width="4" height="6" rx="1.5" fill="currentColor"/>',
   pino: '<path d="M9 17s-5-5.2-5-9a5 5 0 0110 0c0 3.8-5 9-5 9z" fill="currentColor"/>', prancheta: '<rect x="3" y="3" width="12" height="14" rx="2" fill="currentColor"/>',
@@ -5582,7 +5591,7 @@ function escEstado(r) {
 }
 const escSvgIc = (d, sz = 16, vb = '0 0 18 18') => `<svg aria-hidden="true" width="${sz}" height="${sz}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`;
 async function vEscritorio(tv = false) {
-  clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed);
+  clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed); clearInterval(S.escRot);
   if (!$('#esc-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-css">${ESC_CSS}</style>`);
   if (tv) {
     app.innerHTML = `<div id="esc-tv" style="position:fixed;inset:0;background:#0B0A0C;color:#F2F2F3;font-family:Poppins,sans-serif;overflow:hidden;display:flex;flex-direction:column">
@@ -5610,6 +5619,7 @@ async function vEscritorio(tv = false) {
   desenharEscritorio(T); escAtividade();
   clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
   S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const th = $('#esc-tvhora'); if (th) th.textContent = z.textContent; const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
+  if (tv) { let i = 0; S.escRot = setInterval(() => { if (!S.escTv || S.escSala || !S.escT) return; i = (i + 1) % ESC_ROT.length; S.escAndar = ESC_ROT[i]; desenharEscritorio(S.escT); }, 15000); }
   S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
     try { desenharEscritorio(await q(sb.rpc('torre_robos'))); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
   if (!tv) window.onresize = () => { if (S.view !== 'escritorio' || !S.escT) return; if (escMobAgora() !== !!S.escMob) desenharEscritorio(S.escT); else escMobAjustar(); };
@@ -5656,25 +5666,28 @@ function desenharEscritorio(T) {
   const ctes = ((T.robos || []).find(r => r.jobname === 'emissor-cte-renasoft') || {}).ctes || {};
   const falhas24 = robos.reduce((a, r) => a + (r.historico || []).filter(h => h.status === 'failed' && !RX_INTERROMPIDO.test(h.msg || '') && Date.now() - new Date(h.inicio) < 864e5).length, 0);
   const viaj = robos.filter(r => r.est === 'viajando'), par = robos.filter(r => r.est === 'parado'), fal = robos.filter(r => r.est === 'falha');
-  const linhas = Object.entries(ESC_F).filter(([k, f]) => !f.solta).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(ESC_F).filter(([k, f]) => !f.solta).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
-  const fontes = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
+  if (!S.escAndar) S.escAndar = 'predio';
+  const andarAt = ESC_ANDARES.find(a => a.id === S.escAndar), F = {};
+  if (andarAt) andarAt.salas.forEach(k => { const [x, y] = ESC_POS[andarAt.id][k]; F[k] = { ...ESC_F[k], x, y }; });
+  const linhas = Object.entries(F).filter(([k, f]) => !f.solta).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(F).filter(([k, f]) => !f.solta).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
+  const fontes = Object.entries(F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
     return `<button type="button" data-sala="${k}" title="Abrir ${f.sala}" style="position:absolute;left:${f.x - 115}px;top:${f.y - 62}px;width:230px;height:124px;box-sizing:border-box;cursor:pointer;color:inherit;font:inherit;text-align:left;padding:0;border:5px solid #3E3C46;border-radius:6px;background:${c ? c + '14' : '#1D1B21'};box-shadow:inset 0 0 0 1px #00000055${c ? `,0 0 26px ${c}44` : ''};display:flex;flex-direction:column">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;background:#2A2830"><b style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:${c || '#A9A9AD'}">${f.sala}</b><span class="mono" style="font-size:9px;color:#8E8D96">${f.nome}</span></div>
       <div style="flex:1;display:flex;align-items:center;justify-content:center">${escMoveis(k, c)}</div>
       <div style="position:absolute;left:50%;bottom:-5px;width:44px;margin-left:-22px;height:5px;background:${c || '#5A4636'}"></div></button>`; }).join('');
   const corpoRobo = (r, w) => `<svg role="img" aria-label="${esc(r.nome)}" width="${w}" height="${w * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.cor}"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/><circle cx="19" cy="18.5" r="2.6" fill="${r.cor}"/><circle cx="29" cy="18.5" r="2.6" fill="${r.cor}"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/><rect x="6" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/><rect x="35" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/></svg>`;
-  const vi = viaj.map(r => { const f = ESC_F[r.f], p = `path('M600 360 L${f.x} ${f.y}')`;
+  const vi = viaj.filter(r => F[r.f]).map(r => { const f = F[r.f], p = `path('M600 360 L${f.x} ${f.y}')`;
     if (f.solta) return `<div class="bob" style="position:absolute;left:${f.x + 70}px;top:${f.y + 40}px;width:130px;margin-left:-65px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 8px ${r.cor})"><div style="position:relative;width:40px;height:42px;color:${r.cor}">${corpoRobo(r, 40)}</div><span class="mono" style="font-size:10px;background:#121115;border:1px solid ${r.cor};color:${r.cor};padding:1px 7px;border-radius:7px;white-space:nowrap">${esc(r.nome)} · emitindo</span></div>`;
     return `<div class="dado" style="--d:${r.dur}s;offset-path:${p};width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:${r.cor};box-shadow:0 0 10px ${r.cor}"></div>
     <div class="robo" style="--d:${r.dur}s;offset-path:${p};width:130px;margin:-26px 0 0 -65px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 8px ${r.cor})">
       <div style="position:relative;width:48px;height:50px;color:${r.cor}">${corpoRobo(r, 48)}<span style="position:absolute;top:-12px;left:16px">${escSvgIc(ESC_AC[r.ac])}</span>
       <span style="position:absolute;top:30px;right:-12px;background:#121115;border-radius:4px;padding:1px">${escSvgIc(ESC_CG[r.cg], 15)}</span></div>
       <span class="mono" style="font-size:10px;background:#121115;border:1px solid ${r.cor};color:${r.cor};padding:1px 7px;border-radius:7px;white-space:nowrap">${esc(r.nome)}</span></div>`; }).join('');
-  const fa = fal.map(r => { const f = ESC_F[r.f];
+  const fa = fal.filter(r => F[r.f]).map(r => { const f = F[r.f];
     return `<div style="position:absolute;left:${f.solta ? f.x : (600 + f.x) / 2}px;top:${f.solta ? f.y + 70 : (360 + f.y) / 2}px;width:150px;margin:-30px 0 0 -75px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 10px #FF5A6E)">
       <b class="pisca" style="color:#FF5A6E;font-size:18px">!</b>${corpoRobo({ ...r, cor: '#FF5A6E', corpo: '#5A1E27' }, 44)}
       <span class="mono" title="${esc((r.ultima || {}).msg || '')}" style="font-size:10px;background:#3A1118;color:#FF8A99;padding:2px 7px;border-radius:7px;text-align:center">${esc(r.nome)} · falhou</span></div>`; }).join('');
-  const guarda = par.find(r => r.jobname === 'anonimizar-umov-mensal'); const parq = par.filter(r => r !== guarda);
+  const guarda = par.find(r => r.jobname === 'anonimizar-umov-mensal'); const parq = par.filter(r => r !== guarda && F[r.f]);
   const pa = parq.map(r => { const prox = proximaCron(r.schedule);
     return `<div title="${esc(r.nome)}" style="display:flex;align-items:center;gap:6px;min-width:0;color:${r.cor};background:#1B1A20;border-radius:8px;padding:4px 6px">
       <div style="position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center"><span class="zz" style="position:absolute;top:-7px;right:-4px;font-size:10px;color:#8E8D96">z</span>
@@ -5699,6 +5712,7 @@ function desenharEscritorio(T) {
     <div style="position:relative;width:1200px;height:770px;margin:0 auto;box-sizing:border-box;border:10px solid #3E3C46;border-radius:12px;background-color:#2A231E;background-image:repeating-linear-gradient(90deg,#2E2620 0 58px,#28211B 58px 60px),repeating-linear-gradient(0deg,transparent 0 118px,#221C17 118px 120px)">
       ${[90, 330, 820, 1060].map(x => `<div aria-hidden="true" style="position:absolute;top:-10px;left:${x}px;width:90px;height:10px;background:linear-gradient(90deg,#6FA8DC,#A9D1F5,#6FA8DC)"></div>`).join('')}
       <div style="position:absolute;top:6px;right:14px;display:flex;align-items:center;gap:6px;background:#1B1A1F;border:2px solid #3E3C46;border-radius:20px;padding:3px 10px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2F2F3" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="mono" id="esc-relogio" style="font-size:12px">${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
+      ${andarAt ? `<div style="position:absolute;left:470px;top:470px;width:260px;text-align:center"><b style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:${andarAt.cor}">${andarAt.nome} · ${andarAt.sub}</b></div>` : ''}
       ${ESC_PLANTA(20, 20)}${ESC_PLANTA(380, 20)}${ESC_PLANTA(790, 20)}${ESC_PLANTA(1140, 520)}${ESC_PLANTA(20, 500)}
       <div aria-hidden="true" title="Bebedouro" style="position:absolute;left:440px;top:480px"><svg width="26" height="40" viewBox="0 0 26 40"><rect x="5" y="14" width="16" height="24" rx="3" fill="#D8DDE4"/><rect x="7" y="2" width="12" height="14" rx="5" fill="#6FA8DC" opacity=".8"/><rect x="10" y="22" width="6" height="3" fill="#4D9FFF"/></svg></div>
       <div style="position:absolute;left:470px;top:262px;width:260px;height:196px;border-radius:50%;background:radial-gradient(#3A2A30,#2A231E 70%);"></div>
@@ -5706,8 +5720,8 @@ function desenharEscritorio(T) {
       <div style="position:absolute;left:24px;top:546px;width:468px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:6px 8px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
-      <div data-sala="portaria" role="button" tabindex="0" title="Ver a última ronda de segurança" style="cursor:pointer;position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
-        <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>
+      ${S.escAndar === 'terreo' ? `<div data-sala="portaria" role="button" tabindex="0" title="Ver a última ronda de segurança" style="cursor:pointer;position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
+        <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>` : ''}
       ${vi}${fa}
       <div style="position:absolute;left:500px;top:270px;width:200px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
         ${viaj.length ? `<span class="sobe mono" style="position:absolute;top:4px;right:34px;font-size:15px;font-weight:700;color:#7CE0A3">+${ult.novos || viaj.length}</span>` : ''}
@@ -5741,17 +5755,43 @@ function desenharEscritorio(T) {
     return;
   }
   $('#esc').style.padding = ''; { const tp = $('#main .topo'); if (tp) tp.classList.remove('esc-topo-mob'); }
-  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : mapa;
+  const abas = `<div role="tablist" aria-label="Andares do prédio" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Prédio', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
+    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}</div>`;
+  const predio = escPredioHtml(robos);
+  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (S.escAndar === 'predio' ? predio : mapa);
   $('#esc').innerHTML = S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
     : topo + mapaFinal + lado;
   S.escT = T;
-  $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => escAbrirSala(b.dataset.sala));
+  $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = ev => { ev.stopPropagation(); escAbrirSala(b.dataset.sala); });
+  $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
   const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
+function escPredioHtml(robos) {
+  const est = k => { const rs = robos.filter(r => r.f === k); return rs.some(r => r.est === 'falha') ? 'falha' : rs.some(r => r.est === 'viajando') ? 'on' : 'off'; };
+  const andar = (a, i) => { const rs = robos.filter(r => a.salas.includes(r.f)), ativos = rs.filter(r => r.est === 'viajando').length;
+    const salas = a.salas.map(k => { const f = ESC_F[k], e = est(k), rk = robos.filter(r => r.f === k), c = e === 'falha' ? '#FF5A6E' : e === 'on' ? (rk.find(r => r.est === 'viajando') || {}).cor : null;
+      return `<button type="button" data-sala="${k}" title="Entrar na ${f.sala}" style="cursor:pointer;font:inherit;color:inherit;text-align:left;flex:1 1 0;min-width:0;height:104px;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:3px solid ${c || '#3E3C46'};background:${c ? c + '18' : '#1D1B21'};${c ? `box-shadow:0 0 18px ${c}44;` : ''}display:flex;flex-direction:column;gap:6px">
+        <span style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${c || '#A9A9AD'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.sala}</b><span class="mono" style="font-size:9px;color:#8E8D96;white-space:nowrap">${f.nome}${f.solta ? ' · à parte' : ''}</span></span>
+        <span style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end;flex:1">${rk.map(r => `<span title="${esc(r.nome)} · ${r.est === 'viajando' ? 'trabalhando' : r.est === 'falha' ? 'falhou' : 'na recarga'}" class="${r.est === 'viajando' ? 'bob' : ''}" style="display:inline-flex">${escMiniRobo(r, 30)}</span>`).join('') || '<span style="font-size:11px;color:#8E8D96">sem robô</span>'}</span></button>`; }).join('');
+    return `<div data-andar="${a.id}" role="button" tabindex="0" title="Abrir o ${a.nome}" style="cursor:pointer;display:flex;align-items:stretch;gap:12px;height:132px;box-sizing:border-box;padding:12px 14px;border-bottom:6px solid #3E3C46;background:${i % 2 ? '#221C18' : '#262019'}">
+      <div style="flex:0 0 170px;display:flex;flex-direction:column;justify-content:center;border-left:5px solid ${a.cor};padding-left:12px"><b style="font-size:18px;color:${a.cor}">${a.nome}</b><span style="font-size:12px;color:#C9C9CC">${a.sub}</span><span class="mono" style="font-size:10px;color:#8E8D96;margin-top:4px">${rs.length} robô(s) · ${ativos} ativo(s)</span></div>
+      <div style="flex:1;display:flex;gap:10px;min-width:0">${salas}${a.id === 'terreo' ? `<button type="button" data-sala="portaria" style="cursor:pointer;font:inherit;color:inherit;text-align:left;flex:1 1 0;min-width:0;height:104px;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:3px solid #2E3F66;background:#16151A;display:flex;flex-direction:column;gap:6px"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b><span style="font-size:11px;color:#A9A9AD">Segurança LGPD · ronda mensal</span></button>` : ''}</div></div>`; };
+  return `<div style="${S.escTv ? 'overflow:hidden' : 'overflow-x:auto;overflow-y:hidden'};border-radius:18px;background:#0B0A0C">
+    <div style="position:relative;width:1200px;height:700px;margin:0 auto;box-sizing:border-box;padding:24px 70px 0 60px;background:linear-gradient(#0E1420,#1A1E2A)">
+      <div aria-hidden="true" style="position:absolute;left:40px;right:40px;top:6px;height:22px;background:#3E3C46;clip-path:polygon(4% 100%,96% 100%,100% 0,0 0)"></div>
+      <div style="position:relative;display:flex;border:8px solid #3E3C46;border-bottom:none;background:#2A231E">
+        <div style="flex:1;display:flex;flex-direction:column">${ESC_ANDARES.map(andar).join('')}</div>
+        <div aria-hidden="true" style="flex:0 0 120px;border-left:6px solid #3E3C46;background:#16151A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+          <div class="pulso" style="width:84px;height:84px;border-radius:20px;background:#1A1012;border:3px solid #DB2242;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:18px;color:#DB2242">GSM</b><span style="font-size:8px;letter-spacing:.1em">PORTAL</span></div>
+          <span style="font-size:11px;color:#A9A9AD;text-align:center;line-height:1.3">Portal de<br>Fechamento<br><span class="mono" style="font-size:9px;color:#8E8D96">elevador</span></span></div></div>
+      <div aria-hidden="true" style="height:12px;background:#3E3C46;margin:0 -20px"></div>
+      <p style="margin:10px 0 0;font-size:12px;color:#8E8D96">Toque num andar para entrar nele, ou numa sala para ver o trabalho de perto.</p>
+    </div></div>`;
+}
 function escSegTxt(T) { const g = T.seguranca; if (!g) return ''; const c = g.criticos ? '#FF5A6E' : g.alertas ? '#F2B544' : '#7CE0A3';
   return `<span class="mono" title="${esc(g.resumo || '')}" style="font-size:9px;color:${c};margin-top:2px">vigia ${new Date(g.feita_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${g.criticos ? g.criticos + ' crítico(s)' : g.alertas ? g.alertas + ' alerta(s)' : 'tudo ok'}</span>`; }
 const escMobAgora = () => window.matchMedia('(max-width: 820px)').matches;
