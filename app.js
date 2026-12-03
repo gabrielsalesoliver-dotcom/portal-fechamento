@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2210';
+const VERSAO = '2026.12.03-2220';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5531,6 +5531,7 @@ const ESC_F = {
   locais: { nome: 'Cadastro de pontos', sala: 'Cadastro', sub: 'endereços e clientes', x: 160, y: 400, ic: '<path d="M16 28s-8-8-8-14a8 8 0 0116 0c0 6-8 14-8 14z"/><circle cx="16" cy="14" r="3"/>' },
   whatsapp: { nome: 'Grupos do WhatsApp', sala: 'Sala WhatsApp', sub: 'canhotos Massei → Portal de Cotações', x: 975, y: 640, ic: '<path d="M16 4a12 12 0 00-10.4 18L4 28l6.2-1.6A12 12 0 1016 4z"/>' },
   renasoft: { nome: 'RenaSoft', sala: 'Mesa de Documentação', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
+  portaria: { nome: 'Segurança', sala: 'Portaria', sub: 'ronda de segurança', x: 600, y: 690, solta: true, ic: '<path d="M16 4l10 4v7c0 6-4.5 10.5-10 13-5.5-2.5-10-7-10-13V8z"/>' },
   usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
 // prédio: cada andar tem suas salas; o portal é o elevador no centro de todos os andares
@@ -5563,6 +5564,7 @@ const ESC_R = {
   'cobrador-whatsapp': { nome: 'Cobrador', f: 'whatsapp', cor: '#F2B544', corpo: '#5A4312', ac: 'fone', cg: 'balao', dur: 7 },
   'canhoteiro-whatsapp': { nome: 'Caçador de canhotos', f: 'whatsapp', cor: '#25D366', corpo: '#0F4A2A', ac: 'lupa', cg: 'folha', dur: 7 },
   'emissor-cte-renasoft': { nome: 'Emissor de CT-e', f: 'renasoft', cor: '#FF5C8A', corpo: '#5A1F33', ac: 'prancheta', cg: 'folha', dur: 8 },
+  'vigia-seguranca': { nome: 'Vigia', f: 'portaria', cor: '#4D9FFF', corpo: '#1F2A44', ac: 'lupa', cg: 'folha', dur: 6 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
 const ESC_CSS = `#esc{--bg:#0E0D0E;color:#F2F2F3;background:#0E0D0E;border-radius:18px;padding:22px;font-family:Poppins,system-ui,sans-serif}
@@ -5687,7 +5689,7 @@ function desenharEscritorio(T) {
     return `<div style="position:absolute;left:${f.solta ? f.x : (600 + f.x) / 2}px;top:${f.solta ? f.y + 70 : (360 + f.y) / 2}px;width:150px;margin:-30px 0 0 -75px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 10px #FF5A6E)">
       <b class="pisca" style="color:#FF5A6E;font-size:18px">!</b>${corpoRobo({ ...r, cor: '#FF5A6E', corpo: '#5A1E27' }, 44)}
       <span class="mono" title="${esc((r.ultima || {}).msg || '')}" style="font-size:10px;background:#3A1118;color:#FF8A99;padding:2px 7px;border-radius:7px;text-align:center">${esc(r.nome)} · falhou</span></div>`; }).join('');
-  const guarda = par.find(r => r.jobname === 'anonimizar-umov-mensal'); const parq = par.filter(r => r !== guarda && F[r.f]);
+  const guarda = par.find(r => r.jobname === 'vigia-seguranca'); const parq = par.filter(r => r !== guarda && F[r.f]);
   const pa = parq.map(r => { const prox = proximaCron(r.schedule);
     return `<div title="${esc(r.nome)}" style="display:flex;align-items:center;gap:6px;min-width:0;color:${r.cor};background:#1B1A20;border-radius:8px;padding:4px 6px">
       <div style="position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center"><span class="zz" style="position:absolute;top:-7px;right:-4px;font-size:10px;color:#8E8D96">z</span>
@@ -5824,7 +5826,7 @@ const ESC_MOB_CSS = `@keyframes escTrilha{0%{left:0}50%{left:calc(100% - 22px)}1
 function escMiniRobo(r, tam = 26) { const on = r.est === 'viajando', fa = r.est === 'falha', c = fa ? '#FF5A6E' : r.cor;
   return `<svg role="img" aria-label="${esc(r.nome)}" width="${tam}" height="${tam * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${on ? c : r.corpo}" stroke="${c}" stroke-width="2"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/>${on ? `<circle cx="19" cy="18.5" r="2.6" fill="${c}"/><circle cx="29" cy="18.5" r="2.6" fill="${c}"/>` : `<path d="M15 19h7M26 19h7" stroke="${c}" stroke-width="2"/>`}<rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/></svg>`; }
 // posições do mapa em pé (celular): 400 x 600, portal no centro
-const ESC_MOB_POS = { renasoft: [200, 172], umov: [100, 78], banco: [300, 78], locais: [72, 300], usuarios: [328, 300], planilha: [100, 522], whatsapp: [300, 522] };
+const ESC_MOB_POS = { portaria: [200, 470], renasoft: [200, 172], umov: [100, 78], banco: [300, 78], locais: [72, 300], usuarios: [328, 300], planilha: [100, 522], whatsapp: [300, 522] };
 function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
   const PX = 200, PY = 300;
   const cor = {}, falhaF = {}; robos.forEach(r => { if (r.est === 'viajando') cor[r.f] = r.cor; if (r.est === 'falha') falhaF[r.f] = true; });
@@ -5840,7 +5842,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
       <div class="robo" style="--d:${r.dur}s;offset-path:${p};width:90px;margin:-18px 0 0 -45px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 6px ${r.cor})">${escMiniRobo(r, 30)}<span class="mono" style="font-size:9px;background:#121115;border:1px solid ${r.cor};color:${r.cor};padding:0 5px;border-radius:6px;white-space:nowrap">${esc(r.nome)}</span></div>`; }).join('');
   const fa = robos.filter(r => r.est === 'falha').map(r => { const [x, y] = pos(r.f);
     return `<div style="position:absolute;left:${(PX + x) / 2 - 40}px;top:${(PY + y) / 2 - 20}px;width:80px;display:flex;flex-direction:column;align-items:center"><b class="pisca" style="color:#FF5A6E">!</b>${escMiniRobo(r, 26)}<span class="mono" style="font-size:9px;color:#FF8A99">${esc(r.nome)}</span></div>`; }).join('');
-  const guarda = robos.find(r => r.jobname === 'anonimizar-umov-mensal' && r.est === 'parado');
+  const guarda = robos.find(r => r.jobname === 'vigia-seguranca' && r.est === 'parado');
   const parq = robos.filter(r => r.est === 'parado' && r !== guarda);
   const proxC = r => { const p = proximaCron(r.schedule); return p ? p.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—'; };
   const mapa = `<div id="esc-mob-mapa" style="position:relative;width:100%;overflow:hidden;border-radius:14px;background:#0B0A0C">
@@ -5883,7 +5885,8 @@ const ESC_SKILLS = {
   'umov-base-mes': ['Montar a base do fechamento com os atendimentos da API', 'Separar malote e kits por parceiro', 'Não mexer em mês fechado'],
   'umov-base-pedidos': ['Atender o botão "Atualizar base agora pela API"', 'Ficar de plantão a cada minuto'],
   'umov-locais': ['Achar pontos novos da carteira', 'Buscar no Umov o grupo cliente e a frequência do ponto'],
-  'anonimizar-umov-mensal': ['Apagar nomes de motoristas e responsáveis com mais de 12 meses (LGPD)', 'Fazer a ronda de segurança do portal'],
+  'anonimizar-umov-mensal': ['Apagar nomes de motoristas e responsáveis com mais de 12 meses (LGPD)', 'Manter só o necessário dos dados do Umov'],
+  'vigia-seguranca': ['Conferir as permissões do banco (quem lê e quem grava cada tabela)', 'Procurar funções e chaves expostas', 'Checar dados pessoais e sensíveis guardados', 'Corrigir o que for simples e seguro', 'Listar críticos e alertas para o Sales decidir'],
   'faxina-mensal': ['Apagar bases do Umov substituídas, com falha ou de teste', 'Apagar leituras brutas de meses fechados', 'Manter o banco longe do limite'],
   'uso-banco-diario': ['Medir o tamanho do banco e dos arquivos todo dia', 'Calcular o crescimento', 'Avisar antes de chegar no limite'],
   'arquivista-umov': ['Guardar o detalhe do Umov do mês fechado em arquivo compactado', 'Cravar o resumo por ponto no banco', 'Apagar as linhas de carteira do mês arquivado (kits ficam)'],
@@ -5891,10 +5894,10 @@ const ESC_SKILLS = {
   'cobrador-whatsapp': ['Baixar do portal a lista de notas Massei sem canhoto', 'Cobrar no privado do responsável de cada praça (coleta com 6 dias ou mais)', 'Não repetir a mesma NF em menos de 2 dias úteis', 'Ler as respostas e baixar as fotos que os parceiros mandam', 'Aceitar só canhoto assinado e subir no Portal de Cotações', 'Avisar as praças sem contato cadastrado'],
   'emissor-cte-renasoft': ['Achar no Portal de Cotações as coletas sem CT-e', 'Montar a tabela de rotas fracionadas no RenaSoft', 'Importar as NF-e da coleta', 'Gerar o CT-e e conferir o total com a cotação', 'Aprovar na SEFAZ e averbar', 'Gerar o PDF do lote e mandar no grupo Fluxo de documentos', 'Lançar os números e o anexo na coleta'],
 };
-const ESC_TREINO = { 'emissor-cte-renasoft': ['CT-e dos demais clientes', 'Cancelamento de CT-e'] };
+const ESC_TREINO = { 'emissor-cte-renasoft': ['CT-e dos demais clientes', 'Cancelamento de CT-e'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
 function escAbrirRobo(job) {
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
-  const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || {};
+  const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || (c.f === 'portaria' ? ESC_ANDARES.find(a => a.id === 'terreo') : {}) || {};
   const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null;
   const dh = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
   const stc = { succeeded: ['ok', '#4CD98A'], failed: ['falhou', '#FF5A6E'], running: ['trabalhando', '#4D9FFF'], starting: ['saindo', '#4D9FFF'] };
