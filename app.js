@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2135';
+const VERSAO = '2026.12.03-2140';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5778,7 +5778,7 @@ function escAbasHtml(robos, viaj) {
 // 3D: carrega o Three.js uma vez e reaproveita a mesma cena entre as atualizações
 async function esc3dGarantir() {
   if (S.esc3d) return S.esc3d;
-  if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=2026.12.03-2115').then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
+  if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=' + VERSAO).then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
     onSala: k => escAbrirSala(k), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
   return S.esc3dCarregando;
 }
