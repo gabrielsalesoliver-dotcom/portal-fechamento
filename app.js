@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-1945';
+const VERSAO = '2026.12.03-2000';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5530,7 +5530,7 @@ const ESC_F = {
   planilha: { nome: 'Planilha da carteira', sala: 'Arquivo', sub: 'carteira de pontos', x: 1010, y: 120, ic: '<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M5 12h22M5 20h22M14 4v24"/>' },
   locais: { nome: 'Cadastro de pontos', sala: 'Cadastro', sub: 'endereços e clientes', x: 160, y: 400, ic: '<path d="M16 28s-8-8-8-14a8 8 0 0116 0c0 6-8 14-8 14z"/><circle cx="16" cy="14" r="3"/>' },
   whatsapp: { nome: 'Grupos do WhatsApp', sala: 'Sala WhatsApp', sub: 'canhotos Massei → Portal de Cotações', x: 975, y: 640, ic: '<path d="M16 4a12 12 0 00-10.4 18L4 28l6.2-1.6A12 12 0 1016 4z"/>' },
-  renasoft: { nome: 'RenaSoft', sala: 'Mesa do CT-e', sub: 'emissão de CT-e', x: 1010, y: 260, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
+  renasoft: { nome: 'RenaSoft', sala: 'Mesa do CT-e', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
   usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
 const ESC_AC = { caixa: '<path d="M3 6l6-3 6 3v7l-6 3-6-3z" fill="currentColor" opacity=".85"/><path d="M3 6l6 3 6-3M9 9v7" stroke="#0006" fill="none"/>', wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
@@ -5656,7 +5656,7 @@ function desenharEscritorio(T) {
   const ctes = ((T.robos || []).find(r => r.jobname === 'emissor-cte-renasoft') || {}).ctes || {};
   const falhas24 = robos.reduce((a, r) => a + (r.historico || []).filter(h => h.status === 'failed' && !RX_INTERROMPIDO.test(h.msg || '') && Date.now() - new Date(h.inicio) < 864e5).length, 0);
   const viaj = robos.filter(r => r.est === 'viajando'), par = robos.filter(r => r.est === 'parado'), fal = robos.filter(r => r.est === 'falha');
-  const linhas = Object.entries(ESC_F).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
+  const linhas = Object.entries(ESC_F).filter(([k, f]) => !f.solta).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(ESC_F).filter(([k, f]) => !f.solta).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
   const fontes = Object.entries(ESC_F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
     return `<button type="button" data-sala="${k}" title="Abrir ${f.sala}" style="position:absolute;left:${f.x - 115}px;top:${f.y - 62}px;width:230px;height:124px;box-sizing:border-box;cursor:pointer;color:inherit;font:inherit;text-align:left;padding:0;border:5px solid #3E3C46;border-radius:6px;background:${c ? c + '14' : '#1D1B21'};box-shadow:inset 0 0 0 1px #00000055${c ? `,0 0 26px ${c}44` : ''};display:flex;flex-direction:column">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px;background:#2A2830"><b style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:${c || '#A9A9AD'}">${f.sala}</b><span class="mono" style="font-size:9px;color:#8E8D96">${f.nome}</span></div>
@@ -5664,13 +5664,14 @@ function desenharEscritorio(T) {
       <div style="position:absolute;left:50%;bottom:-5px;width:44px;margin-left:-22px;height:5px;background:${c || '#5A4636'}"></div></button>`; }).join('');
   const corpoRobo = (r, w) => `<svg role="img" aria-label="${esc(r.nome)}" width="${w}" height="${w * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${r.cor}"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/><circle cx="19" cy="18.5" r="2.6" fill="${r.cor}"/><circle cx="29" cy="18.5" r="2.6" fill="${r.cor}"/><rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/><rect x="6" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/><rect x="35" y="34" width="7" height="5" rx="2" fill="${r.corpo}"/></svg>`;
   const vi = viaj.map(r => { const f = ESC_F[r.f], p = `path('M600 360 L${f.x} ${f.y}')`;
+    if (f.solta) return `<div class="bob" style="position:absolute;left:${f.x + 70}px;top:${f.y + 40}px;width:130px;margin-left:-65px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 8px ${r.cor})"><div style="position:relative;width:40px;height:42px;color:${r.cor}">${corpoRobo(r, 40)}</div><span class="mono" style="font-size:10px;background:#121115;border:1px solid ${r.cor};color:${r.cor};padding:1px 7px;border-radius:7px;white-space:nowrap">${esc(r.nome)} · emitindo</span></div>`;
     return `<div class="dado" style="--d:${r.dur}s;offset-path:${p};width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:${r.cor};box-shadow:0 0 10px ${r.cor}"></div>
     <div class="robo" style="--d:${r.dur}s;offset-path:${p};width:130px;margin:-26px 0 0 -65px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 8px ${r.cor})">
       <div style="position:relative;width:48px;height:50px;color:${r.cor}">${corpoRobo(r, 48)}<span style="position:absolute;top:-12px;left:16px">${escSvgIc(ESC_AC[r.ac])}</span>
       <span style="position:absolute;top:30px;right:-12px;background:#121115;border-radius:4px;padding:1px">${escSvgIc(ESC_CG[r.cg], 15)}</span></div>
       <span class="mono" style="font-size:10px;background:#121115;border:1px solid ${r.cor};color:${r.cor};padding:1px 7px;border-radius:7px;white-space:nowrap">${esc(r.nome)}</span></div>`; }).join('');
   const fa = fal.map(r => { const f = ESC_F[r.f];
-    return `<div style="position:absolute;left:${(600 + f.x) / 2}px;top:${(360 + f.y) / 2}px;width:150px;margin:-30px 0 0 -75px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 10px #FF5A6E)">
+    return `<div style="position:absolute;left:${f.solta ? f.x : (600 + f.x) / 2}px;top:${f.solta ? f.y + 70 : (360 + f.y) / 2}px;width:150px;margin:-30px 0 0 -75px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 10px #FF5A6E)">
       <b class="pisca" style="color:#FF5A6E;font-size:18px">!</b>${corpoRobo({ ...r, cor: '#FF5A6E', corpo: '#5A1E27' }, 44)}
       <span class="mono" title="${esc((r.ultima || {}).msg || '')}" style="font-size:10px;background:#3A1118;color:#FF8A99;padding:2px 7px;border-radius:7px;text-align:center">${esc(r.nome)} · falhou</span></div>`; }).join('');
   const guarda = par.find(r => r.jobname === 'anonimizar-umov-mensal'); const parq = par.filter(r => r !== guarda);
@@ -5721,7 +5722,7 @@ function desenharEscritorio(T) {
         <div id="esc-feed" style="overflow-y:auto;${S.escTv ? 'flex:1;min-height:0' : 'max-height:330px'};padding-right:6px">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
-        ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">portal ⇄ ${ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
+        ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${ESC_F[r.f].solta ? 'mesa à parte · ' + ESC_F[r.f].nome.toLowerCase() : 'portal ⇄ ' + ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
     </div>`;
   S.escMob = !S.escTv && escMobAgora();
   if (S.escMob) {
@@ -5768,13 +5769,13 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
   const PX = 200, PY = 300;
   const cor = {}, falhaF = {}; robos.forEach(r => { if (r.est === 'viajando') cor[r.f] = r.cor; if (r.est === 'falha') falhaF[r.f] = true; });
   const pos = k => ESC_MOB_POS[k] || [200, 560];
-  const trilhas = Object.keys(ESC_F).map(k => { const [x, y] = pos(k), c = falhaF[k] ? '#FF5A6E' : cor[k];
+  const trilhas = Object.keys(ESC_F).filter(k => !ESC_F[k].solta).map(k => { const [x, y] = pos(k), c = falhaF[k] ? '#FF5A6E' : cor[k];
     return `<line x1="${PX}" y1="${PY}" x2="${x}" y2="${y}" stroke="#38333E" stroke-width="16" stroke-linecap="round"/><line x1="${PX}" y1="${PY}" x2="${x}" y2="${y}" stroke="${c || '#4A4552'}" stroke-width="2" stroke-dasharray="${c ? '' : '2 7'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
   const salas = Object.entries(ESC_F).map(([k, f]) => { const [x, y] = pos(k), rs = robos.filter(r => r.f === k), c = falhaF[k] ? '#FF5A6E' : cor[k];
     return `<button type="button" data-sala="${k}" aria-label="Entrar na ${f.sala}" style="position:absolute;left:${x - 62}px;top:${y - 42}px;width:124px;height:84px;box-sizing:border-box;padding:0;cursor:pointer;font:inherit;color:inherit;border:4px solid #3E3C46;border-radius:6px;background:${c ? c + '1A' : '#1D1B21'};${c ? `box-shadow:0 0 18px ${c}66;` : ''}display:flex;flex-direction:column;overflow:hidden">
       <span style="display:block;width:100%;padding:2px 6px;box-sizing:border-box;background:#2A2830;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${c || '#A9A9AD'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${f.sala}</span>
       <span style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;color:${c || '#8E8D96'}">${escSvgIc(f.ic, 26, '0 0 32 32')}<span style="display:flex;gap:2px">${rs.map(r => escMiniRobo(r, 16)).join('')}</span></span></button>`; }).join('');
-  const vi = robos.filter(r => r.est === 'viajando').map(r => { const [x, y] = pos(r.f), p = `path('M${PX} ${PY} L${x} ${y}')`;
+  const vi = robos.filter(r => r.est === 'viajando' && !ESC_F[r.f].solta).map(r => { const [x, y] = pos(r.f), p = `path('M${PX} ${PY} L${x} ${y}')`;
     return `<div class="dado" style="--d:${r.dur}s;offset-path:${p};width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:2px;background:${r.cor};box-shadow:0 0 8px ${r.cor}"></div>
       <div class="robo" style="--d:${r.dur}s;offset-path:${p};width:90px;margin:-18px 0 0 -45px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 6px ${r.cor})">${escMiniRobo(r, 30)}<span class="mono" style="font-size:9px;background:#121115;border:1px solid ${r.cor};color:${r.cor};padding:0 5px;border-radius:6px;white-space:nowrap">${esc(r.nome)}</span></div>`; }).join('');
   const fa = robos.filter(r => r.est === 'falha').map(r => { const [x, y] = pos(r.f);
@@ -5898,7 +5899,7 @@ function escSalaPalco(k, robos, est) {
       <div aria-hidden="true" style="position:absolute;left:540px;top:50px;width:150px;height:110px;border-radius:10px;background:#3A3942"><div style="margin:-14px 20px 0;height:22px;background:#ECEAE3;border-radius:2px"></div><div style="position:absolute;left:20px;right:20px;bottom:-24px;height:46px;background:#ECEAE3;border-radius:2px;font:700 10px 'JetBrains Mono',monospace;color:#333;display:flex;align-items:center;justify-content:center">DACTE</div></div>
       ${robos.map((r, i) => roboNaSala(r, 280 + i * 150, 200)).join('')}
       <div style="position:absolute;left:60px;top:350px;display:flex;gap:12px;flex-wrap:wrap;width:640px">${box(C.hoje_qtd, 'CT-e emitidos hoje', '#FF5C8A')}${box(C.hoje_coletas, 'coletas hoje', '#F2F2F3')}${box(R$(C.hoje_valor), 'frete emitido hoje', '#FF5C8A')}${box(C.total_qtd, 'CT-e no total', '#A9A9AD')}${box(R$(C.total_valor), 'frete emitido no total', '#A9A9AD')}</div>
-      <p style="position:absolute;left:60px;top:560px;width:640px;font-size:12px;color:#A9A9AD;margin:0">Mesa à parte: o robô usa o RenaSoft no computador do Sales. Pega a coleta no Portal de Cotações, monta a tabela de rotas, importa as NF-e, gera os CT-e, confere o total com a cotação, aprova, averba, salva o PDF, manda no grupo Fluxo de documentos e lança os números na coleta.</p>`;
+      <p style="position:absolute;left:60px;top:560px;width:640px;font-size:12px;color:#A9A9AD;margin:0">Mesa à parte, sem ligação com o portal: o robô usa o RenaSoft no computador do Sales e faz uma ronda a cada 30 minutos nos dias úteis (8h às 18h). Pega a coleta no Portal de Cotações, monta a tabela de rotas, importa as NF-e, gera os CT-e, confere o total com a cotação, aprova, averba, salva o PDF, manda no grupo Fluxo de documentos e lança os números na coleta.</p>`;
     chips = [[C.hoje_qtd, 'CT-e hoje', '#FF5C8A'], [C.hoje_coletas, 'coletas hoje', '#F2F2F3'], [R$(C.hoje_valor), 'frete emitido hoje', '#FF5C8A'], [C.total_qtd, 'CT-e no total', '#A9A9AD']];
     titTela = 'CT-e emitidos'; linhas = (C.ultimos || []).map(u => li(`${new Date(u.inicio).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora(u.fim || u.inicio)}`, u.status === 'failed' ? `<span style="color:#FF5A6E">${esc(u.coleta || '')} · falhou</span>` : u.status === 'running' ? `${esc(u.coleta || '')} · emitindo…` : `${esc(u.cliente || '')} ${esc(u.coleta || '')} · ${u.qtd} CT-e ${n6(u.cte_ini)}–${n6(u.cte_fim)} · <b>${R$(u.valor)}</b>`)).join('');
   } else if (k === 'banco') {
