@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0735';
+const VERSAO = '2026.12.03-0745';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5689,9 +5689,9 @@ function desenharEscritorio(T) {
       <div aria-hidden="true" title="Bebedouro" style="position:absolute;left:440px;top:480px"><svg width="26" height="40" viewBox="0 0 26 40"><rect x="5" y="14" width="16" height="24" rx="3" fill="#D8DDE4"/><rect x="7" y="2" width="12" height="14" rx="5" fill="#6FA8DC" opacity=".8"/><rect x="10" y="22" width="6" height="3" fill="#4D9FFF"/></svg></div>
       <div style="position:absolute;left:470px;top:262px;width:260px;height:196px;border-radius:50%;background:radial-gradient(#3A2A30,#2A231E 70%);"></div>
       <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/></svg>${fontes}
-      <div style="position:absolute;left:30px;top:548px;width:460px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:8px 10px">
+      <div style="position:absolute;left:24px;top:546px;width:468px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:6px 8px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
-        <div style="display:grid;grid-template-columns:repeat(${parq.length > 6 ? 4 : 3},minmax(0,1fr));gap:6px;margin-top:8px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
       <div style="position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
         <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>
       ${vi}${fa}
