@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.02-1930';
+const VERSAO = '2026.12.03-0130';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -895,7 +895,7 @@ async function rotasSemParceiro(ativa) {
     <p class="sub" style="margin:0">Pontos que o Umov atendeu e não estão no cadastro. Escolha o parceiro para cadastrar, ou "Base própria GSM" para pontos da rota própria (não entram no pagamento de parceiros). Os demais dados vêm do Umov e podem ser completados na Carteira de pontos.</p>
     ${barra('m', pendM.filter(r => r.sug).length)}
     <div class="tabela" style="max-height:560px;overflow:auto"><table><thead><tr><th></th><th>Código</th><th>Cliente no Umov</th><th>Cidade</th><th>Rota no Umov</th><th class="n">Atend.</th><th>Parceiro</th></tr></thead><tbody>
-    ${pendM.map((r, i) => `<tr data-mrow="${i}" data-txt="${esc(norm(`${r.cliente} ${r.cidade} ${r.rotas} ${r.cod_int}`))}"><td><input type="checkbox" class="mck" value="${i}" ${r.sug ? 'checked' : ''} ${r.cod_int ? '' : 'disabled'}></td><td class="num">${esc(r.cod_int || '(sem código)')}</td><td style="font-size:13px">${esc(r.cliente || '')}</td><td style="font-size:13px">${esc(r.cidade || '')}</td><td style="font-size:12px;color:var(--muted)">${esc(r.rotas || '')}</td><td class="n">${fmtN(r.atendimentos)}</td>
+    ${pendM.map((r, i) => `<tr data-mrow="${i}" data-txt="${esc(norm(`${r.cliente} ${esc(r.cidade)} ${r.rotas} ${r.cod_int}`))}"><td><input type="checkbox" class="mck" value="${i}" ${r.sug ? 'checked' : ''} ${r.cod_int ? '' : 'disabled'}></td><td class="num">${esc(r.cod_int || '(sem código)')}</td><td style="font-size:13px">${esc(r.cliente || '')}</td><td style="font-size:13px">${esc(r.cidade || '')}</td><td style="font-size:12px;color:var(--muted)">${esc(r.rotas || '')}</td><td class="n">${fmtN(r.atendimentos)}</td>
       <td><select class="peq" id="selm${i}" ${r.cod_int ? '' : 'disabled'}><option value="">Escolha…</option><option value="__bp" ${r.sug?.v === '__bp' ? 'selected' : ''}>Base própria GSM (rota própria)</option>${S.parceiros.filter(p => p.ativo).map(p => `<option value="${p.id}" ${r.sug?.v === p.id ? 'selected' : ''}>${esc(p.codigo + ' · ' + p.regiao + ' · ' + p.nome)}</option>`).join('')}</select>${r.sug ? `<br><span class="nota">sugestão ${r.sug.fonte}: ${r.sug.v === '__bp' ? 'base própria' : esc(nomeP(r.sug.v))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
     ${(() => { const rc = {}; pendM.forEach(r => (r.rotas || '').split(', ').filter(Boolean).forEach(x => rc[x] = (rc[x] || 0) + r.atendimentos));
       const lst = Object.entries(rc).sort((a, b) => b[1] - a[1]).slice(0, 30);
@@ -904,7 +904,7 @@ async function rotasSemParceiro(ativa) {
     ${pend.length ? `<h2 style="font-size:15px;margin-top:6px">Kits sem parceiro</h2><p class="sub" style="margin:0">Cidades que nenhum parceiro atende na base. Ao vincular, a cidade fica salva para os próximos meses.</p>
     ${barra('c', pend.filter(r => r.sug).length)}
     <div class="tabela" style="max-height:480px;overflow:auto"><table><thead><tr><th></th><th>Cidade</th><th>Rotas no Umov</th><th class="n">Atend.</th><th>Parceiro</th></tr></thead><tbody>
-    ${pend.map((r, i) => `<tr data-crow="${i}" data-txt="${esc(norm(`${r.cidade_norm} ${r.uf_norm} ${r.rotas}`))}"><td><input type="checkbox" class="cck" value="${i}" ${r.sug ? 'checked' : ''} ${r.cidade_norm ? '' : 'disabled'}></td><td>${esc(r.cidade_norm || '(sem cidade)')}${r.uf_norm ? ' - ' + esc(r.uf_norm) : ''}</td><td style="font-size:13px;color:var(--muted)">${esc(r.rotas)}</td><td class="n">${fmtN(r.atendimentos)}</td>
+    ${pend.map((r, i) => `<tr data-crow="${i}" data-txt="${esc(norm(`${esc(r.cidade_norm)} ${r.uf_norm} ${r.rotas}`))}"><td><input type="checkbox" class="cck" value="${i}" ${r.sug ? 'checked' : ''} ${r.cidade_norm ? '' : 'disabled'}></td><td>${esc(r.cidade_norm || '(sem cidade)')}${r.uf_norm ? ' - ' + esc(r.uf_norm) : ''}</td><td style="font-size:13px;color:var(--muted)">${esc(r.rotas)}</td><td class="n">${fmtN(r.atendimentos)}</td>
       <td><select class="peq" id="sel${i}"><option value="">Escolha…</option><option value="__bp" ${r.sug?.v === '__bp' ? 'selected' : ''}>Base própria GSM (kits desta cidade)</option>${S.parceiros.filter(p => p.ativo).map(p => `<option value="${p.id}" ${r.sug?.v === p.id ? 'selected' : ''}>${esc(p.codigo + ' · ' + p.regiao + ' · ' + p.nome)}</option>`).join('')}</select>${r.sug ? `<br><span class="nota">sugestão ${r.sug.fonte}: ${r.sug.v === '__bp' ? 'base própria' : esc(nomeP(r.sug.v))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
     ${(() => { const rc = {}; pend.forEach(r => (r.rotas || '').split(', ').filter(Boolean).forEach(x => rc[x] = (rc[x] || 0) + r.atendimentos));
       const lst = Object.entries(rc).filter(([x]) => !S.rotas[x.toUpperCase().trim()]?.base_propria).sort((a, b) => b[1] - a[1]).slice(0, 30);
@@ -1660,7 +1660,7 @@ async function baseParceiro(c) {
   if (S.baseAba === 'malote') {
     S.baseFiltro = S.baseFiltro ?? ''; S.baseSo = S.baseSo || 'todos';
     const vis = linhasM.filter(x => (S.baseSo === 'todos' || (S.baseSo === 'ajustados' ? x.ct : S.baseSo === 'zerados' ? x.feitos === 0 : x.feitos < (x.previsto || 0)))
-      && (!S.baseFiltro || norm(`${x.cod_int} ${x.cliente} ${x.loja} ${x.cidade}`).includes(norm(S.baseFiltro))));
+      && (!S.baseFiltro || norm(`${x.cod_int} ${x.cliente} ${esc(x.loja)} ${esc(x.cidade)}`).includes(norm(S.baseFiltro))));
     const visO = ordenar(vis, 'ordM', { cod: x => x.cod_int, cli: x => `${x.cliente || ''} ${x.loja || ''}`, cid: x => `${x.cidade || ''} ${x.uf || ''}`, freq: x => x.frequencia || null,
       prev: x => Number(x.previsto) || 0, feitos: x => x.ct ? x.ct.realizado : x.feitos, vu: x => x.vu, valor: x => x.valor });
     const pag = visO.slice(0, 200);
@@ -4519,7 +4519,7 @@ async function listaAtendimentos(box, D, c) {
   const parcs = [...new Map(L.map(r => [r.parceiro_id, r.regiao])).entries()].sort((a, b) => (a[1] || '').localeCompare(b[1] || ''));
   const vis = L.filter(r => (!F.parc || r.parceiro_id === F.parc)
     && (F.so === 'todos' || (F.so === 'abaixo' ? r.realizado < r.previsto : F.so === 'acima' ? r.realizado > r.previsto : F.so === 'ajuste' ? r.ajuste_parceiro != null : r.realizado === 0))
-    && (!F.busca || norm(`${r.cod_int} ${r.cliente} ${r.loja} ${r.cidade}`).includes(norm(F.busca))));
+    && (!F.busca || norm(`${r.cod_int} ${r.cliente} ${esc(r.loja)} ${esc(r.cidade)}`).includes(norm(F.busca))));
   const sm = k => vis.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const prev = sm('previsto'), real = sm('realizado'), vp = sm('valor_previsto'), vr = sm('valor_realizado');
   const pag = vis.slice(0, 300);
