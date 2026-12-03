@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2000';
+const VERSAO = '2026.12.03-2005';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5530,7 +5530,7 @@ const ESC_F = {
   planilha: { nome: 'Planilha da carteira', sala: 'Arquivo', sub: 'carteira de pontos', x: 1010, y: 120, ic: '<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M5 12h22M5 20h22M14 4v24"/>' },
   locais: { nome: 'Cadastro de pontos', sala: 'Cadastro', sub: 'endereços e clientes', x: 160, y: 400, ic: '<path d="M16 28s-8-8-8-14a8 8 0 0116 0c0 6-8 14-8 14z"/><circle cx="16" cy="14" r="3"/>' },
   whatsapp: { nome: 'Grupos do WhatsApp', sala: 'Sala WhatsApp', sub: 'canhotos Massei → Portal de Cotações', x: 975, y: 640, ic: '<path d="M16 4a12 12 0 00-10.4 18L4 28l6.2-1.6A12 12 0 1016 4z"/>' },
-  renasoft: { nome: 'RenaSoft', sala: 'Mesa do CT-e', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
+  renasoft: { nome: 'RenaSoft', sala: 'Mesa de Documentação', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
   usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
 const ESC_AC = { caixa: '<path d="M3 6l6-3 6 3v7l-6 3-6-3z" fill="currentColor" opacity=".85"/><path d="M3 6l6 3 6-3M9 9v7" stroke="#0006" fill="none"/>', wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
@@ -5899,7 +5899,7 @@ function escSalaPalco(k, robos, est) {
       <div aria-hidden="true" style="position:absolute;left:540px;top:50px;width:150px;height:110px;border-radius:10px;background:#3A3942"><div style="margin:-14px 20px 0;height:22px;background:#ECEAE3;border-radius:2px"></div><div style="position:absolute;left:20px;right:20px;bottom:-24px;height:46px;background:#ECEAE3;border-radius:2px;font:700 10px 'JetBrains Mono',monospace;color:#333;display:flex;align-items:center;justify-content:center">DACTE</div></div>
       ${robos.map((r, i) => roboNaSala(r, 280 + i * 150, 200)).join('')}
       <div style="position:absolute;left:60px;top:350px;display:flex;gap:12px;flex-wrap:wrap;width:640px">${box(C.hoje_qtd, 'CT-e emitidos hoje', '#FF5C8A')}${box(C.hoje_coletas, 'coletas hoje', '#F2F2F3')}${box(R$(C.hoje_valor), 'frete emitido hoje', '#FF5C8A')}${box(C.total_qtd, 'CT-e no total', '#A9A9AD')}${box(R$(C.total_valor), 'frete emitido no total', '#A9A9AD')}</div>
-      <p style="position:absolute;left:60px;top:560px;width:640px;font-size:12px;color:#A9A9AD;margin:0">Mesa à parte, sem ligação com o portal: o robô usa o RenaSoft no computador do Sales e faz uma ronda a cada 30 minutos nos dias úteis (8h às 18h). Pega a coleta no Portal de Cotações, monta a tabela de rotas, importa as NF-e, gera os CT-e, confere o total com a cotação, aprova, averba, salva o PDF, manda no grupo Fluxo de documentos e lança os números na coleta.</p>`;
+      <p style="position:absolute;left:60px;top:560px;width:640px;font-size:12px;color:#A9A9AD;margin:0">Mesa de Documentação, à parte e sem ligação com o portal: o robô usa o RenaSoft no computador do Sales e faz uma ronda a cada 30 minutos nos dias úteis (8h às 18h). Pega a coleta no Portal de Cotações, monta a tabela de rotas, importa as NF-e, gera os CT-e, confere o total com a cotação, aprova, averba, salva o PDF, manda no grupo Fluxo de documentos e lança os números na coleta.</p>`;
     chips = [[C.hoje_qtd, 'CT-e hoje', '#FF5C8A'], [C.hoje_coletas, 'coletas hoje', '#F2F2F3'], [R$(C.hoje_valor), 'frete emitido hoje', '#FF5C8A'], [C.total_qtd, 'CT-e no total', '#A9A9AD']];
     titTela = 'CT-e emitidos'; linhas = (C.ultimos || []).map(u => li(`${new Date(u.inicio).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora(u.fim || u.inicio)}`, u.status === 'failed' ? `<span style="color:#FF5A6E">${esc(u.coleta || '')} · falhou</span>` : u.status === 'running' ? `${esc(u.coleta || '')} · emitindo…` : `${esc(u.cliente || '')} ${esc(u.coleta || '')} · ${u.qtd} CT-e ${n6(u.cte_ini)}–${n6(u.cte_fim)} · <b>${R$(u.valor)}</b>`)).join('');
   } else if (k === 'banco') {
