@@ -11,7 +11,7 @@ const SALAS3D = {
   subsolo: { banco: [0, -2.4] },
 };
 const ORDEM = ['subsolo', 'terreo', 'operacao', 'documentacao'];
-const ALT = 3.4, LARG = 14, PROF = 9;
+const ALT = 4.2, LARG = 14, PROF = 9;
 
 export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   if (!THREE) THREE = await import(THREE_URL);
@@ -93,7 +93,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
       const alvo = caixa(w, 1.2, d, new T.MeshBasicMaterial({ visible: false })); alvo.position.y = 0.6; alvo.userData = { sala: k, andar: id }; s.add(alvo); clicaveis.push(alvo);
       const lb = rotulo(`<div data-r style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD;background:#121115dd;border:1px solid #3A3942;border-radius:6px;padding:2px 7px">${f.sala}</div>`, s, 1.45, 'pointer-events:auto;cursor:pointer');
       lb.d.onclick = () => onSala && onSala(k);
-      andaresG[id].salas[k] = { s, telas, linhas, lb, w, d, x, z, cor: null };
+      lb.sala = true; andaresG[id].salas[k] = { s, telas, linhas, lb, w, d, x, z, cor: null };
     });
   });
 
@@ -155,9 +155,10 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   const estado = { andar: 'predio', robos: [] };
   function focar(andar) {
     estado.andar = andar; const i = ORDEM.indexOf(andar);
-    ORDEM.forEach((id, j) => { const A = andaresG[id]; if (!A) return; A.g.visible = andar === 'predio' || j <= i; });
-    if (andar === 'predio') { dest.alvo.set(0, ALT * 1.5, 0); dest.r = 36; dest.ph = 1.08; }
-    else { dest.alvo.set(0, i * ALT + 0.4, 0.4); dest.r = 17; dest.ph = 0.82; }
+    ORDEM.forEach((id, j) => { const A = andaresG[id]; if (!A) return; A.g.visible = andar === 'predio' || j === i; });
+    poco.visible = pocoL.visible = andar === 'predio'; if (andar !== 'predio') cabAlvo = i * ALT;
+    if (andar === 'predio') { dest.alvo.set(0, ALT * 1.6, 0); dest.r = 33; dest.ph = 1.12; }
+    else { dest.alvo.set(0, i * ALT + 0.2, 0.3); dest.r = 15.5; dest.ph = 0.72; }
   }
   function atualizar(lista, andar, opts = {}) {
     auto = !!opts.auto; if (andar !== estado.andar) focar(andar);
@@ -175,7 +176,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
       S.telas.forEach(t => { if (t.userData.pisca != null) return; t.material.emissive.set(c || '#000000'); t.material.emissiveIntensity = c ? 0.9 : 0; t.material.color.set(c ? '#121115' : '#2C2B33'); });
       S.lb.d.firstChild.style.color = c || '#A9A9AD'; S.lb.d.firstChild.style.borderColor = c || '#3A3942';
     }));
-    const ativo = lista.find(r => r.est === 'viajando'); const idA = ativo && ORDEM.find(a => SALAS3D[a][ativo.f]); if (idA) cabAlvo = ORDEM.indexOf(idA) * ALT;
+    const ativo = lista.find(r => r.est === 'viajando'); const idA = ativo && ORDEM.find(a => SALAS3D[a][ativo.f]); if (idA && estado.andar === 'predio') cabAlvo = ORDEM.indexOf(idA) * ALT;
   }
 
   // ===== animação =====
@@ -228,7 +229,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     const w = el.clientWidth, h = el.clientHeight;
     rotulos.forEach(L => {
       if (L.pos) tmp.copy(L.pos); else { L.obj.getWorldPosition(tmp); tmp.y += L.dy; }
-      const dono = L.obj || null; const vis = !L.oculto && (!dono || visivel(dono)) && (L.andar == null || andaresG[L.andar].g.visible);
+      const dono = L.obj || null; const vis = !L.oculto && !(L.sala && estado.andar === 'predio') && (!dono || visivel(dono)) && (L.andar == null || andaresG[L.andar].g.visible);
       tmp.project(cam);
       if (!vis || tmp.z > 1) { if (L.d.style.display !== 'none') L.d.style.display = 'none'; return; }
       if (L.d.style.display === 'none') L.d.style.display = '';
