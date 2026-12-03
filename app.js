@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2200';
+const VERSAO = '2026.12.03-2210';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5560,6 +5560,7 @@ const ESC_R = {
   'uso-banco-diario': { nome: 'Contador', f: 'banco', cor: '#9DB4CC', corpo: '#2F3A46', ac: 'calc', cg: 'folha', dur: 5 },
   'arquivista-umov': { nome: 'Arquivista', f: 'banco', cor: '#C9A46A', corpo: '#4A3A22', ac: 'caixa', cg: 'folha', dur: 6 },
   'faxina-mensal': { nome: 'Zelador', f: 'banco', cor: '#8FA3B8', corpo: '#2B3540', ac: 'vassoura', cg: 'folha', dur: 5 },
+  'cobrador-whatsapp': { nome: 'Cobrador', f: 'whatsapp', cor: '#F2B544', corpo: '#5A4312', ac: 'fone', cg: 'balao', dur: 7 },
   'canhoteiro-whatsapp': { nome: 'Caçador de canhotos', f: 'whatsapp', cor: '#25D366', corpo: '#0F4A2A', ac: 'lupa', cg: 'folha', dur: 7 },
   'emissor-cte-renasoft': { nome: 'Emissor de CT-e', f: 'renasoft', cor: '#FF5C8A', corpo: '#5A1F33', ac: 'prancheta', cg: 'folha', dur: 8 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
@@ -5886,7 +5887,8 @@ const ESC_SKILLS = {
   'faxina-mensal': ['Apagar bases do Umov substituídas, com falha ou de teste', 'Apagar leituras brutas de meses fechados', 'Manter o banco longe do limite'],
   'uso-banco-diario': ['Medir o tamanho do banco e dos arquivos todo dia', 'Calcular o crescimento', 'Avisar antes de chegar no limite'],
   'arquivista-umov': ['Guardar o detalhe do Umov do mês fechado em arquivo compactado', 'Cravar o resumo por ponto no banco', 'Apagar as linhas de carteira do mês arquivado (kits ficam)'],
-  'canhoteiro-whatsapp': ['Varrer as fotos dos grupos de WhatsApp', 'Reconhecer canhoto Massei assinado e ler o número da NF', 'Conferir a NF no Portal de Cotações', 'Subir o canhoto que falta e registrar o frete liberado', 'Cobrar canhotos pendentes no privado de cada praça'],
+  'canhoteiro-whatsapp': ['Varrer as fotos dos grupos de WhatsApp (só lê, não manda mensagem)', 'Reconhecer canhoto Massei assinado e ler o número da NF', 'Conferir a NF no Portal de Cotações', 'Subir o canhoto que falta e registrar o frete liberado'],
+  'cobrador-whatsapp': ['Baixar do portal a lista de notas Massei sem canhoto', 'Cobrar no privado do responsável de cada praça (coleta com 6 dias ou mais)', 'Não repetir a mesma NF em menos de 2 dias úteis', 'Ler as respostas e baixar as fotos que os parceiros mandam', 'Aceitar só canhoto assinado e subir no Portal de Cotações', 'Avisar as praças sem contato cadastrado'],
   'emissor-cte-renasoft': ['Achar no Portal de Cotações as coletas sem CT-e', 'Montar a tabela de rotas fracionadas no RenaSoft', 'Importar as NF-e da coleta', 'Gerar o CT-e e conferir o total com a cotação', 'Aprovar na SEFAZ e averbar', 'Gerar o PDF do lote e mandar no grupo Fluxo de documentos', 'Lançar os números e o anexo na coleta'],
 };
 const ESC_TREINO = { 'emissor-cte-renasoft': ['CT-e dos demais clientes', 'Cancelamento de CT-e'] };
@@ -5988,14 +5990,15 @@ function escSalaPalco(k, robos, est) {
     titTela = 'Pendências da ronda'; linhas = det.filter(x => !x.ok).map(x => li('!', `${esc(x.item)}${x.obs ? ' — ' + esc(x.obs) : ''}`, '#F2B544')).join('') || li('✓', 'Nenhuma pendência', '#4CD98A');
   } else if (k === 'whatsapp') {
     const C = ((T.robos || []).find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos || {};
+    const CB = ((T.robos || []).find(r => r.jobname === 'cobrador-whatsapp') || {}).cobranca || {};
     const sti = { subido: ['subiu', '#25D366'], ja_tinha: ['já tinha', '#F2B544'], nao_encontrado: ['fora do portal', '#FF9640'], ilegivel: ['ilegível', '#FF5A6E'] };
     const box = (v, t, c) => `<div style="background:#121115;border:1px solid #2A2930;border-radius:12px;padding:10px 16px;min-width:120px"><b class="mono" style="font-size:24px;color:${c}">${typeof v === 'string' ? v : (v || 0).toLocaleString('pt-BR')}</b><div style="font-size:11px;color:#A9A9AD">${t}</div></div>`;
     dentro = `<div aria-hidden="true" style="position:absolute;left:60px;top:46px;width:120px;height:210px;border-radius:22px;background:#1B1A1F;border:4px solid #25D366;box-shadow:0 0 24px #25D36655;display:flex;align-items:center;justify-content:center"><svg width="70" height="70" viewBox="0 0 32 32" fill="none" stroke="#25D366" stroke-width="2"><path d="M16 4a12 12 0 00-10.4 18L4 28l6.2-1.6A12 12 0 1016 4z"/></svg></div>
       ${[0, 1, 2, 3, 4].map(i => `<div aria-hidden="true" style="position:absolute;left:${220 + i * 92}px;top:${60 + (i % 2) * 18}px;width:70px;height:180px;background:#ECEAE3;border-radius:3px;transform:rotate(${(i - 2) * 3}deg);box-shadow:0 4px 10px #0007"><div style="margin:10px 8px;height:6px;background:#9A988F"></div><div style="margin:0 8px;height:4px;background:#BDBBB2"></div><div style="position:absolute;bottom:14px;left:8px;right:8px;height:22px;border:2px solid #555;font:700 9px 'JetBrains Mono',monospace;color:#333;display:flex;align-items:center;justify-content:center">NF-e</div></div>`).join('')}
       ${robos.map((r, i) => roboNaSala(r, 300 + i * 150, 300)).join('')}
-      <div style="position:absolute;left:60px;top:440px;display:flex;gap:12px;flex-wrap:wrap;width:640px">${box(C.hoje_subidos, 'subidos hoje', '#25D366')}${box(C.hoje_achados, 'achados hoje', '#F2F2F3')}${box(C.total_subidos, 'subidos no total', '#25D366')}${box(C.fotos_vistas, 'fotos vistas', '#A9A9AD')}${box((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(C.valor_subido), 'frete liberado (subidos)', '#25D366')}${box((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(C.valor_hoje), 'frete liberado hoje', '#7CE0A3')}</div>
-      <p style="position:absolute;left:60px;top:640px;width:640px;font-size:12px;color:#A9A9AD;margin:0">Rodadas nos dias úteis às 9h37, 14h37 e 17h37 pelo Chrome do computador do Sales. Cada foto é lida, a NF é conferida no Portal de Cotações e só sobe o canhoto que ainda falta.</p>`;
-    chips = [[C.hoje_subidos, 'subidos hoje', '#25D366'], [C.hoje_achados, 'achados hoje', '#F2F2F3'], [C.total_subidos, 'subidos no total', '#25D366'], [C.fotos_vistas, 'fotos vistas', '#A9A9AD'], [(v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(C.valor_subido), 'frete liberado', '#25D366']];
+      <div style="position:absolute;left:60px;top:440px;display:flex;gap:12px;flex-wrap:wrap;width:640px">${box(C.hoje_subidos, 'subidos hoje', '#25D366')}${box(C.hoje_achados, 'achados hoje', '#F2F2F3')}${box(C.total_subidos, 'subidos no total', '#25D366')}${box(C.fotos_vistas, 'fotos vistas', '#A9A9AD')}${box((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(C.valor_subido), 'frete liberado (subidos)', '#25D366')}${box((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(C.valor_hoje), 'frete liberado hoje', '#7CE0A3')}${box(CB.hoje_cobrados, 'praças cobradas hoje', '#F2B544')}${box(`${CB.responderam_7d || 0}/${CB.cobrados_7d || 0}`, 'responderam (7 dias)', '#F2B544')}</div>
+      <p style="position:absolute;left:60px;top:640px;width:640px;font-size:12px;color:#A9A9AD;margin:0">Dois robôs na sala: o Caçador varre os grupos às 9h37, 14h37 e 17h37 (só lê) e o Cobrador cobra no privado das praças às 10h12 e sobe os canhotos que elas mandam.</p>`;
+    chips = [[CB.hoje_cobrados, 'praças cobradas hoje', '#F2B544'], [C.hoje_subidos, 'subidos hoje', '#25D366'], [C.hoje_achados, 'achados hoje', '#F2F2F3'], [C.total_subidos, 'subidos no total', '#25D366'], [C.fotos_vistas, 'fotos vistas', '#A9A9AD'], [(v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(C.valor_subido), 'frete liberado', '#25D366']];
     titTela = 'Canhotos que o robô trouxe'; linhas = (C.ultimos || []).map(u => { const [t, c] = sti[u.status] || [u.status, '#C9C9CC']; return li(`${new Date(u.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora(u.criado_em)}`, `NF ${esc(u.nf)} · <span style="color:${c}">${t}</span>${u.frete != null ? ' · <b>' + (v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(u.frete) + '</b>' : ''}${u.destinatario ? ' · ' + esc(u.destinatario.split(' · ')[0]) : ''}`); }).join('');
   } else if (k === 'renasoft') {
     const C = ((T.robos || []).find(r => r.jobname === 'emissor-cte-renasoft') || {}).ctes || {};
