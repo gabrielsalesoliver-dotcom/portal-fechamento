@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2030';
+const VERSAO = '2026.12.03-2035';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5712,11 +5712,11 @@ function desenharEscritorio(T) {
     <div style="position:relative;width:1200px;height:770px;margin:0 auto;box-sizing:border-box;border:10px solid #3E3C46;border-radius:12px;background-color:#2A231E;background-image:repeating-linear-gradient(90deg,#2E2620 0 58px,#28211B 58px 60px),repeating-linear-gradient(0deg,transparent 0 118px,#221C17 118px 120px)">
       ${[90, 330, 820, 1060].map(x => `<div aria-hidden="true" style="position:absolute;top:-10px;left:${x}px;width:90px;height:10px;background:linear-gradient(90deg,#6FA8DC,#A9D1F5,#6FA8DC)"></div>`).join('')}
       <div style="position:absolute;top:6px;right:14px;display:flex;align-items:center;gap:6px;background:#1B1A1F;border:2px solid #3E3C46;border-radius:20px;padding:3px 10px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F2F2F3" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="mono" id="esc-relogio" style="font-size:12px">${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
-      ${andarAt ? `<div style="position:absolute;left:470px;top:470px;width:260px;text-align:center"><b style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:${andarAt.cor}">${andarAt.nome} · ${andarAt.sub}</b></div>` : ''}
+      ${andarAt ? `<div style="position:absolute;left:350px;top:470px;width:500px;text-align:center"><b style="font-size:12px;white-space:nowrap;letter-spacing:.12em;text-transform:uppercase;color:${andarAt.cor}">${andarAt.nome} · ${andarAt.sub}</b></div>` : ''}
       ${ESC_PLANTA(20, 20)}${ESC_PLANTA(380, 20)}${ESC_PLANTA(790, 20)}${ESC_PLANTA(1140, 520)}${ESC_PLANTA(20, 500)}
       <div aria-hidden="true" title="Bebedouro" style="position:absolute;left:440px;top:480px"><svg width="26" height="40" viewBox="0 0 26 40"><rect x="5" y="14" width="16" height="24" rx="3" fill="#D8DDE4"/><rect x="7" y="2" width="12" height="14" rx="5" fill="#6FA8DC" opacity=".8"/><rect x="10" y="22" width="6" height="3" fill="#4D9FFF"/></svg></div>
       <div style="position:absolute;left:470px;top:262px;width:260px;height:196px;border-radius:50%;background:radial-gradient(#3A2A30,#2A231E 70%);"></div>
-      <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/></svg>${fontes}
+      <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}${S.escAndar === 'terreo' ? '<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/>' : ''}</svg>${fontes}
       <div style="position:absolute;left:24px;top:546px;width:468px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:6px 8px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
