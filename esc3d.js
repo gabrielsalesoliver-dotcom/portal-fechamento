@@ -20,11 +20,11 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   el.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden;border-radius:14px;background:linear-gradient(#2B3A55 0%,#5D6F8E 55%,#1A1C22 100%);touch-action:none';
   const camada = document.createElement('div'); camada.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:Poppins,system-ui,sans-serif';
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  let pr = Math.min(window.devicePixelRatio || 1, 1.25); renderer.setPixelRatio(pr);
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const forte = (window.innerWidth || 1200) > 820;
-  renderer.shadowMap.enabled = forte; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = forte; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   el.appendChild(renderer.domElement); el.appendChild(camada);
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;cursor:grab';
 
@@ -38,7 +38,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     const pm = new T.PMREMGenerator(renderer); cena.environment = pm.fromScene(env, 0.04).texture; pm.dispose(); }
   cena.add(new T.HemisphereLight(0xDDE6FF, 0x3A2E24, 0.55));
   const sol = new T.DirectionalLight(0xFFF1DE, 2.2); sol.position.set(14, 34, 18); sol.castShadow = forte;
-  sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -16, right: 16, top: 22, bottom: -14, near: 1, far: 90 }); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.02;
+  sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -16, right: 16, top: 22, bottom: -14, near: 1, far: 90 }); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.02;
   sol.target.position.set(0, 6, 0); cena.add(sol, sol.target);
   const luzPortal = new T.PointLight(0xDB2242, 6, 14, 1.6); cena.add(luzPortal);
 
@@ -57,6 +57,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   const cil = (rt, rb, h, m, seg = 16) => new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m);
   const caixa = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
   const clicaveis = [], luminarias = [];
+  const lumM = new T.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF4E0, emissiveIntensity: 1.4 });
   const andaresG = {};
 
   // ===== rótulos HTML projetados na tela =====
@@ -93,7 +94,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     const piso = new T.Mesh(new T.PlaneGeometry(LARG - 0.2, PROF - 0.2), new T.MeshStandardMaterial({ map: id === 'subsolo' ? texConcreto : texMadeira, roughness: id === 'subsolo' ? 0.85 : 0.45, metalness: 0.02 }));
     piso.rotation.x = -Math.PI / 2; piso.position.y = 0.006; piso.receiveShadow = true; g.add(piso);
     // forro com luminárias (aparece por baixo da laje do andar de cima)
-    for (let lx = -4.5; lx <= 4.5; lx += 3) for (let lz = -2.5; lz <= 2.5; lz += 2.5) { const lum = caixa(1.2, 0.03, 0.3, new T.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF4E0, emissiveIntensity: 1.4 })); lum.position.set(lx, ALT - 0.29, lz); lum.userData.semSombra = true; g.add(lum); luminarias.push(lum); }
+    for (let lx = -4.5; lx <= 4.5; lx += 3) for (let lz = -2.5; lz <= 2.5; lz += 2.5) { const lum = caixa(1.2, 0.03, 0.3, lumM); lum.position.set(lx, ALT - 0.29, lz); lum.userData.semSombra = true; lum.userData.lum = true; g.add(lum); luminarias.push(lum); }
     // faixa colorida do andar e colunas
     const faixa = caixa(LARG, 0.06, 0.12, mat(corA, { emissive: corA, emissiveIntensity: 0.6 })); faixa.position.set(0, -0.05, PROF / 2 + 0.02); g.add(faixa);
     const hC = ALT - 0.26;
@@ -240,10 +241,16 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   const tmp = new T.Vector3(); let ultimo = performance.now(), ligado = true, raf = 0;
   function tamanho() { const w = el.clientWidth || 800, h = el.clientHeight || 500; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   new ResizeObserver(tamanho).observe(el);
+  let nq = 0;
   function quadro(t) {
     raf = requestAnimationFrame(quadro);
-    if (!el.isConnected) return;
-    const dt = Math.min(0.05, (t - ultimo) / 1000); ultimo = t;
+    if (!el.isConnected || !visivelTela || document.hidden) { ultimo = t; return; }
+    const dtr = (t - ultimo) / 1000; const dt = Math.min(0.05, dtr); ultimo = t; nq++;
+    if (dtr < 0.5) { ritmo.n++; ritmo.soma += dtr; if (ritmo.n >= 90) { const fps = ritmo.n / ritmo.soma; ritmo.n = 0; ritmo.soma = 0;
+      if (fps < 40 && ritmo.nivel === 0) { ritmo.nivel = 1; pr = 1; renderer.setPixelRatio(pr); tamanho(); }
+      else if (fps < 34 && ritmo.nivel === 1) { ritmo.nivel = 2; sol.castShadow = false; renderer.shadowMap.enabled = false; }
+      else if (fps < 28 && ritmo.nivel === 2) { ritmo.nivel = 3; pr = 0.75; renderer.setPixelRatio(pr); tamanho(); } } }
+    if (renderer.shadowMap.enabled && nq % 3 === 0) renderer.shadowMap.needsUpdate = true;
     if (auto && t - ultimaInteracao > 4000) dest.th += dt * 0.12;
     const k = 1 - Math.pow(0.002, dt);
     orb.th += (dest.th - orb.th) * k; orb.ph += (dest.ph - orb.ph) * k; orb.r += (dest.r - orb.r) * k; orb.alvo.lerp(dest.alvo, k);
@@ -295,6 +302,30 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     renderer.render(cena, cam);
   }
   cena.traverse(m => { if (m.isMesh && !m.userData.semSombra) { m.castShadow = forte && m.geometry.type !== 'PlaneGeometry'; m.receiveShadow = forte; } });
+  // ===== desempenho: funde os objetos parados de cada andar (milhares de peças viram poucas) =====
+  Object.values(andaresG).forEach(A => { Object.values(A.salas).forEach(S => S.telas.forEach(t => { t.userData.vivo = true; })); });
+  clicaveis.forEach(m => { m.userData.vivo = true; });
+  const chave = m => [m.type, m.color && m.color.getHex(), m.map ? m.map.uuid : '', m.metalness, m.roughness, m.transparent, m.opacity, m.emissive && m.emissive.getHex(), m.emissiveIntensity, m.side, m.visible].join('|');
+  function fundir(g) {
+    g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), grupos = new Map();
+    g.traverse(m => { if (!m.isMesh || m.userData.vivo || Array.isArray(m.material) || !m.material.visible) return;
+      const k = chave(m.material) + '|' + (m.userData.lum ? 1 : 0) + (m.castShadow ? 1 : 0) + (m.receiveShadow ? 1 : 0); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(m); });
+    grupos.forEach(lista => { if (lista.length < 2) return;
+      const pos = [], nor = [], uv = [], idx = []; let base = 0;
+      lista.forEach(m => { const geo = m.geometry.index ? m.geometry : m.geometry; const mt = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld), nm = new T.Matrix3().getNormalMatrix(mt);
+        const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, v = new T.Vector3();
+        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mt); pos.push(v.x, v.y, v.z); if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); } else nor.push(0, 1, 0); if (U) uv.push(U.getX(i), U.getY(i)); else uv.push(0, 0); }
+        if (geo.index) for (let i = 0; i < geo.index.count; i++) idx.push(geo.index.getX(i) + base); else for (let i = 0; i < P.count; i++) idx.push(i + base);
+        base += P.count; });
+      const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
+      const nova = new T.Mesh(bg, lista[0].material); nova.castShadow = lista[0].castShadow; nova.receiveShadow = lista[0].receiveShadow; nova.userData = { lum: lista[0].userData.lum };
+      lista.forEach(m => { m.parent.remove(m); m.geometry.dispose(); }); g.add(nova); });
+  }
+  Object.values(andaresG).forEach(A => fundir(A.g));
+  luminarias.length = 0; Object.values(andaresG).forEach(A => A.g.children.forEach(c => { if (c.userData.lum) luminarias.push(c); }));
+  // mede o ritmo: se ficar lento, baixa a resolução e depois desliga as sombras
+  const ritmo = { n: 0, soma: 0, nivel: 0 };
+  let visivelTela = true; new IntersectionObserver(es => { visivelTela = es[0].isIntersecting; }).observe(el);
   focar('predio'); tamanho(); raf = requestAnimationFrame(quadro);
   return { el, atualizar, focar, destruir() { cancelAnimationFrame(raf); renderer.dispose(); el.remove(); } };
 }
