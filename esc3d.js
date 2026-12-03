@@ -56,7 +56,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   const madeiraMesa = new T.MeshStandardMaterial({ color: 0xB08A64, roughness: 0.55 });
   const cil = (rt, rb, h, m, seg = 16) => new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m);
   const caixa = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
-  const clicaveis = [];
+  const clicaveis = [], luminarias = [];
   const andaresG = {};
 
   // ===== rótulos HTML projetados na tela =====
@@ -93,7 +93,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     const piso = new T.Mesh(new T.PlaneGeometry(LARG - 0.2, PROF - 0.2), new T.MeshStandardMaterial({ map: id === 'subsolo' ? texConcreto : texMadeira, roughness: id === 'subsolo' ? 0.85 : 0.45, metalness: 0.02 }));
     piso.rotation.x = -Math.PI / 2; piso.position.y = 0.006; piso.receiveShadow = true; g.add(piso);
     // forro com luminárias (aparece por baixo da laje do andar de cima)
-    for (let lx = -4.5; lx <= 4.5; lx += 3) for (let lz = -2.5; lz <= 2.5; lz += 2.5) { const lum = caixa(1.2, 0.03, 0.3, new T.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF4E0, emissiveIntensity: 1.4 })); lum.position.set(lx, ALT - 0.29, lz); lum.userData.semSombra = true; g.add(lum); }
+    for (let lx = -4.5; lx <= 4.5; lx += 3) for (let lz = -2.5; lz <= 2.5; lz += 2.5) { const lum = caixa(1.2, 0.03, 0.3, new T.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF4E0, emissiveIntensity: 1.4 })); lum.position.set(lx, ALT - 0.29, lz); lum.userData.semSombra = true; g.add(lum); luminarias.push(lum); }
     // faixa colorida do andar e colunas
     const faixa = caixa(LARG, 0.06, 0.12, mat(corA, { emissive: corA, emissiveIntensity: 0.6 })); faixa.position.set(0, -0.05, PROF / 2 + 0.02); g.add(faixa);
     const hC = ALT - 0.26;
@@ -213,7 +213,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   function focar(andar) {
     estado.andar = andar; const i = ORDEM.indexOf(andar);
     ORDEM.forEach((id, j) => { const A = andaresG[id]; if (!A) return; A.g.visible = andar === 'predio' || j === i; });
-    poco.visible = pocoL.visible = andar === 'predio'; if (andar !== 'predio') cabAlvo = i * ALT;
+    poco.visible = pocoL.visible = andar === 'predio'; luminarias.forEach(l => { l.visible = andar === 'predio'; }); if (andar !== 'predio') cabAlvo = i * ALT;
     if (andar === 'predio') { dest.alvo.set(0, ALT * 1.6, 0); dest.r = 33; dest.ph = 1.12; }
     else { dest.alvo.set(0, i * ALT + 0.2, 0.3); dest.r = 15.5; dest.ph = 0.72; }
   }
