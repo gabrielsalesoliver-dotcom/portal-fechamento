@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0130';
+const VERSAO = '2026.12.03-0140';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5676,7 +5676,7 @@ function desenharEscritorio(T) {
         <rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/>
         <rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg>
       <span class="mono" style="font-size:10px;background:#1F2A44;border:1px solid #4D9FFF;color:#BFD7FF;padding:1px 8px;border-radius:7px">Segurança LGPD</span>
-      <span class="mono" style="font-size:9px;color:#8E8D96;margin-top:2px">próxima ronda ${gProx ? gProx.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—'}</span></div>` : '';
+      <span class="mono" style="font-size:9px;color:#8E8D96;margin-top:2px">próxima ronda ${gProx ? gProx.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—'}</span>${escSegTxt(T)}</div>` : '';
 
   const card = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column"><span class="mono" style="font-size:20px;font-weight:600;color:${c}">${v}</span><span style="font-size:11px;color:#A9A9AD">${t}</span></div>`;
   const topo = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
@@ -5720,7 +5720,7 @@ function desenharEscritorio(T) {
     const feed = `<section class="mono" style="margin-top:12px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:12px 14px;font-size:11px;line-height:1.8">
         <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:10px;color:#8E8D96"></span></div>
         <div id="esc-feed" style="overflow-y:auto;max-height:55vh">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>`;
-    $('#esc').style.padding = '12px';
+    $('#esc').style.padding = '12px'; S.escT = T;
     $('#esc').innerHTML = escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed;
     S.escT = T; escMobAjustar();
     const tp = $('#main .topo'); if (tp) { tp.classList.add('esc-topo-mob'); }
@@ -5740,6 +5740,8 @@ function desenharEscritorio(T) {
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
+function escSegTxt(T) { const g = T.seguranca; if (!g) return ''; const c = g.criticos ? '#FF5A6E' : g.alertas ? '#F2B544' : '#7CE0A3';
+  return `<span class="mono" title="${esc(g.resumo || '')}" style="font-size:9px;color:${c};margin-top:2px">vigia ${new Date(g.feita_em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: ${g.criticos ? g.criticos + ' crítico(s)' : g.alertas ? g.alertas + ' alerta(s)' : 'tudo ok'}</span>`; }
 const escMobAgora = () => window.matchMedia('(max-width: 820px)').matches;
 const ESC_MOB_CSS = `@keyframes escTrilha{0%{left:0}50%{left:calc(100% - 22px)}100%{left:0}}
 #esc .trilha{position:relative;height:22px;border-radius:11px;background:#1B1A1F;overflow:hidden}
@@ -5777,7 +5779,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
         ${viajN ? `<span class="sobe mono" style="position:absolute;top:-6px;right:-6px;font-size:12px;font-weight:700;color:#7CE0A3">+${novosUlt || viajN}</span>` : ''}
         <div class="pulso" style="width:78px;height:78px;border-radius:20px;background:#1A1012;border:3px solid #DB2242;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:18px;color:#DB2242">GSM</b><span style="font-size:8px;letter-spacing:.1em">PORTAL</span></div>
         <b style="font-size:11px;text-align:center;line-height:1.2">Portal de Fechamento</b></div>
-      ${guarda ? `<div class="ronda" style="position:absolute;left:${PX - 40}px;top:400px;width:80px;display:flex;flex-direction:column;align-items:center"><svg role="img" aria-label="Segurança da LGPD" width="30" height="34" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg><span class="mono" style="font-size:8px;color:#BFD7FF;background:#1F2A44;border-radius:5px;padding:0 4px">Portaria LGPD</span></div>` : ''}
+      ${guarda ? `<div class="ronda" style="position:absolute;left:${PX - 40}px;top:400px;width:80px;display:flex;flex-direction:column;align-items:center"><svg role="img" aria-label="Segurança da LGPD" width="30" height="34" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg><span class="mono" style="font-size:8px;color:#BFD7FF;background:#1F2A44;border-radius:5px;padding:0 4px">Portaria LGPD</span>${escSegTxt(S.escT || {}).replace('font-size:9px', 'font-size:8px')}</div>` : ''}
     </div></div>`;
   const recarga = `<div style="margin-top:10px;background:#16151A;border:2px dashed #34333B;border-radius:14px;padding:8px 10px">
       <div class="linha" style="justify-content:space-between"><b style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando</span></div>
