@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2110';
+const VERSAO = '2026.12.03-2115';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5619,7 +5619,6 @@ async function vEscritorio(tv = false) {
   desenharEscritorio(T); escAtividade();
   clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
   S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const th = $('#esc-tvhora'); if (th) th.textContent = z.textContent; const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
-  if (tv) { let i = 0; S.escRot = setInterval(() => { if (!S.escTv || S.escSala || !S.escT) return; i = (i + 1) % ESC_ROT.length; S.escAndar = ESC_ROT[i]; desenharEscritorio(S.escT); }, 15000); }
   S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
     try { desenharEscritorio(await q(sb.rpc('torre_robos'))); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
   if (!tv) window.onresize = () => { if (S.view !== 'escritorio' || !S.escT) return; if (escMobAgora() !== !!S.escMob) desenharEscritorio(S.escT); else escMobAjustar(); };
@@ -5779,7 +5778,7 @@ function escAbasHtml(robos, viaj) {
 // 3D: carrega o Three.js uma vez e reaproveita a mesma cena entre as atualizações
 async function esc3dGarantir() {
   if (S.esc3d) return S.esc3d;
-  if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=2026.12.03-2110').then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
+  if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=2026.12.03-2115').then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
     onSala: k => escAbrirSala(k), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
   return S.esc3dCarregando;
 }
