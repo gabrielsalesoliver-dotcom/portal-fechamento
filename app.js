@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2150';
+const VERSAO = '2026.12.03-2200';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5735,7 +5735,7 @@ function desenharEscritorio(T) {
         <div id="esc-feed" style="overflow-y:auto;${S.escTv ? 'flex:1;min-height:0' : 'max-height:330px'};padding-right:6px">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
-        ${robos.map(r => `<div class="linha" style="justify-content:space-between;font-size:12px"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${ESC_F[r.f].solta ? 'mesa à parte · ' + ESC_F[r.f].nome.toLowerCase() : 'portal ⇄ ' + ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
+        ${robos.map(r => `<div class="linha" data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="Ver as skills" style="justify-content:space-between;font-size:12px;cursor:pointer"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${ESC_F[r.f].solta ? 'mesa à parte · ' + ESC_F[r.f].nome.toLowerCase() : 'portal ⇄ ' + ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
     </div>`;
   S.escMob = !S.escTv && escMobAgora();
   if (S.escMob) {
@@ -5768,6 +5768,7 @@ function desenharEscritorio(T) {
   $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
   const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
   esc3dMontar(robos);
+  $('#esc').querySelectorAll('[data-robo]').forEach(b => { b.onclick = () => escAbrirRobo(b.dataset.robo); b.onkeydown = ev => { if (ev.key === 'Enter') escAbrirRobo(b.dataset.robo); }; });
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
@@ -5779,7 +5780,7 @@ function escAbasHtml(robos, viaj) {
 async function esc3dGarantir() {
   if (S.esc3d) return S.esc3d;
   if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=' + VERSAO).then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
-    onSala: k => escAbrirSala(k), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
+    onSala: k => escAbrirSala(k), onRobo: j => escAbrirRobo(j), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
   return S.esc3dCarregando;
 }
 function esc3dMontar(robos) {
@@ -5873,6 +5874,55 @@ function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
     </div></div>`;
 }
 // Entrar numa sala: o mapa dá lugar ao interior da sala (pessoas, robôs e o que chega lá), com porta para voltar
+// ===== ficha do robô: o que ele sabe fazer, quando sai e como foram as últimas rodadas =====
+const ESC_SKILLS = {
+  'umov-sync-hora': ['Ler no Umov os atendimentos de hoje e de ontem', 'Atualizar situação, status GSM e baixas', 'Registrar quem incluiu cada atendimento', 'Alimentar a Operação ao vivo'],
+  'umov-sync-noite': ['Revisar os últimos 7 dias no Umov', 'Pegar baixas feitas depois do dia', 'Pegar cancelamentos atrasados'],
+  'carteira-planilha': ['Ler a planilha de Inclusão e Cancelamento (Google)', 'Atualizar a carteira: inclusões, cancelamentos, suspensões e frequência', 'Segurar para aprovação quando vêm mais de 30 cancelamentos'],
+  'umov-base-mes': ['Montar a base do fechamento com os atendimentos da API', 'Separar malote e kits por parceiro', 'Não mexer em mês fechado'],
+  'umov-base-pedidos': ['Atender o botão "Atualizar base agora pela API"', 'Ficar de plantão a cada minuto'],
+  'umov-locais': ['Achar pontos novos da carteira', 'Buscar no Umov o grupo cliente e a frequência do ponto'],
+  'anonimizar-umov-mensal': ['Apagar nomes de motoristas e responsáveis com mais de 12 meses (LGPD)', 'Fazer a ronda de segurança do portal'],
+  'faxina-mensal': ['Apagar bases do Umov substituídas, com falha ou de teste', 'Apagar leituras brutas de meses fechados', 'Manter o banco longe do limite'],
+  'uso-banco-diario': ['Medir o tamanho do banco e dos arquivos todo dia', 'Calcular o crescimento', 'Avisar antes de chegar no limite'],
+  'arquivista-umov': ['Guardar o detalhe do Umov do mês fechado em arquivo compactado', 'Cravar o resumo por ponto no banco', 'Apagar as linhas de carteira do mês arquivado (kits ficam)'],
+  'canhoteiro-whatsapp': ['Varrer as fotos dos grupos de WhatsApp', 'Reconhecer canhoto Massei assinado e ler o número da NF', 'Conferir a NF no Portal de Cotações', 'Subir o canhoto que falta e registrar o frete liberado', 'Cobrar canhotos pendentes no privado de cada praça'],
+  'emissor-cte-renasoft': ['Achar no Portal de Cotações as coletas sem CT-e', 'Montar a tabela de rotas fracionadas no RenaSoft', 'Importar as NF-e da coleta', 'Gerar o CT-e e conferir o total com a cotação', 'Aprovar na SEFAZ e averbar', 'Gerar o PDF do lote e mandar no grupo Fluxo de documentos', 'Lançar os números e o anexo na coleta'],
+};
+const ESC_TREINO = { 'emissor-cte-renasoft': ['CT-e dos demais clientes', 'Cancelamento de CT-e'] };
+function escAbrirRobo(job) {
+  const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
+  const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || {};
+  const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null;
+  const dh = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
+  const stc = { succeeded: ['ok', '#4CD98A'], failed: ['falhou', '#FF5A6E'], running: ['trabalhando', '#4D9FFF'], starting: ['saindo', '#4D9FFF'] };
+  const hist = (r.historico || []).slice(0, 8).map(h => { const [t, cc] = stc[h.status] || [h.status, '#C9C9CC']; return `<div style="display:flex;gap:10px;font-size:12px;padding:3px 0;border-bottom:1px solid #24232A"><span class="mono" style="color:#8E8D96;flex:0 0 auto">${dh(h.inicio)}</span><span style="color:${cc};flex:0 0 auto">${t}</span><span style="color:#A9A9AD;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.msg || '')}">${esc((h.msg || '').slice(0, 120))}</span></div>`; }).join('') || '<span style="color:#8E8D96;font-size:12px">Sem rodadas ainda.</span>';
+  const skills = (ESC_SKILLS[job] || []).map(t => `<li style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><span style="color:${c.cor};flex:0 0 auto">✔</span><span>${esc(t)}</span></li>`).join('');
+  const treino = (ESC_TREINO[job] || []).map(t => `<li style="display:flex;gap:8px;padding:4px 0;color:#A9A9AD"><span style="color:#F2B544">◐</span><span>${esc(t)} <i style="font-size:11px">(em treino)</i></span></li>`).join('');
+  const estTxt = est === 'viajando' ? ['trabalhando agora', '#4D9FFF'] : est === 'falha' ? ['última rodada falhou', '#FF5A6E'] : ['livre, andando pelo andar', '#4CD98A'];
+  $('#esc-robo') && $('#esc-robo').remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="esc-robo" role="dialog" aria-modal="true" aria-label="Ficha do robô ${esc(c.nome)}" style="position:fixed;inset:0;z-index:9999;background:#000000AA;display:flex;align-items:center;justify-content:center;padding:16px">
+    <div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#141317;color:#F2F2F3;border:1px solid ${c.cor};border-radius:18px;box-shadow:0 0 40px ${c.cor}44;font-family:Poppins,system-ui,sans-serif">
+      <div style="display:flex;gap:14px;align-items:center;padding:18px 20px;border-bottom:1px solid #24232A">
+        <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:#1D1B21;border:2px solid ${c.cor};display:flex;align-items:center;justify-content:center">${escMiniRobo({ ...c, est: est === 'viajando' ? 'viajando' : 'parado', corpo: c.corpo || '#2C2B33' }, 46)}</div>
+        <div style="flex:1;min-width:0"><b style="font-size:19px;color:${c.cor}">${esc(c.nome)}</b><div style="font-size:12px;color:#A9A9AD">${esc(r.titulo || '')}</div>
+          <div style="font-size:12px;margin-top:4px"><span style="color:${estTxt[1]}">●</span> ${estTxt[0]} · <span style="color:#A9A9AD">${esc(an.nome || '')} · ${esc(f.sala || '')}</span></div></div>
+        <button type="button" id="esc-robo-x" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:12px;border:1px solid #2A2930;background:#1D1B21;color:#F2F2F3;font-size:18px;cursor:pointer">✕</button></div>
+      <div style="padding:16px 20px;display:flex;flex-direction:column;gap:16px">
+        ${r.descricao ? `<p style="margin:0;font-size:13px;color:#C9C9CC;line-height:1.5">${esc(r.descricao)}</p>` : ''}
+        <section><b style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Skills</b><ul style="list-style:none;margin:6px 0 0;padding:0;font-size:13px">${skills}${treino}</ul></section>
+        <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+          ${[['Quando sai', esc(r.frequencia || '—')], ['Próxima saída', prox ? dh(prox) : r.schedule ? '—' : 'sob demanda'], ['Última rodada', dh(u.inicio)], ['Rodadas ok 24h', String(r.ok_24h ?? 0)], ['Falhas 24h', String(r.falhas_24h ?? 0)], ['Duração média', r.duracao_media_s ? durTxt(+r.duracao_media_s) : '—']].map(([a, b]) => `<div style="background:#1B1A20;border:1px solid #2A2930;border-radius:10px;padding:8px 10px"><div style="font-size:10px;color:#8E8D96;text-transform:uppercase;letter-spacing:.06em">${a}</div><div style="font-size:13px;margin-top:2px">${b}</div></div>`).join('')}</section>
+        <section><b style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Últimas rodadas</b><div style="margin-top:6px">${hist}</div></section>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sec peq" id="esc-robo-sala" style="min-height:44px">Ver a sala</button></div>
+      </div></div></div>`);
+  const fechar = () => { const m = $('#esc-robo'); if (m) m.remove(); document.removeEventListener('keydown', tecla); };
+  const tecla = ev => { if (ev.key === 'Escape') fechar(); };
+  document.addEventListener('keydown', tecla);
+  $('#esc-robo').onclick = ev => { if (ev.target.id === 'esc-robo') fechar(); };
+  $('#esc-robo-x').onclick = fechar; $('#esc-robo-x').focus();
+  $('#esc-robo-sala').onclick = () => { fechar(); escAbrirSala(c.f); };
+}
 async function escAbrirSala(k) {
   if (!ESC_F[k] && k !== 'portaria') return; S.escSala = k;
   if (k === 'usuarios' && !S.escParcNomes) { try { S.escParcNomes = Object.fromEntries((await q(sb.from('parceiros').select('id,regiao'))).map(p => [p.id, p.regiao])); } catch (e) { S.escParcNomes = {}; } }

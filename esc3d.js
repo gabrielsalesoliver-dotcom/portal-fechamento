@@ -13,7 +13,7 @@ const SALAS3D = {
 const ORDEM = ['subsolo', 'terreo', 'operacao', 'documentacao'];
 const ALT = 4.2, LARG = 14, PROF = 9;
 
-export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
+export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRobo }) {
   if (!THREE) THREE = await import(THREE_URL);
   const T = THREE;
   const el = document.createElement('div');
@@ -56,7 +56,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   const madeiraMesa = new T.MeshStandardMaterial({ color: 0xB08A64, roughness: 0.55 });
   const cil = (rt, rb, h, m, seg = 16) => new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), m);
   const caixa = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
-  const clicaveis = [], luminarias = [];
+  const clicaveis = [], luminarias = [], clicaveisR = [];
   const lumM = new T.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF4E0, emissiveIntensity: 1.4 });
   const andaresG = {};
 
@@ -184,7 +184,9 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     if (!forte) { const sombra = new T.Mesh(new T.CircleGeometry(0.24, 16), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.02; g.add(sombra); }
     cena.add(g);
     const lb = rotulo('', g, 1.35);
-    const o = { g, cab, mCab, olhoM, pernas, bracos, lb, fase: Math.random() * 6, alvo: null, espera: Math.random() * 2, andar: null, r };
+    const alvoR = caixa(0.6, 1.25, 0.6, new T.MeshBasicMaterial({ visible: false })); alvoR.position.y = 0.62; alvoR.userData = { robo: r.jobname }; g.add(alvoR); clicaveisR.push(alvoR);
+    lb.d.style.pointerEvents = 'auto'; lb.d.style.cursor = 'pointer'; lb.d.onclick = () => onRobo && onRobo(o.r.jobname);
+    const o = { g, cab, mCab, olhoM, pernas, bracos, lb, alvoR, fase: Math.random() * 6, alvo: null, espera: Math.random() * 2, andar: null, r };
     return o;
   }
   function sorteia(o) { // ponto livre no andar, longe do elevador
@@ -197,7 +199,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   let auto = false, arrasto = null, pinca = null, ultimaInteracao = 0;
   const cvs = renderer.domElement;
   cvs.addEventListener('pointerdown', e => { arrasto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cvs.setPointerCapture(e.pointerId); cvs.style.cursor = 'grabbing'; });
-  cvs.addEventListener('pointermove', e => { if (!arrasto || pinca) return; dest.th -= (e.clientX - arrasto.x) * 0.006; dest.ph = Math.min(1.45, Math.max(0.35, dest.ph - (e.clientY - arrasto.y) * 0.004)); arrasto.x = e.clientX; arrasto.y = e.clientY; ultimaInteracao = performance.now(); });
+  cvs.addEventListener('pointermove', e => { if (!arrasto) { const b = cvs.getBoundingClientRect(); ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ptr, cam); cvs.style.cursor = ray.intersectObjects(clicaveisR.filter(m => visivel(m)), false).length ? 'pointer' : 'grab'; return; } if (pinca) return; dest.th -= (e.clientX - arrasto.x) * 0.006; dest.ph = Math.min(1.45, Math.max(0.35, dest.ph - (e.clientY - arrasto.y) * 0.004)); arrasto.x = e.clientX; arrasto.y = e.clientY; ultimaInteracao = performance.now(); });
   cvs.addEventListener('pointerup', e => { cvs.style.cursor = 'grab'; if (arrasto && Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) < 6) clique(e); arrasto = null; });
   cvs.addEventListener('wheel', e => { e.preventDefault(); dest.r = Math.min(60, Math.max(9, dest.r * (1 + Math.sign(e.deltaY) * 0.1))); ultimaInteracao = performance.now(); }, { passive: false });
   cvs.addEventListener('touchstart', e => { if (e.touches.length === 2) pinca = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }, { passive: true });
@@ -205,6 +207,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
   cvs.addEventListener('touchend', () => { pinca = null; });
   const ray = new T.Raycaster(), ptr = new T.Vector2();
   function clique(e) { const b = cvs.getBoundingClientRect(); ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ptr, cam);
+    const hr = ray.intersectObjects(clicaveisR.filter(m => m.parent && visivel(m)), false)[0]; if (hr) { onRobo && onRobo(hr.object.userData.robo); return; }
     const hit = ray.intersectObjects(clicaveis.filter(m => m.parent && visivel(m)), false)[0]; if (!hit) return;
     if (hit.object.userData.sala && estado.andar !== 'predio') onSala && onSala(hit.object.userData.sala); else if (hit.object.userData.andar) onAndar && onAndar(hit.object.userData.andar); }
   const visivel = m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; };
@@ -225,7 +228,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar }) {
     lista.forEach(r => { const id = ORDEM.find(a => SALAS3D[a][r.f]); if (!id) return; vivos.add(r.jobname);
       let o = robos[r.jobname]; if (!o) { o = robos[r.jobname] = novoRobo(r); const p = sorteia(o); o.g.position.set(p.x, ORDEM.indexOf(id) * ALT, p.y); }
       o.r = r; o.andar = id; });
-    Object.keys(robos).forEach(k => { if (!vivos.has(k)) { cena.remove(robos[k].g); robos[k].lb.d.remove(); delete robos[k]; } });
+    Object.keys(robos).forEach(k => { if (!vivos.has(k)) { cena.remove(robos[k].g); robos[k].lb.d.remove(); const i = clicaveisR.indexOf(robos[k].alvoR); if (i >= 0) clicaveisR.splice(i, 1); delete robos[k]; } });
     // salas acesas
     ORDEM.forEach(id => Object.entries((andaresG[id] || {}).salas || {}).forEach(([k, S]) => {
       const rs = lista.filter(r => r.f === k), fa = rs.find(r => r.est === 'falha'), on = rs.find(r => r.est === 'viajando');
