@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0800';
+const VERSAO = '2026.12.03-0810';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -1686,10 +1686,10 @@ async function baseParceiro(c) {
       tr.after(l); });
   } else if (S.baseAba === 'kits') {
     const kOrd = ordenar(linhasK, 'ordK', { ref: k => k.id_umov, data: k => (k.data_final || k.data_prevista || '').slice(0, 16), kit: k => `${k.grupo_cliente || ''} ${k.cliente || ''}`, cid: k => k.cidade || null, sit: k => k.situacao || null, valor: k => k.valor });
-    alvo.innerHTML = `<div class="tabela"><table><thead><tr>${thOrd('ordK', 'ref', 'Ref. Umov')}${thOrd('ordK', 'data', 'Data')}${thOrd('ordK', 'kit', 'Kit / cliente')}${thOrd('ordK', 'cid', 'Cidade')}${thOrd('ordK', 'sit', 'Situação no Umov')}${thOrd('ordK', 'valor', 'Valor', 'n')}<th></th></tr></thead><tbody>
+    alvo.innerHTML = `<div class="tabela"><table><thead><tr>${thOrd('ordK', 'ref', 'Ref. Umov')}${thOrd('ordK', 'data', 'Data')}${thOrd('ordK', 'kit', 'Kit / cliente')}${thOrd('ordK', 'cid', 'Cidade')}${thOrd('ordK', 'sit', 'Situação no Umov')}${S.previa ? `<th class="n">Média (ticket)</th><th class="n">Valor, se precisar</th>` : `${thOrd('ordK', 'valor', 'Valor', 'n')}<th></th>`}</tr></thead><tbody>
       ${kOrd.map(k => `<tr${k.ct ? ' style="background:var(--wash)"' : ''}><td class="num">${esc(k.id_umov)}</td><td>${fmtD(k.data_final || k.data_prevista)}</td><td style="font-size:13px"><b>${esc(k.grupo_cliente || '')}</b><br>${esc(k.cliente || '')}</td><td style="font-size:13px">${esc(k.cidade || '')}</td>
-        <td><span class="pill ${k.situacao === 'Retornada de Campo' ? '' : 'alerta'}">${esc(k.situacao || '—')}</span></td><td class="n">${ocK ? (k.ct ? `<b>${BRL2(k.valor)}</b>` : '<span class="nota">a conferir</span>') : k.ct ? `<s style="color:var(--muted)">${BRL2(k.valorGSM)}</s> <b>${BRL2(k.valor)}</b>` : BRL2(k.valor)}</td>
-        <td style="white-space:nowrap">${trava ? '' : k.ct ? `<span class="nota" title="${esc(k.ct.justificativa)}">ajustado</span> <button class="btn sec peq" data-rm="${k.ct.id}">Desfazer</button>` : `<button class="btn sec peq" data-ak="${esc(k.id_umov)}">${ocK ? 'Informar valor' : 'Ajustar'}</button>`}</td></tr>`).join('') || '<tr><td colspan="7" class="nota">Nenhum kit do Umov para você neste mês.</td></tr>'}
+        <td><span class="pill ${k.situacao === 'Retornada de Campo' ? '' : 'alerta'}">${esc(k.situacao || '—')}</span></td>${S.previa ? `<td class="n">${BRL2(k.valorGSM)}</td><td class="n" style="white-space:nowrap"><input class="peq" data-kv="${esc(k.id_umov)}" inputmode="decimal" placeholder="usar média" value="${k.ct ? String(k.ct.valor).replace('.', ',') : ''}" style="width:110px;text-align:right${k.ct ? ';font-weight:600;border-color:var(--marca)' : ''}" ${trava ? 'disabled' : ''}>${k.ct ? `<div class="nota" title="${esc(k.ct.justificativa || '')}">informado</div>` : ''}</td>` : `<td class="n">${ocK ? (k.ct ? `<b>${BRL2(k.valor)}</b>` : '<span class="nota">a conferir</span>') : k.ct ? `<s style="color:var(--muted)">${BRL2(k.valorGSM)}</s> <b>${BRL2(k.valor)}</b>` : BRL2(k.valor)}</td>
+        <td style="white-space:nowrap">${trava ? '' : k.ct ? `<span class="nota" title="${esc(k.ct.justificativa)}">ajustado</span> <button class="btn sec peq" data-rm="${k.ct.id}">Desfazer</button>` : `<button class="btn sec peq" data-ak="${esc(k.id_umov)}">${ocK ? 'Informar valor' : 'Ajustar'}</button>`}</td>`}</tr>`).join('') || '<tr><td colspan="7" class="nota">Nenhum kit do Umov para você neste mês.</td></tr>'}
       </tbody></table></div>
       <h3 style="margin:10px 0 0;font-size:15px">Kits que não aparecem no Umov</h3>
       ${extras.length ? `<div class="tabela"><table><tbody>${extras.map(x => `<tr><td>${fmtD(x.data)}</td><td>${esc(x.descricao || '')}</td><td>${esc(x.cidade || '')}</td><td class="n">${BRL2(x.valor)}</td><td style="font-size:13px">${esc(x.justificativa || '')}${x.arquivo_path ? ' · comprovante anexado' : ''}</td><td>${trava ? '' : `<button class="btn sec peq" data-rm="${x.id}">Remover</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -1697,6 +1697,12 @@ async function baseParceiro(c) {
         <label class="campo" style="flex:1 1 220px">Explicação<input class="peq" id="ke-j" placeholder="por que não está no Umov"></label><label class="campo">Comprovante<input type="file" id="ke-a" accept=".pdf,.jpg,.jpeg,.png" style="font:inherit;font-size:13px"></label><button class="btn peq" id="ke-ok">Adicionar kit</button></div><div id="ke-m"></div>`}`;
     alvo.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => retirar(b.dataset.rm));
     ligarOrd(alvo, () => baseParceiro(c));
+    alvo.querySelectorAll('[data-kv]').forEach(inp => { inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+      inp.onchange = async () => { const k = linhasK.find(x => x.id_umov === inp.dataset.kv); const txt = inp.value.trim();
+        if (!txt) { if (k.ct) await retirar(k.ct.id); return; }
+        const n = numBR(txt); if (n == null || Number.isNaN(n) || n < 0) { alertaTopo('Valor inválido.'); inp.value = k.ct ? String(k.ct.valor).replace('.', ',') : ''; return; }
+        inp.disabled = true; const m = document.createElement('div'); inp.after(m);
+        await salvar({ tipo: 'kit', ref: k.id_umov, valor: n, justificativa: 'Valor informado pela GSM' }, null, 'kit', m); }; });
     alvo.querySelectorAll('[data-ak]').forEach(b => b.onclick = () => { const k = linhasK.find(x => x.id_umov === b.dataset.ak); const tr = b.closest('tr');
       alvo.querySelectorAll('tr.extra').forEach(e => e.remove());
       const l = formLinha(7, `<label class="campo">${ocK ? 'Valor que você cobra (R$)' : 'Valor do kit (R$)'}<input class="peq" data-x="val" value="${ocK ? '' : String(k.valorGSM || '').replace('.', ',')}" style="width:120px"></label>`, 'kit', async l2 => {
