@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0820';
+const VERSAO = '2026.12.03-0850';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5532,7 +5532,7 @@ const ESC_F = {
   whatsapp: { nome: 'Grupos do WhatsApp', sala: 'Sala WhatsApp', sub: 'canhotos Massei → Portal de Cotações', x: 975, y: 640, ic: '<path d="M16 4a12 12 0 00-10.4 18L4 28l6.2-1.6A12 12 0 1016 4z"/>' },
   usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
-const ESC_AC = { wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
+const ESC_AC = { caixa: '<path d="M3 6l6-3 6 3v7l-6 3-6-3z" fill="currentColor" opacity=".85"/><path d="M3 6l6 3 6-3M9 9v7" stroke="#0006" fill="none"/>', wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
   fone: '<path d="M3 11V9a6 6 0 0112 0v2"/><rect x="2" y="10" width="4" height="6" rx="1.5" fill="currentColor"/><rect x="12" y="10" width="4" height="6" rx="1.5" fill="currentColor"/>',
   pino: '<path d="M9 17s-5-5.2-5-9a5 5 0 0110 0c0 3.8-5 9-5 9z" fill="currentColor"/>', prancheta: '<rect x="3" y="3" width="12" height="14" rx="2" fill="currentColor"/>',
   calc: '<rect x="3" y="2" width="12" height="15" rx="2" fill="currentColor"/>', vassoura: '<path d="M13 2L8 9"/><path d="M4 10l5-2 3 3-2 5z" fill="currentColor"/>',
@@ -5548,6 +5548,7 @@ const ESC_R = {
   'umov-base-pedidos': { nome: 'Atendente', f: 'usuarios', cor: '#4CD98A', corpo: '#17472D', ac: 'fone', cg: 'balao', dur: 4 },
   'carteira-planilha': { nome: 'Carteira', f: 'planilha', cor: '#FFD23F', corpo: '#5A4A12', ac: 'prancheta', cg: 'folha', dur: 6 },
   'uso-banco-diario': { nome: 'Contador', f: 'banco', cor: '#9DB4CC', corpo: '#2F3A46', ac: 'calc', cg: 'folha', dur: 5 },
+  'arquivista-umov': { nome: 'Arquivista', f: 'banco', cor: '#C9A46A', corpo: '#4A3A22', ac: 'caixa', cg: 'folha', dur: 6 },
   'faxina-mensal': { nome: 'Zelador', f: 'banco', cor: '#8FA3B8', corpo: '#2B3540', ac: 'vassoura', cg: 'folha', dur: 5 },
   'canhoteiro-whatsapp': { nome: 'Caçador de canhotos', f: 'whatsapp', cor: '#25D366', corpo: '#0F4A2A', ac: 'lupa', cg: 'folha', dur: 7 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
