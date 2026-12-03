@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0745';
+const VERSAO = '2026.12.03-0800';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -409,9 +409,10 @@ async function dadosBaseParceiro(c, parc) {
   const M = pts.map(p => { const u = um[p.cod_int]; const feitos = u ? Number(u.retornadas) || 0 : 0; const vu = Number(p.v_unit) || 0;
     return { 'Cliente': p.cliente, 'Cod. Int': p.cod_int, 'Loja': p.loja, 'Cidade': p.cidade, 'UF': p.uf, 'Frequência': p.frequencia, 'Previsto (atend.)': Number(p.previsto) || 0, 'Realizado Umov (atend.)': feitos, 'Diferença (atend.)': { f: '[Realizado Umov (atend.)]-[Previsto (atend.)]', v: feitos - (Number(p.previsto) || 0) }, 'V. Unit': vu, 'Valor': { f: '[Realizado Umov (atend.)]*[V. Unit]', v: +(feitos * vu).toFixed(2) } }; });
   const K = kitsU.map(k => { const ret = k.situacao === 'Retornada de Campo';
-    return { 'Ref. Umov': k.id_umov, 'Kit': k.grupo_cliente, 'Cliente': k.cliente, 'Cidade': k.cidade, 'Data prevista': (k.data_prevista || '').slice(0, 10), 'Data final': (k.data_final || '').slice(0, 10), 'Situação': k.situacao, 'Valor': ret ? ticket : 0 }; });
+    return { 'Ref. Umov': k.id_umov, 'Kit': k.grupo_cliente, 'Cliente': k.cliente, 'Cidade': k.cidade, 'Data prevista': (k.data_prevista || '').slice(0, 10), 'Data final': (k.data_final || '').slice(0, 10), 'Situação': k.situacao, 'Valor': ocultaKitParc() ? null : (ret ? ticket : 0) }; });
   return { M, K, fixo, ticket };
 }
+const ocultaKitParc = () => !S.previa && S.perfil?.papel === 'parceiro'; // parceiro não vê o valor (ticket médio) aplicado pela GSM aos kits/spots
 async function exportarBaseParceiro(c, parc) {
   const d = await dadosBaseParceiro(c, parc); if (!d) return null;
   const { M, K, fixo, ticket } = d;
@@ -424,7 +425,7 @@ async function exportarBaseParceiro(c, parc) {
     { 'Item': 'Contrato fixo', 'Quantidade': null, 'Valor': fixo },
     { 'Item': 'Malote: atendimentos registrados no Umov × valor unitário', 'Quantidade': M.length ? { f: `SUM(Malote!${cM('Realizado Umov (atend.)')}5:${cM('Realizado Umov (atend.)')}${fimM})`, v: qM } : 0,
       'Valor': M.length ? { f: `SUM(Malote!${cM('Valor')}5:${cM('Valor')}${fimM})`, v: +vM.toFixed(2) } : 0, _q: qM, _v: vM },
-    { 'Item': `Kits/Spot retornados (ticket médio ${BRL2(ticket)})`, 'Quantidade': K.length ? { f: `COUNTIF(Kits!${cK('Valor')}5:${cK('Valor')}${fimK},">0")`, v: qK } : 0,
+    { 'Item': ocultaKitParc() ? 'Kits/Spot (informe o valor de cada kit na aba Kits)' : `Kits/Spot retornados (ticket médio ${BRL2(ticket)})`, 'Quantidade': K.length ? { f: `COUNTIF(Kits!${cK('Valor')}5:${cK('Valor')}${fimK},">0")`, v: qK } : 0,
       'Valor': K.length ? { f: `SUM(Kits!${cK('Valor')}5:${cK('Valor')}${fimK})`, v: +vK.toFixed(2) } : 0, _q: qK, _v: vK },
   ].filter(x => (x._v ?? x['Valor']) || x._q).map(({ _q, _v, ...x }) => x);
   const prazo = c.prazo_envio ? ` · confira e devolva até ${fmtD(c.prazo_envio)}` : '';
@@ -1608,7 +1609,8 @@ async function baseParceiro(c) {
   const extras = conts.filter(x => x.tipo === 'kit_extra'); const servs = conts.filter(x => x.tipo === 'servico');
   const linhasM = pts.map(p => { const u = um[p.cod_int]; const feitos = u ? u.retornadas : 0; const ct = cM[p.cod_int]; const vu = Number(p.v_unit) || 0;
     return { ...p, feitos, ct, vu, valor: (ct ? ct.realizado : feitos) * vu, valorGSM: feitos * vu }; });
-  const kitVal = k => k.situacao === 'Retornada de Campo' ? (ticket ?? 0) : 0;
+  const ocK = ocultaKitParc();
+  const kitVal = k => !ocK && k.situacao === 'Retornada de Campo' ? (ticket ?? 0) : 0;
   const linhasK = kits.map(k => { const ct = cK[k.id_umov]; return { ...k, ct, valorGSM: kitVal(k), valor: ct ? Number(ct.valor) : kitVal(k) }; });
   const soma = (l, f) => l.reduce((a, x) => a + (Number(f(x)) || 0), 0);
   const calcGSM = fixo + soma(linhasM, x => x.valorGSM) + soma(linhasK, x => x.valorGSM);
@@ -1618,7 +1620,7 @@ async function baseParceiro(c) {
   const abas = [['malote', `Malote (${fmtN(pts.length)})`], ['kits', `Kits/Spot (${fmtN(kits.length + extras.length)})`], ['servicos', `Serviços fora do Umov (${fmtN(servs.length)})`], ['enviar', 'Resumo e envio']];
   box.innerHTML = `
     <div class="kpis">
-      <div class="kpi"><small>Valor pela base GSM</small><b>${BRL2(calcGSM)}</b><span>${fixo ? `fixo ${BRL2(fixo)} + ` : ''}Umov × valores cadastrados</span></div>
+      <div class="kpi"><small>Valor pela base GSM${ocK ? ' (sem kits/spot)' : ''}</small><b>${BRL2(calcGSM)}</b><span>${fixo ? `fixo ${BRL2(fixo)} + ` : ''}Umov × valores cadastrados</span></div>
       <div class="kpi ${Math.abs(totalParc - calcGSM) > 0.009 ? 'alerta' : 'neutro'}"><small>Seus ajustes</small><b>${(totalParc - calcGSM >= 0 ? '+' : '') + BRL2(totalParc - calcGSM)}</b><span>${fmtN(nAjustes)} ajuste(s) com explicação</span></div>
       <div class="kpi"><small>Valor que você vai enviar</small><b>${BRL2(totalParc)}</b><span>${ult ? `último envio: ${fmtDH(ult.enviado_em)}` : 'ainda não enviado'}</span></div>
       ${adiMes ? `<div class="kpi neutro"><small>A receber no fechamento</small><b>${BRL2(totalParc - adiMes)}</b><span>valor do mês − ${BRL2(adiMes)} já adiantado</span></div>` : ''}
@@ -1627,7 +1629,7 @@ async function baseParceiro(c) {
     <div id="impbox"></div>
     ${per || (S.previa && !trava) ? `<div class="msg ${per ? 'alerta' : ''}" style="margin:6px 0;padding:8px 12px" id="per-box">${S.parc?.quinzenal ? '<b>Parceiro quinzenal:</b> confira se as duas quinzenas do mês entram em algum fechamento. ' : ''}${per ? `<b>Período de apuração: ${fmtD(per.inicio)} a ${fmtD(per.fim)}</b>${per.obs ? ` · ${esc(per.obs)}` : ''}. Só os atendimentos do Umov dentro dessas datas contam neste fechamento, e o previsto é proporcional ao período.` : 'Fechamento do mês inteiro.'}
       ${S.previa && !trava ? ` <a href="#" id="per-ed">${per ? 'alterar' : 'Definir um período (ex.: quinzena)'}</a>${per ? ' · <a href="#" id="per-rm">voltar para o mês inteiro</a>' : ''}` : ''}</div>` : ''}
-    <p class="nota" style="margin:0">Umov ${imp[0] ? `atualizado em ${fmtDH(imp[0].importado_em)}` : 'ainda não importado neste mês'}. ${ticket != null ? `Kits retornados valem o ticket médio de ${BRL2(ticket)} cada; se um kit foi maior, ajuste o valor e explique.` : '<b>Ticket médio de kits ainda não cadastrado pela GSM.</b>'}</p>
+    <p class="nota" style="margin:0">Umov ${imp[0] ? `atualizado em ${fmtDH(imp[0].importado_em)}` : 'ainda não importado neste mês'}. ${ocK ? 'Kits/Spot: o valor de cada kit é conferido pela GSM no fechamento. Se quiser cobrar um valor específico, use "Informar valor" e explique.' : ticket != null ? `Kits retornados valem o ticket médio de ${BRL2(ticket)} cada; se um kit foi maior, ajuste o valor e explique.` : '<b>Ticket médio de kits ainda não cadastrado pela GSM.</b>'}</p>
     ${trava ? `<div class="msg ok">${aprovado ? 'Mês aprovado pela GSM: a base não pode mais ser alterada.' : 'Mês fechado.'}</div>` : ''}
     <nav class="abas">${abas.map(([k, n]) => `<button type="button" data-ba="${k}" class="${S.baseAba === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
     <div id="baseaba"></div>`;
@@ -1686,8 +1688,8 @@ async function baseParceiro(c) {
     const kOrd = ordenar(linhasK, 'ordK', { ref: k => k.id_umov, data: k => (k.data_final || k.data_prevista || '').slice(0, 16), kit: k => `${k.grupo_cliente || ''} ${k.cliente || ''}`, cid: k => k.cidade || null, sit: k => k.situacao || null, valor: k => k.valor });
     alvo.innerHTML = `<div class="tabela"><table><thead><tr>${thOrd('ordK', 'ref', 'Ref. Umov')}${thOrd('ordK', 'data', 'Data')}${thOrd('ordK', 'kit', 'Kit / cliente')}${thOrd('ordK', 'cid', 'Cidade')}${thOrd('ordK', 'sit', 'Situação no Umov')}${thOrd('ordK', 'valor', 'Valor', 'n')}<th></th></tr></thead><tbody>
       ${kOrd.map(k => `<tr${k.ct ? ' style="background:var(--wash)"' : ''}><td class="num">${esc(k.id_umov)}</td><td>${fmtD(k.data_final || k.data_prevista)}</td><td style="font-size:13px"><b>${esc(k.grupo_cliente || '')}</b><br>${esc(k.cliente || '')}</td><td style="font-size:13px">${esc(k.cidade || '')}</td>
-        <td><span class="pill ${k.situacao === 'Retornada de Campo' ? '' : 'alerta'}">${esc(k.situacao || '—')}</span></td><td class="n">${k.ct ? `<s style="color:var(--muted)">${BRL2(k.valorGSM)}</s> <b>${BRL2(k.valor)}</b>` : BRL2(k.valor)}</td>
-        <td style="white-space:nowrap">${trava ? '' : k.ct ? `<span class="nota" title="${esc(k.ct.justificativa)}">ajustado</span> <button class="btn sec peq" data-rm="${k.ct.id}">Desfazer</button>` : `<button class="btn sec peq" data-ak="${esc(k.id_umov)}">Ajustar</button>`}</td></tr>`).join('') || '<tr><td colspan="7" class="nota">Nenhum kit do Umov para você neste mês.</td></tr>'}
+        <td><span class="pill ${k.situacao === 'Retornada de Campo' ? '' : 'alerta'}">${esc(k.situacao || '—')}</span></td><td class="n">${ocK ? (k.ct ? `<b>${BRL2(k.valor)}</b>` : '<span class="nota">a conferir</span>') : k.ct ? `<s style="color:var(--muted)">${BRL2(k.valorGSM)}</s> <b>${BRL2(k.valor)}</b>` : BRL2(k.valor)}</td>
+        <td style="white-space:nowrap">${trava ? '' : k.ct ? `<span class="nota" title="${esc(k.ct.justificativa)}">ajustado</span> <button class="btn sec peq" data-rm="${k.ct.id}">Desfazer</button>` : `<button class="btn sec peq" data-ak="${esc(k.id_umov)}">${ocK ? 'Informar valor' : 'Ajustar'}</button>`}</td></tr>`).join('') || '<tr><td colspan="7" class="nota">Nenhum kit do Umov para você neste mês.</td></tr>'}
       </tbody></table></div>
       <h3 style="margin:10px 0 0;font-size:15px">Kits que não aparecem no Umov</h3>
       ${extras.length ? `<div class="tabela"><table><tbody>${extras.map(x => `<tr><td>${fmtD(x.data)}</td><td>${esc(x.descricao || '')}</td><td>${esc(x.cidade || '')}</td><td class="n">${BRL2(x.valor)}</td><td style="font-size:13px">${esc(x.justificativa || '')}${x.arquivo_path ? ' · comprovante anexado' : ''}</td><td>${trava ? '' : `<button class="btn sec peq" data-rm="${x.id}">Remover</button>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -1697,7 +1699,7 @@ async function baseParceiro(c) {
     ligarOrd(alvo, () => baseParceiro(c));
     alvo.querySelectorAll('[data-ak]').forEach(b => b.onclick = () => { const k = linhasK.find(x => x.id_umov === b.dataset.ak); const tr = b.closest('tr');
       alvo.querySelectorAll('tr.extra').forEach(e => e.remove());
-      const l = formLinha(7, `<label class="campo">Valor do kit (R$)<input class="peq" data-x="val" value="${String(k.valorGSM || '').replace('.', ',')}" style="width:120px"></label>`, 'kit', async l2 => {
+      const l = formLinha(7, `<label class="campo">${ocK ? 'Valor que você cobra (R$)' : 'Valor do kit (R$)'}<input class="peq" data-x="val" value="${ocK ? '' : String(k.valorGSM || '').replace('.', ',')}" style="width:120px"></label>`, 'kit', async l2 => {
         const n = numBR(v(l2, 'val').value); if (n == null || Number.isNaN(n) || n < 0) return (v(l2, 'msg').innerHTML = '<div class="msg erro">Valor inválido.</div>');
         await salvar({ tipo: 'kit', ref: k.id_umov, valor: n, justificativa: v(l2, 'just').value }, v(l2, 'arq').files[0], 'kit', v(l2, 'msg')); });
       tr.after(l); });
@@ -1715,7 +1717,7 @@ async function baseParceiro(c) {
     const t = { fixo, mal: soma(linhasM, x => x.valor), kits: soma(linhasK, x => x.valor) + soma(extras, x => x.valor), serv: soma(servs, x => Number(x.quantidade) * Number(x.valor)) };
     alvo.innerHTML = `<div class="tabela" style="max-width:560px"><table><tbody>
         <tr><td>Valor fixo do contrato</td><td class="n">${BRL2(t.fixo)}</td></tr><tr><td>Malote (atendimentos × valor unitário)</td><td class="n">${BRL2(t.mal)}</td></tr>
-        <tr><td>Kits/Spot</td><td class="n">${BRL2(t.kits)}</td></tr><tr><td>Serviços fora do Umov</td><td class="n">${BRL2(t.serv)}</td></tr>
+        <tr><td>Kits/Spot${ocK ? ' <span class="nota">(só os valores que você informou; os demais kits a GSM confere no fechamento)</span>' : ''}</td><td class="n">${BRL2(t.kits)}</td></tr><tr><td>Serviços fora do Umov</td><td class="n">${BRL2(t.serv)}</td></tr>
         <tr><td><b>Total a enviar</b></td><td class="n"><b style="font-size:18px">${BRL2(totalParc)}</b></td></tr>
         ${adiMes ? `<tr><td>Adiantamento já liberado (descontado na NF do fechamento)</td><td class="n">−${BRL2(adiMes)}</td></tr><tr><td><b>A receber no fechamento</b></td><td class="n"><b>${BRL2(totalParc - adiMes)}</b></td></tr>` : ''}</tbody></table></div>
       ${adiMes ? '<p class="nota" style="margin:0">O valor enviado é o do mês inteiro (é ele que a GSM valida). O adiantamento sai na NF do fechamento, que é emitida pelo valor aprovado menos o adiantado.</p>' : ''}
@@ -1942,16 +1944,16 @@ async function situacaoParceiro(c) {
     <div class="linha" style="justify-content:space-between"><span>Envio ${e.versao} · ${fmtDH(e.enviado_em)}${t.enviado_pela_gsm ? ' · enviado pela GSM' : ''}</span><span class="pill ${cls}">${esc(rot)}</span></div>
     ${e.comentario_gsm ? `<div class="msg ${e.status === 'recusado' ? 'erro' : 'ok'}"><b>GSM:</b> ${esc(e.comentario_gsm)}${e.status === 'recusado' ? '<br>Ajuste a base no passo 1 e envie de novo.' : ''}</div>` : ''}
     <div class="kpis">
-      <div class="kpi"><small>Total informado</small><b>${BRL2(t.total)}</b><span>${t.malote_fixo ? `inclui fixo de ${BRL2(t.malote_fixo)}` : 'sem valor fixo'}</span></div>
+      ${ocultaKitParc() ? `<div class="kpi"><small>Total informado (sem kits/spot)</small><b>${BRL2((Number(t.total) || 0) - (Number(t.kits) || 0))}</b>` : `<div class="kpi"><small>Total informado</small><b>${BRL2(t.total)}</b>`}<span>${t.malote_fixo ? `inclui fixo de ${BRL2(t.malote_fixo)}` : 'sem valor fixo'}</span></div>
       <div class="kpi ${difUmov > 0 ? 'alerta' : ''}"><small>Malote: você x Umov</small><b>${fmtN(t.malote_qtd)} x ${fmtN(t.umov_qtd)}</b><span>${difUmov ? (difUmov > 0 ? '+' : '') + fmtN(difUmov) + ' atendimento(s)' : 'iguais'}</span></div>
-      <div class="kpi neutro"><small>Kits/Spot e fora do Umov</small><b>${BRL2((Number(t.kits) || 0) + (Number(t.fora) || 0))}</b><span>kits ${BRL2(t.kits)} · fora ${BRL2(t.fora)}</span></div>
+      ${ocultaKitParc() ? `<div class="kpi neutro"><small>Fora do Umov</small><b>${BRL2(t.fora)}</b><span>kits/spot: valor conferido pela GSM</span></div>` : `<div class="kpi neutro"><small>Kits/Spot e fora do Umov</small><b>${BRL2((Number(t.kits) || 0) + (Number(t.fora) || 0))}</b><span>kits ${BRL2(t.kits)} · fora ${BRL2(t.fora)}</span></div>`}
       <div class="kpi ${t.precisa_acao ? 'alerta' : 'neutro'}"><small>Pendências</small><b>${fmtN(divs.filter(d => d.situacao === 'precisa_acao').length)}</b><span>${fmtN(divs.filter(d => d.situacao === 'em_analise').length)} em análise na GSM</span></div>
     </div>
     ${grupos.map(([k, tit, sub]) => { const ls = divs.filter(d => d.situacao === k); if (!ls.length) return '';
       return `<div style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:8px 0 0;font-size:15px">${tit} (${ls.length})</h3>${sub ? `<p class="nota" style="margin:0">${sub}</p>` : ''}
       <div class="tabela"><table><thead><tr><th>Operação</th><th>Item</th><th>O que foi encontrado</th><th class="n">Valor</th><th></th></tr></thead><tbody>
-      ${ls.map(d => `<tr data-d="${d.id}"><td style="white-space:nowrap">${esc(d.operacao)}</td><td class="num">${esc(d.ref_linha)}</td><td>${esc(d.descricao)}${d.decisao ? `<div class="nota" style="margin-top:4px"><b>GSM: ${d.decisao === 'aceita' ? 'aceito' : 'glosado ' + BRL2(d.valor_glosa)}</b>${d.comentario_gsm ? ' — ' + esc(d.comentario_gsm) : ''}</div>` : ''}${(acoesPor[d.id] || []).map(a => `<div class="nota" style="margin-top:4px">Sua resposta (${fmtDH(a.criado_em)}): ${esc(a.texto || '')}${a.arquivo_path ? ' · comprovante anexado' : ''}${a.decisao !== 'pendente' ? ` · <b>GSM: ${esc(a.decisao)}</b>${a.comentario_gsm ? ' — ' + esc(a.comentario_gsm) : ''}` : ''}</div>`).join('')}</td>
-        <td class="n">${d.valor == null ? '—' : BRL2(d.valor)}</td><td>${k === 'precisa_acao' || k === 'informativo' ? `<button class="btn sec peq" data-resp="${d.id}">${S.previa ? 'Responder pelo parceiro' : 'Responder'}</button>` : ''}</td></tr>`).join('')}
+      ${ls.map(d => `<tr data-d="${d.id}"><td style="white-space:nowrap">${esc(d.operacao)}</td><td class="num">${esc(d.ref_linha)}</td><td>${esc(ocultaKitParc() && d.operacao === 'Kits/Spot' ? String(d.descricao || '').replace(/ticket médio\s*\([^)]*\)/gi, 'valor de referência da GSM') : d.descricao)}${d.decisao ? `<div class="nota" style="margin-top:4px"><b>GSM: ${d.decisao === 'aceita' ? 'aceito' : 'glosado ' + BRL2(d.valor_glosa)}</b>${d.comentario_gsm ? ' — ' + esc(d.comentario_gsm) : ''}</div>` : ''}${(acoesPor[d.id] || []).map(a => `<div class="nota" style="margin-top:4px">Sua resposta (${fmtDH(a.criado_em)}): ${esc(a.texto || '')}${a.arquivo_path ? ' · comprovante anexado' : ''}${a.decisao !== 'pendente' ? ` · <b>GSM: ${esc(a.decisao)}</b>${a.comentario_gsm ? ' — ' + esc(a.comentario_gsm) : ''}` : ''}</div>`).join('')}</td>
+        <td class="n">${d.valor == null || (ocultaKitParc() && d.operacao === 'Kits/Spot') ? '—' : BRL2(d.valor)}</td><td>${k === 'precisa_acao' || k === 'informativo' ? `<button class="btn sec peq" data-resp="${d.id}">${S.previa ? 'Responder pelo parceiro' : 'Responder'}</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div></div>`; }).join('')}
     ${!divs.length ? '<div class="msg ok">Tudo confere com o Umov. A GSM vai revisar e aprovar.</div>' : ''}
     ${envs.length > 1 ? `<details><summary style="cursor:pointer;font-size:14px">Envios anteriores (${envs.length - 1})</summary><ul style="font-size:13px;margin:8px 0 0;padding-left:18px">${envs.filter(x => x.id !== e.id).map(x => `<li>Envio ${x.versao} · ${fmtDH(x.enviado_em)}${x.totais?.enviado_pela_gsm ? ' (pela GSM)' : ''} · ${esc((SIT_ENVIO[x.status] || [x.status])[0])} · ${BRL2(x.totais?.total)}</li>`).join('')}</ul></details>` : ''}`;
