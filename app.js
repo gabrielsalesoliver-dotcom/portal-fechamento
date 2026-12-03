@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-0810';
+const VERSAO = '2026.12.03-0820';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5700,7 +5700,7 @@ function desenharEscritorio(T) {
       <div style="position:absolute;left:24px;top:546px;width:468px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:6px 8px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
-      <div style="position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
+      <div data-sala="portaria" role="button" tabindex="0" title="Ver a última ronda de segurança" style="cursor:pointer;position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
         <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>
       ${vi}${fa}
       <div style="position:absolute;left:500px;top:270px;width:200px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
@@ -5785,7 +5785,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
         ${viajN ? `<span class="sobe mono" style="position:absolute;top:-6px;right:-6px;font-size:12px;font-weight:700;color:#7CE0A3">+${novosUlt || viajN}</span>` : ''}
         <div class="pulso" style="width:78px;height:78px;border-radius:20px;background:#1A1012;border:3px solid #DB2242;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:18px;color:#DB2242">GSM</b><span style="font-size:8px;letter-spacing:.1em">PORTAL</span></div>
         <b style="font-size:11px;text-align:center;line-height:1.2">Portal de Fechamento</b></div>
-      ${guarda ? `<div class="ronda" style="position:absolute;left:${PX - 40}px;top:400px;width:80px;display:flex;flex-direction:column;align-items:center"><svg role="img" aria-label="Segurança da LGPD" width="30" height="34" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg><span class="mono" style="font-size:8px;color:#BFD7FF;background:#1F2A44;border-radius:5px;padding:0 4px">Portaria LGPD</span>${escSegTxt(S.escT || {}).replace('font-size:9px', 'font-size:8px')}</div>` : ''}
+      ${guarda ? `<div class="ronda" data-sala="portaria" role="button" style="cursor:pointer;position:absolute;left:${PX - 40}px;top:400px;width:80px;display:flex;flex-direction:column;align-items:center"><svg role="img" aria-label="Segurança da LGPD" width="30" height="34" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg><span class="mono" style="font-size:8px;color:#BFD7FF;background:#1F2A44;border-radius:5px;padding:0 4px">Portaria LGPD</span>${escSegTxt(S.escT || {}).replace('font-size:9px', 'font-size:8px')}</div>` : ''}
     </div></div>`;
   const recarga = `<div style="margin-top:10px;background:#16151A;border:2px dashed #34333B;border-radius:14px;padding:8px 10px">
       <div class="linha" style="justify-content:space-between"><b style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando</span></div>
@@ -5810,7 +5810,7 @@ function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
 }
 // Entrar numa sala: o mapa dá lugar ao interior da sala (pessoas, robôs e o que chega lá), com porta para voltar
 async function escAbrirSala(k) {
-  if (!ESC_F[k]) return; S.escSala = k;
+  if (!ESC_F[k] && k !== 'portaria') return; S.escSala = k;
   if (k === 'usuarios' && !S.escParcNomes) { try { S.escParcNomes = Object.fromEntries((await q(sb.from('parceiros').select('id,regiao'))).map(p => [p.id, p.regiao])); } catch (e) { S.escParcNomes = {}; } }
   if (k === 'banco' && !S.mem) { try { S.mem = await q(sb.rpc('uso_banco')); } catch (e) { /* sem espaço */ } }
   if (S.escT) desenharEscritorio(S.escT);
@@ -5821,7 +5821,7 @@ const ESC_PESSOA = (cor, nome, sub, x, y, extra = '') => `<div style="position:a
   <span style="font-size:12px;font-weight:600;background:#121115;border:1px solid ${cor};border-radius:8px;padding:1px 8px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nome)}</span>
   <span class="mono" style="font-size:10px;color:#A9A9AD;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sub}</span></div>`;
 function escSalaPalco(k, robos, est) {
-  const f = ESC_F[k], T = S.escT || {}, L = S.escFeedList || [];
+  const f = ESC_F[k] || { sala: 'Portaria', nome: 'Segurança e LGPD' }, T = S.escT || {}, L = S.escFeedList || [];
   const hora = d => d ? new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
   const piso = { usuarios: 'repeating-linear-gradient(45deg,#3A2530 0 14px,#33212A 14px 28px)', umov: 'repeating-linear-gradient(0deg,#22252E 0 38px,#1E2129 38px 40px),repeating-linear-gradient(90deg,transparent 0 38px,#1E2129 38px 40px)',
     banco: 'repeating-linear-gradient(0deg,#1F2226 0 58px,#2A2E33 58px 60px),repeating-linear-gradient(90deg,#1F2226 0 58px,#2A2E33 58px 60px)', whatsapp: 'repeating-linear-gradient(0deg,#16261C 0 38px,#13211A 38px 40px),repeating-linear-gradient(90deg,transparent 0 38px,#13211A 38px 40px)', planilha: 'repeating-linear-gradient(90deg,#2E2620 0 58px,#28211B 58px 60px)', locais: 'repeating-linear-gradient(45deg,#24302A 0 14px,#202A25 14px 28px)' }[k];
@@ -5860,6 +5860,18 @@ function escSalaPalco(k, robos, est) {
       <div style="position:absolute;left:60px;top:580px;display:flex;gap:14px">${[['Detalhes na fila', (U.fila || 0).toLocaleString('pt-BR')], ['Viagens hoje', (U.logs || []).filter(l => (l.inicio || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length]].map(([a, b]) => `<div style="background:#121115;border:1px solid #2A2930;border-radius:12px;padding:10px 16px"><b class="mono" style="font-size:22px">${b}</b><div style="font-size:11px;color:#A9A9AD">${a}</div></div>`).join('')}</div>`;
     chips = [[U.fila || 0, 'detalhes na fila', '#4D9FFF'], [(U.logs || []).filter(l => (l.inicio || '').slice(0, 10) === new Date().toISOString().slice(0, 10)).length, 'viagens hoje', '#F2F2F3'], [(U.logs || [])[0] ? (U.logs[0].novos || 0) : 0, 'novos na última viagem', '#7CE0A3']];
     titTela = 'Baixas de campo chegando'; linhas = L.filter(e => e.tipo === 'campo').slice(0, 22).map(e => li(hora(e.t), esc(e.txt.replace(/^baixa em campo: /, '')))).join('');
+  } else if (k === 'portaria') {
+    const G = T.seguranca || {}; const det = Array.isArray(G.detalhes) ? G.detalhes : [];
+    const cor = G.criticos ? '#FF5A6E' : G.alertas ? '#F2B544' : '#4CD98A';
+    dentro = `<div aria-hidden="true" style="position:absolute;left:60px;top:50px;width:240px;height:250px;border-radius:14px 14px 0 0;background:#16151A;border:3px solid #2E3F66;border-bottom:10px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <svg width="110" height="128" viewBox="0 0 48 56"><path d="M8 12c0-5 7-8 16-8s16 3 16 8z" fill="#1F2A44"/><rect x="6" y="11" width="36" height="4" rx="2" fill="#2E3F66"/><circle cx="24" cy="7.5" r="2.4" fill="#FFD23F"/><rect x="9" y="15" width="30" height="20" rx="7" fill="#7F93A8"/><rect x="13" y="19" width="22" height="11" rx="4" fill="#121115"/><rect x="15" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="26" y="22" width="7" height="4" rx="1.5" fill="#4D9FFF"/><rect x="12" y="37" width="24" height="16" rx="4" fill="#1F2A44"/><path d="M24 40l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6v-4z" fill="#FFD23F"/></svg>
+        <b style="font-size:13px;color:#BFD7FF;margin-top:6px">Vigia de segurança</b></div>
+      <div style="position:absolute;left:330px;top:50px;display:flex;gap:12px">${[[G.criticos || 0, 'crítico(s)', G.criticos ? '#FF5A6E' : '#4CD98A'], [G.alertas || 0, 'alerta(s)', G.alertas ? '#F2B544' : '#4CD98A'], [G.corrigidos || 0, 'corrigido(s)', '#4D9FFF']].map(([v, t, c]) => `<div style="background:#121115;border:1px solid #2A2930;border-radius:12px;padding:10px 16px;min-width:96px"><b class="mono" style="font-size:26px;color:${c}">${v}</b><div style="font-size:11px;color:#A9A9AD">${t}</div></div>`).join('')}</div>
+      <p style="position:absolute;left:330px;top:150px;width:360px;font-size:12px;color:#C9C9CC;margin:0">${G.feita_em ? `Última ronda: <b>${new Date(G.feita_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b>. ` : 'Nenhuma ronda registrada ainda. '}${esc(G.resumo || '')}</p>
+      <div style="position:absolute;left:60px;top:340px;width:640px;display:flex;flex-direction:column;gap:8px">${det.map(x => `<div style="display:flex;gap:10px;align-items:flex-start;background:#121115;border:1px solid ${x.ok ? '#2A2930' : cor};border-radius:10px;padding:8px 12px"><b style="color:${x.ok ? '#4CD98A' : '#F2B544'};font-size:16px;line-height:1.2">${x.ok ? '✓' : '!'}</b><div><b style="font-size:13px">${esc(x.item || '')}</b>${x.obs ? `<div style="font-size:12px;color:#A9A9AD">${esc(x.obs)}</div>` : ''}</div></div>`).join('') || '<span style="color:#8E8D96">Sem detalhes da ronda.</span>'}</div>`;
+    chips = [[G.criticos || 0, 'crítico(s)', G.criticos ? '#FF5A6E' : '#4CD98A'], [G.alertas || 0, 'alerta(s)', G.alertas ? '#F2B544' : '#4CD98A'], [G.corrigidos || 0, 'corrigido(s)', '#4D9FFF']];
+    extraMob = det.map(x => `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #24232A"><b style="color:${x.ok ? '#4CD98A' : '#F2B544'}">${x.ok ? '✓' : '!'}</b><div><b style="font-size:13px">${esc(x.item || '')}</b>${x.obs ? `<div style="font-size:11px;color:#A9A9AD">${esc(x.obs)}</div>` : ''}</div></div>`).join('');
+    titTela = 'Pendências da ronda'; linhas = det.filter(x => !x.ok).map(x => li('!', `${esc(x.item)}${x.obs ? ' — ' + esc(x.obs) : ''}`, '#F2B544')).join('') || li('✓', 'Nenhuma pendência', '#4CD98A');
   } else if (k === 'whatsapp') {
     const C = ((T.robos || []).find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos || {};
     const sti = { subido: ['subiu', '#25D366'], ja_tinha: ['já tinha', '#F2B544'], nao_encontrado: ['fora do portal', '#FF9640'], ilegivel: ['ilegível', '#FF5A6E'] };
