@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.04-1015';
+const VERSAO = '2026.12.04-1030';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5901,6 +5901,7 @@ const ESC_SKILLS = {
 };
 const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar CT-e na SEFAZ pelo RenaSoft (prazo de 7 dias)', 'Informar o motivo do cancelamento', 'Tirar o número do CT-e da coleta no Portal de Cotações', 'Avisar quando precisar substituir o CT-e'], 'emissor-cte-renasoft': ['COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
 function escAbrirRobo(job) {
+  const $ = sel => document.querySelector(sel); // a ficha fica no body, fora de #app
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
   const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || (c.f === 'portaria' ? ESC_ANDARES.find(a => a.id === 'terreo') : {}) || {};
   const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null, pausado = !!(((S.escT || {}).pausas || {})[job] || {}).pausado;
