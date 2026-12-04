@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.04-0230';
+const VERSAO = '2026.12.04-0735';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5903,7 +5903,7 @@ const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar CT-e na SEFAZ pelo Re
 function escAbrirRobo(job) {
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
   const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || (c.f === 'portaria' ? ESC_ANDARES.find(a => a.id === 'terreo') : {}) || {};
-  const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null;
+  const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null, pausado = !!(((S.escT || {}).pausas || {})[job] || {}).pausado;
   const dh = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
   const stc = { succeeded: ['ok', '#4CD98A'], failed: ['falhou', '#FF5A6E'], running: ['trabalhando', '#4D9FFF'], starting: ['saindo', '#4D9FFF'] };
   const hist = (r.historico || []).slice(0, 8).map(h => { const [t, cc] = stc[h.status] || [h.status, '#C9C9CC']; return `<div style="display:flex;gap:10px;font-size:12px;padding:3px 0;border-bottom:1px solid #24232A"><span class="mono" style="color:#8E8D96;flex:0 0 auto">${dh(h.inicio)}</span><span style="color:${cc};flex:0 0 auto">${t}</span><span style="color:#A9A9AD;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.msg || '')}">${esc((h.msg || '').slice(0, 120))}</span></div>`; }).join('') || '<span style="color:#8E8D96;font-size:12px">Sem rodadas ainda.</span>';
@@ -5924,6 +5924,7 @@ function escAbrirRobo(job) {
         <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
           ${[['Quando sai', esc(r.frequencia || '—')], ['Próxima saída', prox ? dh(prox) : r.schedule ? '—' : 'sob demanda'], ['Última rodada', dh(u.inicio)], ['Rodadas ok 24h', String(r.ok_24h ?? 0)], ['Falhas 24h', String(r.falhas_24h ?? 0)], ['Duração média', r.duracao_media_s ? durTxt(+r.duracao_media_s) : '—']].map(([a, b]) => `<div style="background:#1B1A20;border:1px solid #2A2930;border-radius:10px;padding:8px 10px"><div style="font-size:10px;color:#8E8D96;text-transform:uppercase;letter-spacing:.06em">${a}</div><div style="font-size:13px;margin-top:2px">${b}</div></div>`).join('')}</section>
         <section><b style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Últimas rodadas</b><div style="margin-top:6px">${hist}</div></section>
+        ${ESC_PAUSAVEL.includes(job) ? `<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid ${pausado ? '#F2B544' : '#2A2930'};background:${pausado ? '#2A2210' : '#1D1B21'}"><span style="flex:1;font-size:12px;color:${pausado ? '#F2B544' : '#A9A9AD'}">${pausado ? '⏸ Pausado: as próximas saídas não fazem nada até você dar play.' : '▶ Ligado: sai sozinho no horário.'}</span><button type="button" id="esc-robo-pausa" class="btn ${pausado ? '' : 'sec'} peq" style="min-height:44px">${pausado ? '▶ Dar play' : '⏸ Pausar'}</button></div>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sec peq" id="esc-robo-sala" style="min-height:44px">Ver a sala</button></div>
       </div></div></div>`);
   const fechar = () => { const m = $('#esc-robo'); if (m) m.remove(); document.removeEventListener('keydown', tecla); };
@@ -5932,7 +5933,14 @@ function escAbrirRobo(job) {
   $('#esc-robo').onclick = ev => { if (ev.target.id === 'esc-robo') fechar(); };
   $('#esc-robo-x').onclick = fechar; $('#esc-robo-x').focus();
   $('#esc-robo-sala').onclick = () => { fechar(); escAbrirSala(c.f); };
+  const bp = $('#esc-robo-pausa');
+  if (bp) bp.onclick = async () => {
+    bp.disabled = true;
+    try { await q(sb.rpc('robo_pausar', { p_job: job, p_pausado: !pausado })); S.escT = await q(sb.rpc('torre_robos')); desenharEscritorio(S.escT); escAbrirRobo(job); }
+    catch (e) { bp.disabled = false; alertaErro('Não foi possível ' + (pausado ? 'dar play' : 'pausar') + ': ' + e.message); }
+  };
 }
+const ESC_PAUSAVEL = ['emissor-cte-renasoft', 'cobrador-whatsapp', 'canhoteiro-whatsapp', 'cancelador-cte-renasoft'];
 async function escAbrirSala(k) {
   if (!ESC_F[k] && k !== 'portaria') return; S.escSala = k;
   if (k === 'usuarios' && !S.escParcNomes) { try { S.escParcNomes = Object.fromEntries((await q(sb.from('parceiros').select('id,regiao'))).map(p => [p.id, p.regiao])); } catch (e) { S.escParcNomes = {}; } }
