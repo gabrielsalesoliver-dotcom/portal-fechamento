@@ -23,7 +23,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   let pr = alta ? Math.min(window.devicePixelRatio || 1, 1.25) : 1; renderer.setPixelRatio(pr);
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const forte = alta && (window.innerWidth || 1200) > 820;
+  const forte = false; // sem sombras (pesavam no computador)
   renderer.shadowMap.enabled = forte; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   el.appendChild(renderer.domElement); el.appendChild(camada);
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;cursor:grab';
@@ -248,14 +248,13 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   function quadro(t) {
     raf = requestAnimationFrame(quadro);
     if (!el.isConnected || !visivelTela || document.hidden) { ultimo = t; return; }
-    if (!alta && t - ultimo < 32) return;
+    if (t - ultimo < 32) return; // no máximo ~30 quadros por segundo
     const dtr = (t - ultimo) / 1000; const dt = Math.min(0.05, dtr); ultimo = t; nq++;
     if (dtr < 0.5) { ritmo.n++; ritmo.soma += dtr; if (ritmo.n >= 90) { const fps = ritmo.n / ritmo.soma; ritmo.n = 0; ritmo.soma = 0;
       if (fps < 40 && ritmo.nivel === 0) { ritmo.nivel = 1; pr = 1; renderer.setPixelRatio(pr); tamanho(); }
       else if (fps < 34 && ritmo.nivel === 1) { ritmo.nivel = 2; sol.castShadow = false; renderer.shadowMap.enabled = false; }
       else if (fps < 28 && ritmo.nivel === 2) { ritmo.nivel = 3; pr = 0.75; renderer.setPixelRatio(pr); tamanho(); } } }
     if (renderer.shadowMap.enabled && nq % 3 === 0) renderer.shadowMap.needsUpdate = true;
-    if (auto && t - ultimaInteracao > 4000) dest.th += dt * 0.12;
     const k = 1 - Math.pow(0.002, dt);
     orb.th += (dest.th - orb.th) * k; orb.ph += (dest.ph - orb.ph) * k; orb.r += (dest.r - orb.r) * k; orb.alvo.lerp(dest.alvo, k);
     cam.position.set(orb.alvo.x + orb.r * Math.sin(orb.ph) * Math.sin(orb.th), orb.alvo.y + orb.r * Math.cos(orb.ph), orb.alvo.z + orb.r * Math.sin(orb.ph) * Math.cos(orb.th));
