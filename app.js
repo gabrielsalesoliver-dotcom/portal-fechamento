@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.04-1105';
+const VERSAO = '2026.12.04-1625';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -241,12 +241,12 @@ async function carregarBase() {
 const MENU = [
   ['Visão geral', [['pendencias', 'Pendências e cobrança'], ['painel', 'Painel do mês']]],
   ['Base do mês', [['umov', 'Base do Umov (API)'], ['carteira', 'Inclusão e cancelamento'], ['pontos', 'Carteira de pontos'], ['competencias', 'Liberar competência']]],
-  ['Parceiros', [['cadastro', 'Parceiros e rotas'], ['conferencia', 'Conferência e aprovação'], ['adiantamentos', 'Adiantamentos e antecipações'], ['notas', 'Notas fiscais'], ['verparceiro', 'Portal do parceiro (GSM)']]],
+  ['Parceiros', [['cadastro', 'Parceiros e rotas'], ['conferencia', 'Conferência e aprovação'], ['adiantamentos', 'Adiantamentos e antecipações'], ['notas', 'Notas fiscais'], ['verparceiro', 'Portal do parceiro (GSM)'], ['ultimamilha', 'Última milha das coletas']]],
   ['Financeiro', [['pacote', 'Pacote e pagamento']]],
   ['Acompanhamento', [['operacao', 'Operação ao vivo (Umov)'], ['diretoria', 'Diretoria e financeiro'], ['historico', 'Histórico por cliente']]],
   ['Configurações', [['torre', 'Torre de controle (robôs)'], ['escritorio', 'Escritório dos robôs (ao vivo)'], ['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
 ];
-const VIEWS = { torre: () => vTorre(), escritorio: () => vEscritorio(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
+const VIEWS = { torre: () => vTorre(), escritorio: () => vEscritorio(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote(), ultimamilha: () => vUltimaMilha() };
 
 // Admin vê exatamente a tela do parceiro escolhido, só para consulta
 // ================= Pendências e cobrança =================
@@ -6546,4 +6546,91 @@ function tvDirTabela(porPagFixo) {
       <td class="n">${x.a ? `${x.d > 0 ? '+' : ''}${(100 * x.d / x.a).toFixed(1).replace('.', ',')}%` : '—'}</td><td class="n">${x.prev ? BRL(x.prev) : '—'}</td>
       <td class="n">${vp == null ? '—' : `<em class="${vp > 1.02 ? 'critico' : ''}">${Math.round(vp * 100)}%</em>`}</td><td><span class="tv-sit ${s[0]}">${s[1]}</span></td></tr>`; }).join('')}</tbody></table>
     ${L.length > porPag ? `<div class="tv-pag">${porPag} maiores variações de ${L.length} praças</div>` : ''}`;
+}
+
+// ================= Última milha das coletas (Portal de Cotações) =================
+// O robô privado.um_coletas_sync copia, a cada 2 h, as entregas coletadas no Portal de Cotações
+// (só desfecho "fechado") com a última milha aplicada na cotação. Aqui elas viram o previsto
+// de Kits/Spot por parceiro, para conferir com o que o parceiro lançou. Uso interno: o parceiro não vê.
+async function vUltimaMilha() {
+  const m = $('#main');
+  S.umOrig = S.umOrig || 'todos';
+  m.innerHTML = `<div class="topo"><div><h1>Última milha das coletas</h1><p>Entregas coletadas no Portal de Cotações (spot, kits, extras e Massei) com o custo de última milha da cotação, por parceiro. Compare com o que o parceiro lançou em Kits/Spot e Fora do Umov. Só a GSM vê esta tela.</p></div>${seletorComp(false)}</div>
+  <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <div class="alterna" role="group" style="display:inline-flex;border:1px solid var(--rule);border-radius:8px;padding:3px;background:var(--surface)">${[['todos', 'Tudo'], ['cotacao', 'Spot, kits e extras'], ['massei', 'Massei']].map(([k, t]) => `<button type="button" data-umo="${k}" style="font:inherit;font-size:14px;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;${S.umOrig === k ? 'background:var(--btn);color:var(--on-btn);font-weight:600' : 'background:none;color:var(--muted)'}">${t}</button>`).join('')}</div>
+    <span class="linha" style="gap:8px"><span class="nota" id="um-quando"></span><button class="btn sec peq" id="um-atu">Atualizar agora</button></span></div>
+  <div id="um-corpo" class="carregando">Carregando…</div>`;
+  ligarSeletor(vUltimaMilha);
+  m.querySelectorAll('[data-umo]').forEach(b => b.onclick = () => { S.umOrig = b.dataset.umo; S.umParc = null; vUltimaMilha(); });
+  $('#um-atu').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Atualizando…';
+    try { const r = await q(sb.rpc('um_coletas_atualizar')); if (r?.status !== 'ok') throw new Error(r?.erro || 'Falhou'); vUltimaMilha(); } catch (er) { alertaTopo('Não consegui atualizar: ' + er.message); b.disabled = false; b.textContent = 'Atualizar agora'; } };
+  const c = comp(); if (!c) { $('#um-corpo').innerHTML = '<p class="nota">Sem competência.</p>'; return; }
+  const mes = c.mes.slice(0, 10);
+  let linhas, dp, parcs, fech, envs;
+  try {
+    [linhas, dp, parcs, fech, envs] = await Promise.all([
+      todas(() => sb.from('um_coletas').select('*').eq('competencia', mes).order('col_data')),
+      todas(() => sb.from('um_depara').select('*')),
+      q(sb.from('parceiros').select('id,codigo,regiao,nome,ativo').order('regiao')),
+      todas(() => sb.from('fechamento_parceiro').select('parceiro_id,kits,fora_umov').eq('competencia_id', c.id)),
+      todas(() => sb.from('envios').select('id,parceiro_id,versao,status').eq('competencia_id', c.id).neq('status', 'substituido')),
+    ]);
+  } catch (er) { $('#um-corpo').innerHTML = `<div class="msg erro">${esc(er.message)}</div>`; return; }
+  // último envio de cada parceiro
+  const ultEnv = {}; envs.forEach(e => { if (!ultEnv[e.parceiro_id] || e.versao > ultEnv[e.parceiro_id].versao) ultEnv[e.parceiro_id] = e; });
+  const envIds = Object.values(ultEnv).map(e => e.id);
+  const [kits, fora] = envIds.length ? await Promise.all([
+    todas(() => sb.from('envio_kits').select('envio_id,data,kit_cliente,destino,cidade,volumes,valor,ref_umov').in('envio_id', envIds)),
+    todas(() => sb.from('envio_fora_umov').select('envio_id,data,servico,descricao,quantidade,valor_total').in('envio_id', envIds)),
+  ]) : [[], []];
+  const envParc = Object.fromEntries(Object.values(ultEnv).map(e => [e.id, e.parceiro_id]));
+  const pm = Object.fromEntries(parcs.map(p => [p.id, p]));
+  const dpm = Object.fromEntries(dp.map(d => [d.parceiro_rot, d]));
+  const fm = Object.fromEntries(fech.map(f => [f.parceiro_id, f]));
+  const L = linhas.filter(l => S.umOrig === 'todos' || l.origem === S.umOrig);
+  const ult = linhas.reduce((a, l) => l.atualizado_em > a ? l.atualizado_em : a, '');
+  $('#um-quando').textContent = ult ? 'Atualizado em ' + fmtDH(ult) : '';
+  const SEM = '__sem';
+  const pid = l => dpm[l.parceiro_rot]?.parceiro_id || SEM;
+  const G = {};
+  const g = k => G[k] || (G[k] = { id: k, n: 0, um: 0, frete: 0, ls: [], kn: 0, kv: 0, kl: [], fv: 0, fl: [] });
+  L.forEach(l => { const x = g(pid(l)); x.n++; x.um += Number(l.ultima_milha) || 0; x.frete += Number(l.frete) || 0; x.ls.push(l); });
+  kits.forEach(k => { const x = g(envParc[k.envio_id]); x.kn++; x.kv += Number(k.valor) || 0; x.kl.push(k); });
+  fora.forEach(f => { const x = g(envParc[f.envio_id]); x.fv += Number(f.valor_total) || 0; x.fl.push(f); });
+  const nomeG = k => k === SEM ? 'Sem parceiro (base própria / não atendida / de-para vazio)' : pm[k] ? `${pm[k].regiao} · ${pm[k].nome}` : 'Parceiro desconhecido';
+  const lista = Object.values(G).filter(x => x.n || x.kn || x.fv).sort((a, b) => (a.id === SEM) - (b.id === SEM) || b.um - a.um);
+  const tot = k => lista.reduce((a, x) => a + x[k], 0);
+  const dif = x => x.kv + x.fv - x.um;
+  const ap = x => { const f = fm[x.id]; return f && (f.kits != null || f.fora_umov != null) ? (Number(f.kits) || 0) + (Number(f.fora_umov) || 0) : null; };
+  const semRot = L.filter(l => !l.parceiro_rot).length;
+  const box = $('#um-corpo'); box.className = '';
+  box.innerHTML = `<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:10px 0">
+      ${[['Entregas coletadas', fmtN(L.length)], ['Última milha prevista', BRL2(tot('um'))], ['Kits/Spot lançados', BRL2(tot('kv'))], ['Fora do Umov lançado', BRL2(tot('fv'))]].map(([t, v]) => `<div class="card" style="padding:14px"><div class="nota">${t}</div><div style="font-size:22px;font-weight:700" class="num">${v}</div></div>`).join('')}</div>
+    ${semRot ? `<div class="msg alerta">${fmtN(semRot)} entrega(s) em cidade sem roteirização no Portal de Cotações — aparecem em "Sem parceiro".</div>` : ''}
+    <div class="tabela"><table><thead><tr><th>Parceiro</th><th class="n">Entregas</th><th class="n">Última milha prevista</th><th class="n">Kits/Spot lançados</th><th class="n">Fora do Umov</th><th class="n">Lançado − previsto</th><th class="n">Aprovado (kits + fora)</th><th></th></tr></thead><tbody>
+    ${lista.map(x => { const d = dif(x), a = ap(x); return `<tr${S.umParc === x.id ? ' style="background:var(--surface)"' : ''}><td>${esc(nomeG(x.id))}</td><td class="n">${fmtN(x.n)}</td><td class="n">${BRL2(x.um)}</td><td class="n">${x.kn ? `${BRL2(x.kv)}<br><span class="nota">${fmtN(x.kn)} linha(s)</span>` : '—'}</td><td class="n">${x.fv ? BRL2(x.fv) : '—'}</td>
+      <td class="n">${x.kn || x.fv ? `<span class="pill ${Math.abs(d) < 1 ? 'ok' : d > 0 ? 'erro' : 'alerta'}">${d > 0 ? '+' : ''}${BRL2(d)}</span>` : '<span class="nota">sem envio</span>'}</td><td class="n">${a != null ? BRL2(a) : '—'}</td>
+      <td><button class="btn sec peq" data-ump="${x.id}">${S.umParc === x.id ? 'Fechar' : 'Ver'}</button></td></tr>${S.umParc === x.id ? `<tr><td colspan="8">${detUm(x)}</td></tr>` : ''}`; }).join('')}
+    </tbody><tfoot><tr><td><b>Total</b></td><td class="n"><b>${fmtN(tot('n'))}</b></td><td class="n"><b>${BRL2(tot('um'))}</b></td><td class="n"><b>${BRL2(tot('kv'))}</b></td><td class="n"><b>${BRL2(tot('fv'))}</b></td><td class="n"><b>${BRL2(tot('kv') + tot('fv') - tot('um'))}</b></td><td></td><td></td></tr></tfoot></table></div>
+    <p class="nota">Lançado − previsto: vermelho = parceiro lançou mais que a última milha das coletas; amarelo = lançou menos. Kits do Umov (Torre) e extras que não passam pelo Portal de Cotações também entram no lançado, então a diferença é ponto de partida para conferir, não desconto automático.</p>
+    <details style="margin-top:18px"><summary><b>De-para dos parceiros da roteirização</b> <span class="nota">(${dp.filter(d => !d.parceiro_id).length} sem parceiro)</span></summary>
+      <p class="nota">Nome do parceiro na roteirização do Portal de Cotações → parceiro do fechamento. Deixe vazio para base própria ou cidade não atendida.</p>
+      <div class="tabela"><table><thead><tr><th>Na roteirização</th><th>Parceiro do fechamento</th><th>Observação</th></tr></thead><tbody>
+      ${dp.slice().sort((a, b) => (!!a.parceiro_id - !!b.parceiro_id) || a.parceiro_rot.localeCompare(b.parceiro_rot)).map(d => `<tr><td>${esc(d.parceiro_rot)}</td><td><select data-umdp="${esc(d.parceiro_rot)}"><option value="">— sem parceiro —</option>${parcs.filter(p => p.ativo !== false || p.id === d.parceiro_id).map(p => `<option value="${p.id}" ${p.id === d.parceiro_id ? 'selected' : ''}>${esc(p.codigo)} · ${esc(p.regiao)}</option>`).join('')}</select></td><td class="nota">${esc(d.obs || '')}</td></tr>`).join('')}
+      </tbody></table></div></details>`;
+  box.querySelectorAll('[data-ump]').forEach(b => b.onclick = () => { S.umParc = S.umParc === b.dataset.ump ? null : b.dataset.ump; vUltimaMilha(); });
+  box.querySelectorAll('[data-umdp]').forEach(s => s.onchange = async () => {
+    try { await q(sb.from('um_depara').update({ parceiro_id: s.value || null, atualizado_em: new Date().toISOString() }).eq('parceiro_rot', s.dataset.umdp)); vUltimaMilha(); } catch (er) { alertaTopo(er.message); } });
+  function detUm(x) {
+    const ls = x.ls.slice().sort((a, b) => a.col_data.localeCompare(b.col_data) || (a.cidade || '').localeCompare(b.cidade || ''));
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px">
+      <div><b>Entregas coletadas (${fmtN(ls.length)})</b><div class="tabela" style="max-height:420px;overflow:auto"><table><thead><tr><th>Coleta</th><th>Cliente</th><th>Destino</th><th class="n">Cx</th><th class="n">Última milha</th></tr></thead><tbody>
+        ${ls.map(l => `<tr><td style="white-space:nowrap">${fmtD(l.col_data)}<br><span class="nota">${esc(l.coleta || '')}</span></td><td>${esc(l.cliente || '')}${l.nota_fiscal ? `<br><span class="nota">NF ${esc(l.nota_fiscal)}</span>` : ''}</td><td>${esc(l.destinatario || '')}<br><span class="nota">${esc(l.cidade || '')}/${esc(l.uf || '')}${x.id === SEM && l.parceiro_rot ? ' · ' + esc(l.parceiro_rot) : ''}</span></td><td class="n">${l.caixas ?? '—'}</td><td class="n">${BRL2(l.ultima_milha)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div><b>Lançado pelo parceiro: Kits/Spot (${fmtN(x.kl.length)}) e Fora do Umov (${fmtN(x.fl.length)})</b><div class="tabela" style="max-height:420px;overflow:auto"><table><thead><tr><th>Data</th><th>Cliente / serviço</th><th>Destino</th><th class="n">Valor</th></tr></thead><tbody>
+        ${x.kl.slice().sort((a, b) => (a.data || '').localeCompare(b.data || '')).map(k => `<tr><td>${fmtD(k.data)}</td><td>${esc(k.kit_cliente || '')}</td><td>${esc(k.destino || '')}${k.cidade ? `<br><span class="nota">${esc(k.cidade)}</span>` : ''}</td><td class="n">${BRL2(k.valor)}</td></tr>`).join('')}
+        ${x.fl.map(f => `<tr><td>${fmtD(f.data)}</td><td>${esc(f.servico || '')}<br><span class="nota">Fora do Umov · ${esc(f.descricao || '')}</span></td><td></td><td class="n">${BRL2(f.valor_total)}</td></tr>`).join('')}
+        ${x.kl.length || x.fl.length ? '' : '<tr><td colspan="4" class="nota">Sem envio do parceiro nesta competência.</td></tr>'}
+      </tbody></table></div></div></div>`;
+  }
 }
