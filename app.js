@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2230';
+const VERSAO = '2026.12.04-0115';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5895,9 +5895,9 @@ const ESC_SKILLS = {
   'arquivista-umov': ['Guardar o detalhe do Umov do mês fechado em arquivo compactado', 'Cravar o resumo por ponto no banco', 'Apagar as linhas de carteira do mês arquivado (kits ficam)'],
   'canhoteiro-whatsapp': ['Varrer as fotos dos grupos de WhatsApp (só lê, não manda mensagem)', 'Reconhecer canhoto Massei assinado e ler o número da NF', 'Conferir a NF no Portal de Cotações', 'Subir o canhoto que falta e registrar o frete liberado'],
   'cobrador-whatsapp': ['Baixar do portal a lista de notas Massei sem canhoto', 'Cobrar no privado do responsável de cada praça (coleta com 6 dias ou mais)', 'Não repetir a mesma NF em menos de 2 dias úteis', 'Ler as respostas e baixar as fotos que os parceiros mandam', 'Aceitar só canhoto assinado e subir no Portal de Cotações', 'Avisar as praças sem contato cadastrado'],
-  'emissor-cte-renasoft': ['Achar no Portal de Cotações as coletas sem CT-e', 'Montar a tabela de rotas fracionadas no RenaSoft', 'Importar as NF-e da coleta', 'Gerar o CT-e e conferir o total com a cotação', 'Aprovar na SEFAZ e averbar', 'Gerar o PDF do lote e mandar no grupo Fluxo de documentos', 'Lançar os números e o anexo na coleta'],
+  'emissor-cte-renasoft': ['Ronda de hora em hora no Portal de Cotações (8h37–18h37, dias úteis)', 'Massei: tabela de rotas fracionadas, importar NF-e e gerar o lote', 'Massei: aprovar, averbar e mandar o PDF no grupo Fluxo de documentos', 'COMBAG Guarulhos: CT-e manual pelo assistente, lendo a NF em PDF (CFOP 5353/6353)', 'Ideia e Costura: CT-e manual pelo assistente (CFOP 5353/6353)', 'Cadastrar destinatário novo pela Receita', 'Conferir o frete com a cotação antes de aprovar', 'Lançar o número e o PDF do CT-e na coleta'],
 };
-const ESC_TREINO = { 'emissor-cte-renasoft': ['CT-e dos demais clientes', 'Cancelamento de CT-e'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
+const ESC_TREINO = { 'emissor-cte-renasoft': ['COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Cancelamento de CT-e', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
 function escAbrirRobo(job) {
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
   const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || (c.f === 'portaria' ? ESC_ANDARES.find(a => a.id === 'terreo') : {}) || {};
