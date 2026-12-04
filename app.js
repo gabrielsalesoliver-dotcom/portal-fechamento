@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.04-1030';
+const VERSAO = '2026.12.04-1045';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5763,7 +5763,7 @@ function desenharEscritorio(T) {
   $('#esc').style.padding = ''; { const tp = $('#main .topo'); if (tp) tp.classList.remove('esc-topo-mob'); }
   const abas = escAbasHtml(robos, viaj);
   const predio = escPredioHtml(robos);
-  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o prédio em 3D…</div></div>` : S.escAndar === 'predio' ? predio : mapa);
+  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : (esc3dSim() ? '' : abas) + (esc3dSim() ? `<div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o escritório em 3D…</div></div>` : S.escAndar === 'predio' ? predio : mapa);
   $('#esc').innerHTML = S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
@@ -5864,7 +5864,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
       <div style="display:flex;gap:12px;overflow-x:auto;padding:8px 2px 2px;-webkit-overflow-scrolling:touch">${parq.map(r => `<div style="flex:0 0 auto;width:66px;display:flex;flex-direction:column;align-items:center;text-align:center">${escMiniRobo(r, 26)}<div style="width:34px;height:7px;border:1.5px solid ${r.cor};border-radius:3px;padding:1px;margin-top:2px"><div class="carga" style="height:100%;background:${r.cor}"></div></div><span style="font-size:10px;line-height:1.2;margin-top:2px">${esc(r.nome)}</span><span class="mono" style="font-size:8px;color:#8E8D96">sai ${proxC(r)}</span></div>`).join('') || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>`;
   return `<div class="linha" style="justify-content:space-between;margin-bottom:8px"><span class="mono" style="font-size:11px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span><span style="font-size:10px;color:#8E8D96">toque numa sala</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px">${cardsHtml}</div>
-    ${S.escSala ? '' : esc3dSim() ? escAbasHtml(robos, robos.filter(r => r.est === 'viajando')) + '<div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o prédio em 3D…</div></div>' : mapa + recarga}`;
+    ${S.escSala ? '' : esc3dSim() ? '<div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o escritório em 3D…</div></div>' : mapa + recarga}`;
 }
 function escMobAjustar() { const m = $('#esc-mob-mapa'), e = $('#esc-mob-escala'); if (!m || !e) return; const k = m.clientWidth / 400; e.style.transform = `scale(${k})`; m.style.height = (600 * k) + 'px'; }
 function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
