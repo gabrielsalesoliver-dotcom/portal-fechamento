@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.04-1650';
+const VERSAO = '2026.12.04-1700';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -1635,7 +1635,7 @@ async function baseParceiro(c) {
     <div id="impbox"></div>
     ${per || (S.previa && !trava) ? `<div class="msg ${per ? 'alerta' : ''}" style="margin:6px 0;padding:8px 12px" id="per-box">${S.parc?.quinzenal ? '<b>Parceiro quinzenal:</b> confira se as duas quinzenas do mês entram em algum fechamento. ' : ''}${per ? `<b>Período de apuração: ${fmtD(per.inicio)} a ${fmtD(per.fim)}</b>${per.obs ? ` · ${esc(per.obs)}` : ''}. Só os atendimentos do Umov dentro dessas datas contam neste fechamento, e o previsto é proporcional ao período.` : 'Fechamento do mês inteiro.'}
       ${S.previa && !trava ? ` <a href="#" id="per-ed">${per ? 'alterar' : 'Definir um período (ex.: quinzena)'}</a>${per ? ' · <a href="#" id="per-rm">voltar para o mês inteiro</a>' : ''}` : ''}</div>` : ''}
-    <p class="nota" style="margin:0">Umov ${imp[0] ? `atualizado em ${fmtDH(imp[0].importado_em)}` : 'ainda não importado neste mês'}. ${ocK ? 'Kits/Spot: o valor de cada kit é conferido pela GSM no fechamento. Se quiser cobrar um valor específico, use "Informar valor" e explique.' : ticket != null ? `Kits retornados valem o ticket médio de ${BRL2(ticket)} cada; se um kit foi maior, ajuste o valor e explique.` : '<b>Ticket médio de kits ainda não cadastrado pela GSM.</b>'}</p>
+    <p class="nota" style="margin:0">Umov ${imp[0] ? `atualizado em ${fmtDH(imp[0].importado_em)}` : 'ainda não importado neste mês'}. ${ocK ? 'Kits/Spot: o valor de cada kit é conferido pela GSM no fechamento. Se quiser cobrar um valor específico, use "Informar valor" e explique.' : `Kits retornados valem a última milha da coleta no Portal de Cotações (${fmtN(Object.keys(lkK).filter(id => kits.some(k => k.id_umov === id)).length)} ligados por NF ou destinatário); sem coleta, ${ticket != null ? `o ticket médio de ${BRL2(ticket)}` : '<b>ticket médio ainda não cadastrado</b>'}. Se um kit foi maior, ajuste o valor e explique.`}</p>
     ${trava ? `<div class="msg ok">${aprovado ? 'Mês aprovado pela GSM: a base não pode mais ser alterada.' : 'Mês fechado.'}</div>` : ''}
     <nav class="abas">${abas.map(([k, n]) => `<button type="button" data-ba="${k}" class="${S.baseAba === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
     <div id="baseaba"></div>`;
