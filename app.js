@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.04-0115';
+const VERSAO = '2026.12.04-0230';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5564,6 +5564,7 @@ const ESC_R = {
   'cobrador-whatsapp': { nome: 'Cobrador', f: 'whatsapp', cor: '#F2B544', corpo: '#5A4312', ac: 'fone', cg: 'balao', dur: 7 },
   'canhoteiro-whatsapp': { nome: 'Caçador de canhotos', f: 'whatsapp', cor: '#25D366', corpo: '#0F4A2A', ac: 'lupa', cg: 'folha', dur: 7 },
   'emissor-cte-renasoft': { nome: 'Emissor de CT-e', f: 'renasoft', cor: '#FF5C8A', corpo: '#5A1F33', ac: 'prancheta', cg: 'folha', dur: 8 },
+  'cancelador-cte-renasoft': { nome: 'Cancelador de CT-e', f: 'renasoft', cor: '#FF8A3D', corpo: '#5A2E12', ac: 'vassoura', cg: 'folha', dur: 6 },
   'vigia-seguranca': { nome: 'Vigia', f: 'portaria', cor: '#4D9FFF', corpo: '#1F2A44', ac: 'lupa', cg: 'folha', dur: 6 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
@@ -5882,6 +5883,7 @@ function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
 // Entrar numa sala: o mapa dá lugar ao interior da sala (pessoas, robôs e o que chega lá), com porta para voltar
 // ===== ficha do robô: o que ele sabe fazer, quando sai e como foram as últimas rodadas =====
 const ESC_SKILLS = {
+  'cancelador-cte-renasoft': ['Fica na Mesa de Documentação, ao lado do Emissor de CT-e', 'Registra cada cancelamento no escritório (cliente, coleta, CT-e e motivo)'],
   'umov-sync-hora': ['Ler no Umov os atendimentos de hoje e de ontem', 'Atualizar situação, status GSM e baixas', 'Registrar quem incluiu cada atendimento', 'Alimentar a Operação ao vivo'],
   'umov-sync-noite': ['Revisar os últimos 7 dias no Umov', 'Pegar baixas feitas depois do dia', 'Pegar cancelamentos atrasados'],
   'carteira-planilha': ['Ler a planilha de Inclusão e Cancelamento (Google)', 'Atualizar a carteira: inclusões, cancelamentos, suspensões e frequência', 'Segurar para aprovação quando vêm mais de 30 cancelamentos'],
@@ -5897,7 +5899,7 @@ const ESC_SKILLS = {
   'cobrador-whatsapp': ['Baixar do portal a lista de notas Massei sem canhoto', 'Cobrar no privado do responsável de cada praça (coleta com 6 dias ou mais)', 'Não repetir a mesma NF em menos de 2 dias úteis', 'Ler as respostas e baixar as fotos que os parceiros mandam', 'Aceitar só canhoto assinado e subir no Portal de Cotações', 'Avisar as praças sem contato cadastrado'],
   'emissor-cte-renasoft': ['Ronda de hora em hora no Portal de Cotações (8h37–18h37, dias úteis)', 'Massei: tabela de rotas fracionadas, importar NF-e e gerar o lote', 'Massei: aprovar, averbar e mandar o PDF no grupo Fluxo de documentos', 'COMBAG Guarulhos: CT-e manual pelo assistente, lendo a NF em PDF (CFOP 5353/6353)', 'Ideia e Costura: CT-e manual pelo assistente (CFOP 5353/6353)', 'Cadastrar destinatário novo pela Receita', 'Conferir o frete com a cotação antes de aprovar', 'Lançar o número e o PDF do CT-e na coleta'],
 };
-const ESC_TREINO = { 'emissor-cte-renasoft': ['COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Cancelamento de CT-e', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
+const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar CT-e na SEFAZ pelo RenaSoft (prazo de 7 dias)', 'Informar o motivo do cancelamento', 'Tirar o número do CT-e da coleta no Portal de Cotações', 'Avisar quando precisar substituir o CT-e'], 'emissor-cte-renasoft': ['COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
 function escAbrirRobo(job) {
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
   const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || (c.f === 'portaria' ? ESC_ANDARES.find(a => a.id === 'terreo') : {}) || {};
