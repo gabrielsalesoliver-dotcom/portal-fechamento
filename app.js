@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.03-2220';
+const VERSAO = '2026.12.03-2230';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5755,6 +5755,7 @@ function desenharEscritorio(T) {
     $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => { escAbrirSala(b.dataset.sala).then(() => { const e = $('#esc'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }); });
     const vt = $('#esc-voltar'); if (vt) vt.onclick = () => { escFecharSala(); const e = $('#esc'); if (e) e.scrollIntoView(); };
     $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
+    const q3m = $('#esc3d-qual'); if (q3m) q3m.onclick = () => { try { localStorage.setItem('esc3dQualidade', esc3dAlta() ? 'leve' : 'alta'); } catch (e) {} if (S.esc3d) S.esc3d.destruir(); S.esc3d = null; S.esc3dCarregando = null; desenharEscritorio(S.escT); };
     esc3dMontar(robos);
     return;
   }
@@ -5771,19 +5772,20 @@ function desenharEscritorio(T) {
   $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
   const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
   esc3dMontar(robos);
+  const q3 = $('#esc3d-qual'); if (q3) q3.onclick = () => { try { localStorage.setItem('esc3dQualidade', esc3dAlta() ? 'leve' : 'alta'); } catch (e) {} if (S.esc3d) S.esc3d.destruir(); S.esc3d = null; S.esc3dCarregando = null; desenharEscritorio(S.escT); };
   $('#esc').querySelectorAll('[data-robo]').forEach(b => { b.onclick = () => escAbrirRobo(b.dataset.robo); b.onkeydown = ev => { if (ev.key === 'Enter') escAbrirRobo(b.dataset.robo); }; });
   if (S.escTv) setTimeout(escAjustarTv, 30);
 }
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
 function escAbasHtml(robos, viaj) {
   return `<div role="tablist" aria-label="Andares do prédio" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Prédio', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
-    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}</div>`;
+    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}${esc3dSim() ? `<button type="button" id="esc3d-qual" title="Trocar a qualidade do 3D" style="margin-left:auto;min-height:40px;cursor:pointer;font:inherit;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid #2A2930;background:#17161A;color:#C9C9CC">${esc3dAlta() ? '✨ Qualidade alta' : '⚡ Modo leve'}</button>` : ''}</div>`;
 }
 // 3D: carrega o Three.js uma vez e reaproveita a mesma cena entre as atualizações
 async function esc3dGarantir() {
   if (S.esc3d) return S.esc3d;
   if (!S.esc3dCarregando) S.esc3dCarregando = import('./esc3d.js?v=' + VERSAO).then(m => m.criarEscritorio3D({ andares: ESC_ANDARES, salas: ESC_F,
-    onSala: k => escAbrirSala(k), onRobo: j => escAbrirRobo(j), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
+    onSala: k => escAbrirSala(k), alta: esc3dAlta(), onRobo: j => escAbrirRobo(j), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
   return S.esc3dCarregando;
 }
 function esc3dMontar(robos) {
@@ -5791,6 +5793,7 @@ function esc3dMontar(robos) {
   esc3dGarantir().then(api => { const sl = $('#esc3d-slot'); if (!sl) return; if (api.el.parentNode !== sl) { sl.innerHTML = ''; sl.appendChild(api.el); } api.atualizar(robos, S.escAndar || 'predio', { auto: !!S.escTv }); })
     .catch(e => { console.warn('3D indisponível', e); S.esc3dOk = false; S.esc3dCarregando = null; if (S.escT) desenharEscritorio(S.escT); });
 }
+const esc3dAlta = () => { try { return localStorage.getItem('esc3dQualidade') === 'alta'; } catch (e) { return false; } };
 const esc3dSim = () => S.esc3dOk !== false && !!window.WebGLRenderingContext;
 function escPredioHtml(robos) {
   const est = k => { const rs = robos.filter(r => r.f === k); return rs.some(r => r.est === 'falha') ? 'falha' : rs.some(r => r.est === 'viajando') ? 'on' : 'off'; };

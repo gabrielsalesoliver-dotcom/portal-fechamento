@@ -13,17 +13,17 @@ const SALAS3D = {
 const ORDEM = ['subsolo', 'terreo', 'operacao', 'documentacao'];
 const ALT = 4.2, LARG = 14, PROF = 9;
 
-export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRobo }) {
+export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRobo, alta = false }) {
   if (!THREE) THREE = await import(THREE_URL);
   const T = THREE;
   const el = document.createElement('div');
   el.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden;border-radius:14px;background:linear-gradient(#2B3A55 0%,#5D6F8E 55%,#1A1C22 100%);touch-action:none';
   const camada = document.createElement('div'); camada.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:Poppins,system-ui,sans-serif';
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-  let pr = Math.min(window.devicePixelRatio || 1, 1.25); renderer.setPixelRatio(pr);
+  const renderer = new T.WebGLRenderer({ antialias: alta, alpha: true, powerPreference: alta ? 'high-performance' : 'low-power' });
+  let pr = alta ? Math.min(window.devicePixelRatio || 1, 1.25) : 1; renderer.setPixelRatio(pr);
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const forte = (window.innerWidth || 1200) > 820;
+  const forte = alta && (window.innerWidth || 1200) > 820;
   renderer.shadowMap.enabled = forte; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   el.appendChild(renderer.domElement); el.appendChild(camada);
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;cursor:grab';
@@ -40,7 +40,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   const sol = new T.DirectionalLight(0xFFF1DE, 2.2); sol.position.set(14, 34, 18); sol.castShadow = forte;
   sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -16, right: 16, top: 22, bottom: -14, near: 1, far: 90 }); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.02;
   sol.target.position.set(0, 6, 0); cena.add(sol, sol.target);
-  const luzPortal = new T.PointLight(0xDB2242, 6, 14, 1.6); cena.add(luzPortal);
+  const luzPortal = new T.PointLight(0xDB2242, 6, 14, 1.6); if (alta) cena.add(luzPortal);
 
   const mat = (c, extra = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.05, ...extra });
   // texturas desenhadas em canvas (sem baixar imagens)
@@ -248,6 +248,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   function quadro(t) {
     raf = requestAnimationFrame(quadro);
     if (!el.isConnected || !visivelTela || document.hidden) { ultimo = t; return; }
+    if (!alta && t - ultimo < 32) return;
     const dtr = (t - ultimo) / 1000; const dt = Math.min(0.05, dtr); ultimo = t; nq++;
     if (dtr < 0.5) { ritmo.n++; ritmo.soma += dtr; if (ritmo.n >= 90) { const fps = ritmo.n / ritmo.soma; ritmo.n = 0; ritmo.soma = 0;
       if (fps < 40 && ritmo.nivel === 0) { ritmo.nivel = 1; pr = 1; renderer.setPixelRatio(pr); tamanho(); }
