@@ -146,7 +146,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onRobo, alta =
   }
 
   // ===== câmera (arrastar gira, roda/pinça aproxima) =====
-  const BASE = { th: 0.45, ph: 0.92, r: 30 };
+  const BASE = { th: 0.45, ph: 0.9, r: 23 };
   const orb = { ...BASE, alvo: new T.Vector3(0, 0, 0.6) }, dest = { ...BASE, alvo: new T.Vector3(0, 0, 0.6) };
   let auto = false, arrasto = null, pinca = null, ultimaInteracao = 0;
   const cvs = renderer.domElement;
@@ -227,7 +227,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onRobo, alta =
       if (falha) { o.olhoM.emissive.copy(corFalha); o.olhoM.emissiveIntensity = Math.sin(t / 150) > 0 ? 1.6 : 0.2; } else { o.olhoM.emissive.set(r.cor); o.olhoM.emissiveIntensity = trab ? 1.6 : 0.6; }
       o.mCab.emissiveIntensity = trab ? 0.5 : 0.15;
       // etiqueta: sempre para quem trabalha ou falhou; para os livres só quando a câmera está perto
-      o.lb.oculto = !(trab || falha || orb.r < 20);
+      o.lb.oculto = !(trab || falha || orb.r < 17);
       const est = falha ? 'f' : trab ? 't' : 'l';
       if (o.lb.est !== est || o.lb.nome !== r.nome) { o.lb.est = est; o.lb.nome = r.nome;
         const c = falha ? '#FF5A6E' : trab ? r.cor : '#A9A9AD', txt = `${falha ? '! ' : ''}${r.nome}${falha ? ' · falhou' : trab ? ' · trabalhando' : ''}`;
