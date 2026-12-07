@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.07-1410';
+const VERSAO = '2026.12.07-1630';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5889,7 +5889,7 @@ function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
 // Entrar numa sala: o mapa dá lugar ao interior da sala (pessoas, robôs e o que chega lá), com porta para voltar
 // ===== ficha do robô: o que ele sabe fazer, quando sai e como foram as últimas rodadas =====
 const ESC_SKILLS = {
-  'cancelador-cte-renasoft': ['Fica na Mesa de Documentação, ao lado do Emissor de CT-e', 'Registra cada cancelamento no escritório (cliente, coleta, CT-e e motivo)'],
+  'cancelador-cte-renasoft': ['Ronda 1x por dia (dias úteis, 16h37) no alerta de coletas reprogramadas do Portal de Cotações', 'Cancelar só CT-e da COMBAG (nunca Avelino) — confere no RenaSoft antes', 'Cancelar na SEFAZ pelo RenaSoft: Itens → Evento CT-e → Cancelamento, motivo "Coleta reprogramada - servico nao realizado"', 'Tentar também fora dos 7 dias (a SEFAZ aceitou até ~28 dias)', 'Tirar do financeiro e do controle de entregas', 'Cancelar a coleta no portal (Outro: "Estava reprogramada mais de 3x")', 'Registrar cada cancelamento no escritório (cliente, coleta, CT-e e protocolo)'],
   'umov-sync-hora': ['Ler no Umov os atendimentos de hoje e de ontem', 'Atualizar situação, status GSM e baixas', 'Registrar quem incluiu cada atendimento', 'Alimentar a Operação ao vivo'],
   'umov-sync-noite': ['Revisar os últimos 7 dias no Umov', 'Pegar baixas feitas depois do dia', 'Pegar cancelamentos atrasados'],
   'carteira-planilha': ['Ler a planilha de Inclusão e Cancelamento (Google)', 'Atualizar a carteira: inclusões, cancelamentos, suspensões e frequência', 'Segurar para aprovação quando vêm mais de 30 cancelamentos'],
@@ -5901,11 +5901,11 @@ const ESC_SKILLS = {
   'faxina-mensal': ['Apagar bases do Umov substituídas, com falha ou de teste', 'Apagar leituras brutas de meses fechados', 'Manter o banco longe do limite'],
   'uso-banco-diario': ['Medir o tamanho do banco e dos arquivos todo dia', 'Calcular o crescimento', 'Avisar antes de chegar no limite'],
   'arquivista-umov': ['Guardar o detalhe do Umov do mês fechado em arquivo compactado', 'Cravar o resumo por ponto no banco', 'Apagar as linhas de carteira do mês arquivado (kits ficam)'],
-  'canhoteiro-whatsapp': ['Varrer as fotos dos grupos de WhatsApp (só lê, não manda mensagem)', 'Reconhecer canhoto Massei assinado e ler o número da NF', 'Conferir a NF no Portal de Cotações', 'Subir o canhoto que falta e registrar o frete liberado', 'Buscar o canhoto nos sistemas dos parceiros: Gritsch (ESL Cloud, NF ou malote do uMov), Brix (Brudam) e Anjos (SSW)'],
+  'canhoteiro-whatsapp': ['Varrer as fotos dos grupos de WhatsApp (só lê, não manda mensagem)', 'Reconhecer canhoto Massei assinado e ler o número da NF', 'Conferir a NF no Portal de Cotações', 'Subir o canhoto que falta e registrar o frete liberado', 'Buscar o canhoto nos sistemas dos parceiros: Gritsch (ESL Cloud, NF ou malote do uMov), Brix (Brudam) e Anjos (SSW)', 'Olhar a aba Mídia, links e docs dos grupos (fotos e PDFs)', 'Rodadas 14h35 e 17h35, ou quando o Sales pede'],
   'cobrador-whatsapp': ['Baixar do portal a lista de notas Massei sem canhoto', 'Cobrar no privado do responsável de cada praça (coleta com 6 dias ou mais)', 'Não repetir a mesma NF em menos de 2 dias úteis', 'Ler as respostas e baixar as fotos que os parceiros mandam', 'Aceitar só canhoto assinado e subir no Portal de Cotações', 'Avisar as praças sem contato cadastrado'],
-  'emissor-cte-renasoft': ['Ronda de hora em hora no Portal de Cotações (8h05–18h05, dias úteis)', 'Massei: tabela de rotas fracionadas, importar NF-e e gerar o lote', 'Massei: aprovar, averbar e mandar o PDF no grupo Fluxo de documentos', 'COMBAG Guarulhos: CT-e manual pelo assistente, lendo a NF em PDF (CFOP 5353/6353)', 'Ideia e Costura: CT-e manual pelo assistente (CFOP 5353/6353)', 'Cadastrar destinatário novo pela Receita', 'Conferir o frete com a cotação antes de aprovar', 'Lançar o número e o PDF do CT-e na coleta'],
+  'emissor-cte-renasoft': ['Ronda de hora em hora no Portal de Cotações (8h05–18h05, dias úteis)', 'Massei: tabela de rotas fracionadas, importar NF-e e gerar o lote', 'Massei: aprovar, averbar e mandar o PDF no grupo Fluxo de documentos', 'COMBAG Guarulhos: CT-e manual pelo assistente, lendo a NF em PDF (CFOP 5353/6353)', 'Ideia e Costura: CT-e manual pelo assistente (CFOP 5353/6353)', 'Cadastrar destinatário novo pela Receita', 'Conferir o frete com a cotação antes de aprovar', 'Lançar o número e o PDF do CT-e na coleta', 'Fatura da Massei no RenaSoft: Duplicata CTRC com os CT-es validados do portal, conferindo o total (quinzenal, quando o Sales avisar)'],
 };
-const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar CT-e na SEFAZ pelo RenaSoft (prazo de 7 dias)', 'Informar o motivo do cancelamento', 'Tirar o número do CT-e da coleta no Portal de Cotações', 'Avisar quando precisar substituir o CT-e'], 'emissor-cte-renasoft': ['Fatura da Massei no RenaSoft (quinzenal, só quando o Sales avisar)', 'COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
+const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar a averbação na ATM quando passa de 8 dias (erro 045)', 'CT-e antigo que a SEFAZ não cancela: anulação ou CT-e de substituição'], 'emissor-cte-renasoft': ['Fatura da Massei: incluir os CT-es que faltam e os duplicados (só quando o Sales avisar)', 'COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
 function escAbrirRobo(job) {
   const $ = sel => document.querySelector(sel); // a ficha fica no body, fora de #app
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
