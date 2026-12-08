@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.07-1630';
+const VERSAO = '2026.12.08-1215';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5572,6 +5572,9 @@ const ESC_R = {
   'emissor-cte-renasoft': { nome: 'Emissor de CT-e e fatura', f: 'renasoft', cor: '#FF5C8A', corpo: '#5A1F33', ac: 'prancheta', cg: 'folha', dur: 8 },
   'cancelador-cte-renasoft': { nome: 'Cancelador de CT-e', f: 'renasoft', cor: '#FF8A3D', corpo: '#5A2E12', ac: 'vassoura', cg: 'folha', dur: 6 },
   'vigia-seguranca': { nome: 'Vigia', f: 'portaria', cor: '#4D9FFF', corpo: '#1F2A44', ac: 'lupa', cg: 'folha', dur: 6 },
+  'coletas-umov': { nome: 'Coletas no uMov', f: 'locais', cor: '#3FD6E0', corpo: '#164A4E', ac: 'pino', cg: 'pino', dur: 7 },
+  'pacote-transcricao': { nome: 'Pacote de transcrição', f: 'whatsapp', cor: '#C9A46A', corpo: '#4A3A22', ac: 'prancheta', cg: 'folha', dur: 6 },
+  'pagamento-combag-logim': { nome: 'Pagamento Combag', f: 'usuarios', cor: '#FFD23F', corpo: '#5A4A12', ac: 'calc', cg: 'folha', dur: 6 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
 const ESC_CSS = `#esc{--bg:#0E0D0E;color:#F2F2F3;background:#0E0D0E;border-radius:18px;padding:22px;font-family:Poppins,system-ui,sans-serif}
@@ -5600,6 +5603,36 @@ function escEstado(r) {
   return 'parado';
 }
 const escSvgIc = (d, sz = 16, vb = '0 0 18 18') => `<svg aria-hidden="true" width="${sz}" height="${sz}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2">${d}</svg>`;
+// agenda dos robôs: horários de hoje (Brasília) de cada robô, feitos ✓ e próximos
+function escAgendaHoje(expr) {
+  if (!expr) return null;
+  const agora = new Date(), ini = new Date(agora); ini.setUTCHours(3, 0, 0, 0); if (ini > agora) ini.setUTCDate(ini.getUTCDate() - 1);
+  const fim = new Date(+ini + 864e5), L = []; let t = new Date(+ini - 6e4);
+  while (L.length < 25) { const n = proximaCron(expr, t); if (!n || n >= fim) break; L.push(n); t = n; }
+  return L;
+}
+function escAgendaHtml(robos, compacto = false) {
+  const agora = Date.now(), hm = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const L = robos.filter(r => r.schedule).map(r => { const hoje = escAgendaHoje(r.schedule) || [], prox = proximaCron(r.schedule);
+    const feito = t => [...(r.historico || []), r.ultima || {}].some(h => { const i = +new Date(h.inicio); return h.inicio && i >= +t - 18e5 && i < +t + 54e5 && h.status !== 'failed'; });
+    return { r, hoje, prox, feito }; }).sort((a, b) => (a.prox ? +a.prox : 9e15) - (b.prox ? +b.prox : 9e15));
+  const linha = ({ r, hoje, prox, feito }) => {
+    const muitos = hoje.length > 12;
+    const chips = muitos ? `<span class="mono" style="font-size:11px;color:#A9A9AD">${hoje.length}× hoje · ${esc(r.frequencia || r.schedule)}</span>`
+      : hoje.length ? hoje.map(t => { const pass = +t < agora, ok = pass && feito(t), ehProx = prox && +t === +prox;
+          return `<span class="mono" title="${pass ? (ok ? 'feito' : 'sem registro') : ehProx ? 'próxima saída' : 'agendado'}" style="font-size:11px;padding:1px 7px;border-radius:7px;white-space:nowrap;${ehProx ? `background:${r.cor};color:#0E0D0E;font-weight:700;box-shadow:0 0 10px ${r.cor}88` : pass ? (ok ? 'background:#10301F;color:#7CE0A3' : 'background:#1B1A20;color:#6E6D76;text-decoration:line-through') : `border:1px solid ${r.cor}66;color:${r.cor}`}">${ok ? '✓ ' : ''}${hm(t)}</span>`; }).join('')
+      : `<span class="mono" style="font-size:11px;color:#8E8D96">sem saída hoje · próxima ${prox ? prox.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '') : '—'}</span>`;
+    return `<div data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="${esc(r.frequencia || '')}" style="display:grid;grid-template-columns:${compacto ? '1fr' : '210px 1fr'};gap:${compacto ? '3px' : '10px'};align-items:center;padding:5px 0;border-top:1px solid #1F1E24;cursor:pointer">
+      <span style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> <b>${esc(r.nome)}</b>${compacto ? '' : `<br><span style="font-size:10px;color:#8E8D96">${esc(r.frequencia || '')}</span>`}</span>
+      <span style="display:flex;flex-wrap:wrap;gap:4px">${chips}</span></div>`; };
+  const claude = L.filter(x => /whatsapp|renasoft|seguranca|coletas-umov|pacote-|pagamento-/.test(x.r.jobname)), sist = L.filter(x => !claude.includes(x));
+  const proxG = claude.find(x => x.prox);
+  return `<section style="background:#141317;border:1px solid #24232A;border-radius:16px;padding:12px 18px;margin-bottom:14px">
+    <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px"><b style="font-size:15px">Agenda dos robôs · hoje</b>
+      <span class="mono" style="font-size:11px;color:#A9A9AD">${proxG ? `próxima saída: <b style="color:${proxG.r.cor}">${esc(proxG.r.nome)}</b> às ${hm(proxG.prox)}` : ''} · <span style="color:#7CE0A3">✓ feito</span> · <span style="color:#F2F2F3">destacado = próxima</span></span></div>
+    <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#FF5C8A;margin:6px 0 2px">Rotinas do Claude (dias úteis)</div>${claude.map(linha).join('') || '<span class="nota">—</span>'}
+    <details style="margin-top:6px"><summary style="cursor:pointer;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#4D9FFF">Robôs do sistema (${sist.length})</summary>${sist.map(linha).join('')}</details></section>`;
+}
 async function vEscritorio(tv = false) {
   clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed); clearInterval(S.escRot);
   if (!$('#esc-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-css">${ESC_CSS}</style>`);
@@ -5756,13 +5789,14 @@ function desenharEscritorio(T) {
         <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:10px;color:#8E8D96"></span></div>
         <div id="esc-feed" style="overflow-y:auto;max-height:55vh">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>`;
     $('#esc').style.padding = '12px'; S.escT = T;
-    $('#esc').innerHTML = escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed;
+    $('#esc').innerHTML = escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + escAgendaHtml(robos, true) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed;
     S.escT = T; escMobAjustar();
     const tp = $('#main .topo'); if (tp) { tp.classList.add('esc-topo-mob'); }
     $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => { escAbrirSala(b.dataset.sala).then(() => { const e = $('#esc'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }); });
     const vt = $('#esc-voltar'); if (vt) vt.onclick = () => { escFecharSala(); const e = $('#esc'); if (e) e.scrollIntoView(); };
     $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
     const q3m = $('#esc3d-qual'); if (q3m) q3m.onclick = () => { try { localStorage.setItem('esc3dQualidade', esc3dAlta() ? 'leve' : 'alta'); } catch (e) {} if (S.esc3d) S.esc3d.destruir(); S.esc3d = null; S.esc3dCarregando = null; desenharEscritorio(S.escT); };
+    $('#esc').querySelectorAll('[data-robo]').forEach(b => { b.onclick = () => escAbrirRobo(b.dataset.robo); });
     esc3dMontar(robos);
     return;
   }
@@ -5772,8 +5806,8 @@ function desenharEscritorio(T) {
   const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o prédio em 3D…</div></div>` : S.escAndar === 'predio' ? predio : mapa);
   $('#esc').innerHTML = S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
-       <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
-    : topo + mapaFinal + lado;
+       <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${escAgendaHtml(robos, true).replace('<details style="margin-top:6px">', '<details style="display:none">')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
+    : topo + escAgendaHtml(robos) + mapaFinal + lado;
   S.escT = T;
   $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = ev => { ev.stopPropagation(); escAbrirSala(b.dataset.sala); });
   $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
