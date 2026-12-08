@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.08-1430';
+const VERSAO = '2026.12.08-1510';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -1562,7 +1562,7 @@ async function vParceiroInicio() {
   const c = S.compsP.find(x => x.id === S.compPId) || S.compsP[0]; S.compPId = c.id;
   m.innerHTML = `<div class="topo"><div><h1>Fechamento de ${nomeMes(c.mes)}</h1><p>A sua base do mês já está no portal: pontos, o que o Umov registrou e os kits. Confira, ajuste só o que não bate (com explicação) e envie para a GSM validar. Depois de aprovado, a NF é enviada aqui mesmo.</p></div>
     <label class="campo" style="min-width:220px">Competência<select id="compP">${S.compsP.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${nomeMes(x.mes)}</option>`).join('')}</select></label></div>
-    ${S.previa ? `<div class="msg alerta">Você está agindo em nome de <b>${esc(S.parc.regiao)} · ${esc(S.parc.nome)}</b>. ${c.liberada_parceiros ? 'Mês liberado para o parceiro.' : 'Este mês ainda não está liberado para o parceiro.'} Tudo fica registrado como feito pela GSM.</div>` : ''}
+    ${S.previa ? `<div class="msg alerta linha" style="justify-content:space-between;gap:10px;flex-wrap:wrap"><div>Você está agindo em nome de <b>${esc(S.parc.regiao)} · ${esc(S.parc.nome)}</b>. ${c.liberada_parceiros ? 'Mês liberado para o parceiro.' : 'Este mês ainda não está liberado para o parceiro.'} Tudo fica registrado como feito pela GSM.<br><span class="nota" id="pv-mov">Carregando a última movimentação…</span></div><button type="button" class="btn sec peq" id="pv-movbtn" title="Registrar o que foi feito (ex.: enviado para conferência do parceiro)">Movimentar</button></div>` : ''}
     ${c.prazo_envio || c.prazo_nf ? `<div class="msg" style="margin:0"><b>Prazos de ${nomeMes(c.mes)}:</b> ${c.prazo_envio ? `enviar a base até <b>${fmtD(c.prazo_envio)}</b>` : ''}${c.prazo_envio && c.prazo_nf ? ' · ' : ''}${c.prazo_nf ? `enviar a NF até <b>${fmtD(c.prazo_nf)}</b>` : ''}.</div>` : ''}
     <nav class="linha" style="gap:8px;font-size:14px">${[['secbase', '1. Base do mês'], ['situacao', '2. Validação da GSM'], ['secnf', '3. Nota fiscal'], ['secadi', 'Adiantamento e antecipação']].map(([id, t]) => `<a href="#" data-ir="${id}" class="btn sec peq">${t}</a>`).join('')}</nav>
     <section class="bloco${S.baseFechada ? ' fechada' : ''}" id="secbase"><h2 id="basetit" style="cursor:pointer;user-select:none" title="Clique para abrir ou fechar a lista de pontos">${S.baseFechada ? '▸' : '▾'} 1. Base do mês <span class="nota" style="font-weight:400;font-size:13px">${S.baseFechada ? '(clique para abrir os pontos)' : '(clique para fechar)'}</span></h2><div id="basep" class="carregando">Carregando…</div></section>
@@ -1573,10 +1573,19 @@ async function vParceiroInicio() {
   m.querySelectorAll('[data-ir]').forEach(b => b.onclick = ev => { ev.preventDefault(); const id = b.dataset.ir; if (id === 'secbase' && S.baseFechada) $('#basetit').click(); const el = $('#' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#basetit').onclick = () => { S.baseFechada = !S.baseFechada; const t = $('#basetit'); t.firstChild.textContent = (S.baseFechada ? '▸' : '▾') + ' 1. Base do mês ';
     t.querySelector('.nota').textContent = S.baseFechada ? '(clique para abrir os pontos)' : '(clique para fechar)'; $('#secbase').classList.toggle('fechada', S.baseFechada); };
+  if (S.previa) movPrevia(c);
   baseParceiro(c);
   situacaoParceiro(c);
   secaoNF(c);
   secaoAdiantamento(c);
+}
+// Visão "agindo em nome do parceiro": última movimentação e botão Movimentar (mesmo registro da tela de Pendências)
+async function movPrevia(c) {
+  const p = S.parc; const movs = (await carregarMovs(c.id)).filter(x => x.parceiro_id === p.id);
+  const el = $('#pv-mov'), bt = $('#pv-movbtn'); if (!el || !bt) return;
+  const u = movs[0];
+  el.textContent = u ? `Última movimentação: ${u.status} · ${fmtDH(u.criado_em)}${u.observacao ? ' · ' + u.observacao : ''}` : 'Nenhuma movimentação registrada neste mês.';
+  bt.onclick = () => popMovimentacao(c, p, movs, () => movPrevia(c));
 }
 
 // ---------- Base do mês no portal (substitui o modelo em Excel) ----------
