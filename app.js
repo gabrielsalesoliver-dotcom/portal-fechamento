@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.08-1215';
+const VERSAO = '2026.12.08-1400';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5611,29 +5611,63 @@ function escAgendaHoje(expr) {
   while (L.length < 25) { const n = proximaCron(expr, t); if (!n || n >= fim) break; L.push(n); t = n; }
   return L;
 }
+async function escCarregar() {
+  const [T, D] = await Promise.all([q(sb.rpc('torre_robos')), q(sb.rpc('escritorio_dia')).catch(() => null)]);
+  if (D) S.escDia = D; return T;
+}
+const ESC_AGENDA_DESDE = +new Date('2026-12-08T14:52:00Z');
+const ESC_ROTINAS = ['coletas-umov', 'emissor-cte-renasoft', 'canhoteiro-whatsapp', 'cobrador-whatsapp', 'cancelador-cte-renasoft', 'pacote-transcricao', 'pagamento-combag-logim', 'vigia-seguranca'];
+const ESC_ST = { ok: ['var(--eco, #1D9E75)', 'feito'], nada: ['#7CC4A8', 'rodou, nada a fazer'], esperando: ['#EF9F27', 'esperando você'], falhou: ['#E24B4A', 'falhou'], atrasado: ['#E24B4A', 'não rodou'], rodando: ['#378ADD', 'rodando agora'] };
+function escQuadroDados(robos) {
+  const D = S.escDia || { execucoes: [], pendencias: [] }, agora = Date.now(), por = {};
+  ESC_ROTINAS.forEach(j => { const r = robos.find(x => x.jobname === j); if (r) por[j] = r; });
+  const linhas = Object.values(por).map(r => {
+    const execs = (D.execucoes || []).filter(e => e.robo === r.jobname).map(e => ({ ...e, t: +new Date(e.inicio) }));
+    (r.historico || []).forEach(h => { const t = +new Date(h.inicio); if (h.inicio && !execs.some(e => Math.abs(e.t - t) < 6e5)) execs.push({ t, inicio: h.inicio, fim: h.fim, status: h.status === 'succeeded' ? 'ok' : h.status === 'failed' ? 'falhou' : 'rodando', resumo: h.msg }); });
+    const usados = new Set();
+    const prev = (escAgendaHoje(r.schedule) || []).filter(d => +d >= ESC_AGENDA_DESDE).map(d => { const t = +d;
+      let e = execs.find(x => !usados.has(x) && x.previsto && Math.abs(+new Date(x.previsto) - t) < 3e5);
+      if (!e) e = execs.find(x => !usados.has(x) && !x.previsto && x.t >= t - 36e5 && x.t < t + 54e5);
+      if (e) usados.add(e);
+      const st = e ? (e.status === 'rodando' && e.t < agora - 108e5 ? 'falhou' : e.status) : (t + 9e5 < agora ? 'atrasado' : null);
+      return { t, st, e }; });
+    const extras = execs.filter(e => !usados.has(e) && e.t >= agora - 864e5 && new Date(e.t).toDateString() === new Date().toDateString());
+    return { r, prev, extras };
+  });
+  const prevs = linhas.flatMap(l => l.prev.map(p => ({ ...p, r: l.r })));
+  const atrasados = prevs.filter(p => p.st === 'atrasado' || p.st === 'falhou');
+  const prox = prevs.filter(p => p.t > agora && !p.st).sort((a, b) => a.t - b.t)[0];
+  return { linhas, prevs, atrasados, prox, pend: D.pendencias || [] };
+}
 function escAgendaHtml(robos, compacto = false) {
-  const agora = Date.now(), hm = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-  const L = robos.filter(r => r.schedule).map(r => { const hoje = escAgendaHoje(r.schedule) || [], prox = proximaCron(r.schedule);
-    const feito = t => [...(r.historico || []), r.ultima || {}].some(h => { const i = +new Date(h.inicio); return h.inicio && i >= +t - 18e5 && i < +t + 54e5 && h.status !== 'failed'; });
-    return { r, hoje, prox, feito }; }).sort((a, b) => (a.prox ? +a.prox : 9e15) - (b.prox ? +b.prox : 9e15));
-  const linha = ({ r, hoje, prox, feito }) => {
-    const muitos = hoje.length > 12;
-    const chips = muitos ? `<span class="mono" style="font-size:11px;color:#A9A9AD">${hoje.length}× hoje · ${esc(r.frequencia || r.schedule)}</span>`
-      : hoje.length ? hoje.map(t => { const pass = +t < agora, ok = pass && feito(t), ehProx = prox && +t === +prox;
-          return `<span class="mono" title="${pass ? (ok ? 'feito' : 'sem registro') : ehProx ? 'próxima saída' : 'agendado'}" style="font-size:11px;padding:1px 7px;border-radius:7px;white-space:nowrap;${ehProx ? `background:${r.cor};color:#0E0D0E;font-weight:700;box-shadow:0 0 10px ${r.cor}88` : pass ? (ok ? 'background:#10301F;color:#7CE0A3' : 'background:#1B1A20;color:#6E6D76;text-decoration:line-through') : `border:1px solid ${r.cor}66;color:${r.cor}`}">${ok ? '✓ ' : ''}${hm(t)}</span>`; }).join('')
-      : `<span class="mono" style="font-size:11px;color:#8E8D96">sem saída hoje · próxima ${prox ? prox.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '') : '—'}</span>`;
-    return `<div data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="${esc(r.frequencia || '')}" style="display:grid;grid-template-columns:${compacto ? '1fr' : '210px 1fr'};gap:${compacto ? '3px' : '10px'};align-items:center;padding:5px 0;border-top:1px solid #1F1E24;cursor:pointer">
-      <span style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> <b>${esc(r.nome)}</b>${compacto ? '' : `<br><span style="font-size:10px;color:#8E8D96">${esc(r.frequencia || '')}</span>`}</span>
-      <span style="display:flex;flex-wrap:wrap;gap:4px">${chips}</span></div>`; };
-  const claude = L.filter(x => /whatsapp|renasoft|seguranca|coletas-umov|pacote-|pagamento-/.test(x.r.jobname)), sist = L.filter(x => !claude.includes(x));
-  const proxG = claude.find(x => x.prox);
-  return `<section style="background:#141317;border:1px solid #24232A;border-radius:16px;padding:12px 18px;margin-bottom:14px">
-    <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px"><b style="font-size:15px">Agenda dos robôs · hoje</b>
-      <span class="mono" style="font-size:11px;color:#A9A9AD">${proxG ? `próxima saída: <b style="color:${proxG.r.cor}">${esc(proxG.r.nome)}</b> às ${hm(proxG.prox)}` : ''} · <span style="color:#7CE0A3">✓ feito</span> · <span style="color:#F2F2F3">destacado = próxima</span></span></div>
-    <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#FF5C8A;margin:6px 0 2px">Rotinas do Claude (dias úteis)</div>${claude.map(linha).join('') || '<span class="nota">—</span>'}
-    <details style="margin-top:6px"><summary style="cursor:pointer;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#4D9FFF">Robôs do sistema (${sist.length})</summary>${sist.map(linha).join('')}</details></section>`;
+  const Q = escQuadroDados(robos), agora = Date.now();
+  const hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const ini = new Date(); ini.setHours(6, 0, 0, 0); const H0 = +ini, H1 = H0 + 13 * 36e5, pos = t => Math.max(0, Math.min(100, (t - H0) / (H1 - H0) * 100));
+  const feitas = Q.prevs.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length, previstas = Q.prevs.length;
+  const kp = (v, t, c, sub = '') => `<div style="flex:1 1 130px;background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 12px"><div style="font-size:11px;color:#A9A9AD">${t}</div><div class="mono" style="font-size:${compacto ? 18 : 22}px;font-weight:600;color:${c}">${v}</div>${sub ? `<div style="font-size:11px;color:#8E8D96">${sub}</div>` : ''}</div>`;
+  const nPend = Q.pend.length + Q.atrasados.length;
+  const kpis = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${kp(`${feitas}<span style="font-size:12px;color:#A9A9AD"> de ${previstas}</span>`, 'rodadas feitas hoje', '#7CE0A3')}${kp(Q.atrasados.length, 'atrasadas ou com falha', Q.atrasados.length ? '#FF5A6E' : '#F2F2F3')}${kp(Q.pend.length, 'esperando você', Q.pend.length ? '#EF9F27' : '#F2F2F3')}${kp(Q.prox ? hm(Q.prox.t) : '—', 'próxima saída', '#F2F2F3', Q.prox ? esc(Q.prox.r.nome) + ' · em ' + durTxt(Math.round((Q.prox.t - agora) / 1000)) : 'nada mais hoje')}</div>`;
+  const horas = Array.from({ length: 14 }, (_, i) => i + 6);
+  const reg = `<div style="display:grid;grid-template-columns:${compacto ? '96px' : '170px'} 1fr;font-size:10px;color:#8E8D96"><span></span><div style="position:relative;height:14px">${horas.map((h, i) => `<span class="mono" style="position:absolute;left:${i / 13 * 100}%;transform:translateX(-50%)">${compacto && h % 2 ? '' : h + 'h'}</span>`).join('')}</div></div>`;
+  const dot = (p, r) => { const s = ESC_ST[p.st]; const tip = `${r.nome} · ${hm(p.t)} · ${s ? s[1] : 'agendado'}${p.e && p.e.resumo ? ' · ' + p.e.resumo : ''}`;
+    return `<span title="${esc(tip)}" class="${p.st === 'rodando' ? 'pisca' : ''}" style="position:absolute;left:calc(${pos(p.t)}% - 7px);top:7px;width:14px;height:14px;border-radius:50%;box-sizing:border-box;${s ? `background:${s[0]};` : `border:2px solid ${r.cor};background:#0E0D0E;`}${p.st === 'atrasado' ? 'box-shadow:0 0 0 3px #E24B4A44;' : ''}"></span>`; };
+  const extra = (e, r) => { const s = ESC_ST[e.status] || ESC_ST.ok; return `<span title="${esc(r.nome + ' · ' + hm(e.t) + ' · fora do horário · ' + (e.resumo || s[1]))}" style="position:absolute;left:calc(${pos(e.t)}% - 5px);top:9px;width:10px;height:10px;transform:rotate(45deg);background:${s[0]};opacity:.85"></span>`; };
+  const lanes = Q.linhas.map(({ r, prev, extras }) => `<div data-robo="${esc(r.jobname)}" role="button" tabindex="0" style="display:grid;grid-template-columns:${compacto ? '96px' : '170px'} 1fr;align-items:center;height:30px;border-top:1px solid #1F1E24;cursor:pointer">
+      <span style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px"><span style="color:${r.cor}">●</span> ${esc(r.nome)}</span>
+      <div style="position:relative;height:100%">${prev.length ? '' : `<span style="position:absolute;left:0;top:8px;font-size:11px;color:#6E6D76">${esc(r.frequencia || '')}</span>`}${extras.map(e => extra(e, r)).join('')}${prev.map(p => dot(p, r)).join('')}</div></div>`).join('');
+  const agoraLn = agora > H0 && agora < H1 ? `<div style="position:absolute;left:calc(${compacto ? 96 : 170}px + (100% - ${compacto ? 96 : 170}px) * ${pos(agora) / 100});top:14px;bottom:0;width:2px;background:#4D9FFF;pointer-events:none"><span class="mono" style="position:absolute;top:-14px;left:-14px;font-size:10px;color:#4D9FFF">${hm(agora)}</span></div>` : '';
+  const leg = `<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#A9A9AD;margin-top:8px">${['ok', 'nada', 'esperando', 'atrasado', 'rodando'].map(k => `<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ESC_ST[k][0]};vertical-align:-1px"></span> ${ESC_ST[k][1]}</span>`).join('')}<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #8E8D96;box-sizing:border-box;vertical-align:-1px"></span> agendado</span><span><span style="display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:#7CE0A3;vertical-align:0"></span> rodada fora do horário</span></div>`;
+  const pendLin = [...Q.atrasados.map(p => ({ cor: '#E24B4A', ic: '!', txt: `${p.r.nome} das ${hm(p.t)} ${p.st === 'falhou' ? 'falhou' : 'não rodou'}`, quando: hm(p.t) })),
+    ...Q.pend.map(p => { const r = robos.find(x => x.jobname === p.robo); return { id: p.id, cor: '#EF9F27', ic: '✋', txt: `${r ? r.nome + ': ' : ''}${p.texto || ''}`, quando: hm(p.desde) }; })];
+  const pend = `<div style="margin-top:12px;border:1px solid ${nPend ? '#5A4312' : '#24232A'};border-radius:12px;padding:8px 12px;background:${nPend ? '#1E1810' : 'transparent'}">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px;color:${nPend ? '#F2B544' : '#A9A9AD'}">Fila de pendências · ${nPend}</b><span style="font-size:11px;color:#8E8D96">o que não pode se perder hoje</span></div>
+      ${pendLin.map(x => `<div style="display:flex;gap:8px;align-items:center;font-size:12px;padding:5px 0;border-top:1px solid #2A2520"><b style="color:${x.cor};width:16px;text-align:center">${x.ic}</b><span style="flex:1">${esc(x.txt)}</span><span class="mono" style="color:#8E8D96">${x.quando}</span>${x.id ? `<button type="button" class="btn sec peq" data-resolver="${x.id}" style="min-height:30px;padding:2px 10px;font-size:11px">Resolvido</button>` : ''}</div>`).join('') || '<div style="font-size:12px;color:#7CE0A3;padding-top:4px">Nada pendente. Tudo em dia.</div>'}</div>`;
+  return `<section style="background:#141317;border:1px solid #24232A;border-radius:16px;padding:12px ${compacto ? 12 : 18}px;margin-bottom:14px">
+    <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><b style="font-size:15px">Quadro do dia · rotinas dos robôs</b><span class="mono" style="font-size:11px;color:#8E8D96">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}</span></div>
+    ${kpis}<div style="position:relative">${reg}${lanes}${agoraLn}</div>${leg}${pend}</section>`;
 }
 async function vEscritorio(tv = false) {
+  if (!S.escDeleg) { S.escDeleg = true; document.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('[data-resolver]'); if (!b) return; ev.stopPropagation(); b.disabled = true; b.textContent = '…'; try { await q(sb.rpc('escritorio_resolver', { p_id: +b.dataset.resolver })); desenharEscritorio(await escCarregar()); } catch (e) { b.textContent = 'Erro'; } }, true); }
   clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed); clearInterval(S.escRot);
   if (!$('#esc-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-css">${ESC_CSS}</style>`);
   if (tv) {
@@ -5655,15 +5689,15 @@ async function vEscritorio(tv = false) {
   if (!tv) $('#esc-acordar').onclick = async () => { const b = $('#esc-acordar'); b.disabled = true; b.textContent = 'Acordando…';
     try { const r = await q(sb.rpc('acordar_robos')); const nm = j => (ESC_R[j] || {}).nome || j; const hr = new Date(r.saem_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       $('#esc-msg').innerHTML = `<div class="msg ok" style="margin-bottom:12px">${r.acordados.length ? `<b>${r.acordados.map(nm).join(', ')}</b> acordado(s): saem juntos às <b>${hr}</b>.` : 'Nenhum robô precisou acordar.'}${r.ja_trabalhando.length ? ` Já estavam trabalhando: ${r.ja_trabalhando.map(nm).join(', ')}.` : ''} O Atendente já trabalha a cada minuto; Turno da noite, Zelador e Anonimizador ficam de fora (rodadas pesadas ou de limpeza).</div>`;
-      desenharEscritorio(await q(sb.rpc('torre_robos')));
+      desenharEscritorio(await escCarregar());
     } catch (e) { $('#esc-msg').innerHTML = `<div class="msg erro" style="margin-bottom:12px">${esc(e.message)}</div>`; }
     b.disabled = false; b.textContent = 'Acordar todos os robôs'; };
-  let T; try { T = await q(sb.rpc('torre_robos')); } catch (e) { $('#esc').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
+  let T; try { T = await escCarregar(); } catch (e) { $('#esc').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
   desenharEscritorio(T); escAtividade();
   clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
   S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const th = $('#esc-tvhora'); if (th) th.textContent = z.textContent; const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
   S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
-    try { desenharEscritorio(await q(sb.rpc('torre_robos'))); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
+    try { desenharEscritorio(await escCarregar()); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
   if (!tv) window.onresize = () => { if (S.view !== 'escritorio' || !S.escT) return; if (escMobAgora() !== !!S.escMob) desenharEscritorio(S.escT); else escMobAjustar(); };
 }
 
