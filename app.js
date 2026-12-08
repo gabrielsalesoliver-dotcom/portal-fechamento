@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.08-1415';
+const VERSAO = '2026.12.08-1420';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5686,7 +5686,7 @@ function escCard3d(robos, mob = false) {
   const feitas = Q.prevs.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length;
   const corpo = fechado ? '' : `<div id="esc3d-card-lista" style="max-height:${mob ? 200 : 520}px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px">${linhas || '<span style="font-size:12px;color:#8E8D96">Nenhuma rotina hoje.</span>'}</div>
     ${nPend ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A2A0E;color:#F2B544;font-size:12px"><b>${nPend}</b> pendência(s) esperando você${Q.pend[0] ? `<div style="color:#E6D3A8;font-size:11px;margin-top:2px">${esc(Q.pend[0].texto || '')}${nPend > 1 ? ' …' : ''}</div>` : ''}</div>` : '<div style="margin-top:8px;font-size:11px;color:#7CE0A3">Nada pendente com você.</div>'}`;
-  return `<div id="esc3d-card" style="position:absolute;${mob ? 'left:8px;right:8px;bottom:8px' : 'left:14px;top:14px;width:330px'};z-index:5;background:rgba(14,13,14,.86);border:1px solid #3E3C46;border-radius:14px;padding:10px 10px 10px;backdrop-filter:blur(4px);box-shadow:0 8px 24px #0008;font-family:Poppins,system-ui,sans-serif;color:#F2F2F3">
+  return `<div id="esc3d-card" style="position:absolute;${mob ? 'left:8px;right:8px;bottom:8px' : 'left:14px;top:14px;width:400px'};z-index:5;background:rgba(14,13,14,.86);border:1px solid #3E3C46;border-radius:14px;padding:10px 10px 10px;backdrop-filter:blur(4px);box-shadow:0 8px 24px #0008;font-family:Poppins,system-ui,sans-serif;color:#F2F2F3">
     <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;flex:1">Agenda de hoje <span class="mono" style="font-size:11px;color:#7CE0A3">· ${feitas}/${Q.prevs.length} feitas</span></b>
       ${Q.atrasados.length ? `<span class="pisca" style="font-size:11px;color:#FF5A6E;font-weight:700">${Q.atrasados.length} atrasada(s)</span>` : ''}
       <button type="button" data-card3d="1" aria-label="${fechado ? 'Abrir' : 'Minimizar'} agenda" style="cursor:pointer;background:#2A2830;border:1px solid #3E3C46;color:#C9C9CC;border-radius:6px;font-size:11px;padding:2px 8px;min-height:26px">${fechado ? 'abrir' : '—'}</button></div>
