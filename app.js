@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.08-1405';
+const VERSAO = '2026.12.08-1415';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5666,8 +5666,34 @@ function escAgendaHtml(robos, compacto = false) {
     <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><b style="font-size:15px">Quadro do dia · rotinas dos robôs</b><span class="mono" style="font-size:11px;color:#8E8D96">${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}</span></div>
     ${kpis}<div style="position:relative">${reg}${lanes}${agoraLn}</div>${leg}${pend}</section>`;
 }
+// card fixo dentro do 3D: agenda de hoje das rotinas, em ordem de horário
+function escCard3d(robos, mob = false) {
+  const Q = escQuadroDados(robos), agora = Date.now();
+  const hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const itens = [...Q.prevs.map(p => ({ t: p.t, r: p.r, st: p.st, e: p.e })),
+    ...Q.linhas.flatMap(l => l.extras.map(e => ({ t: e.t, r: l.r, st: e.status, e, fora: true })))].sort((a, b) => a.t - b.t);
+  const rot = { ok: 'feito', nada: 'nada a fazer', esperando: 'esperando você', falhou: 'falhou', atrasado: 'não rodou', rodando: 'rodando' };
+  const proxT = Q.prox ? Q.prox.t : null;
+  const fechado = !!S.escCardMin;
+  const linhas = itens.map(x => { const s = ESC_ST[x.st], ehProx = x.t === proxT && !x.st, fut = !x.st;
+    const ic = x.st === 'ok' ? '✓' : x.st === 'nada' ? '–' : x.st === 'esperando' ? '✋' : x.st === 'rodando' ? '●' : (x.st === 'atrasado' || x.st === 'falhou') ? '!' : '○';
+    return `<div ${ehProx ? 'data-prox="1"' : ''} title="${esc(x.r.nome + ' · ' + hm(x.t) + (x.e && x.e.resumo ? ' · ' + x.e.resumo : ''))}" style="display:grid;grid-template-columns:44px 18px 1fr auto;gap:6px;align-items:center;padding:${mob ? 3 : 4}px 8px;border-radius:7px;${ehProx ? `background:${x.r.cor}26;outline:1px solid ${x.r.cor};` : x.st === 'atrasado' || x.st === 'falhou' ? 'background:#3A111888;' : x.st === 'esperando' ? 'background:#3A2A0E88;' : ''}${fut && !ehProx ? 'opacity:.75;' : ''}">
+      <span class="mono" style="font-size:${mob ? 11 : 12}px;color:${fut ? '#C9C9CC' : '#8E8D96'}">${hm(x.t)}</span>
+      <b class="${x.st === 'rodando' ? 'pisca' : ''}" style="text-align:center;font-size:12px;color:${s ? s[0] : x.r.cor}">${ic}</b>
+      <span style="font-size:${mob ? 11 : 12}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#F2F2F3"><span style="color:${x.r.cor}">●</span> ${esc(x.r.nome)}${x.fora ? ' <span style="color:#8E8D96">(extra)</span>' : ''}</span>
+      <span style="font-size:10px;color:${s ? s[0] : ehProx ? x.r.cor : '#8E8D96'};white-space:nowrap">${ehProx ? 'próxima · ' + durTxt(Math.round((x.t - agora) / 1000)) : s ? rot[x.st] : 'agendado'}</span></div>`; }).join('');
+  const nPend = Q.pend.length + Q.atrasados.length;
+  const feitas = Q.prevs.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length;
+  const corpo = fechado ? '' : `<div id="esc3d-card-lista" style="max-height:${mob ? 200 : 520}px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px">${linhas || '<span style="font-size:12px;color:#8E8D96">Nenhuma rotina hoje.</span>'}</div>
+    ${nPend ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A2A0E;color:#F2B544;font-size:12px"><b>${nPend}</b> pendência(s) esperando você${Q.pend[0] ? `<div style="color:#E6D3A8;font-size:11px;margin-top:2px">${esc(Q.pend[0].texto || '')}${nPend > 1 ? ' …' : ''}</div>` : ''}</div>` : '<div style="margin-top:8px;font-size:11px;color:#7CE0A3">Nada pendente com você.</div>'}`;
+  return `<div id="esc3d-card" style="position:absolute;${mob ? 'left:8px;right:8px;bottom:8px' : 'left:14px;top:14px;width:330px'};z-index:5;background:rgba(14,13,14,.86);border:1px solid #3E3C46;border-radius:14px;padding:10px 10px 10px;backdrop-filter:blur(4px);box-shadow:0 8px 24px #0008;font-family:Poppins,system-ui,sans-serif;color:#F2F2F3">
+    <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;flex:1">Agenda de hoje <span class="mono" style="font-size:11px;color:#7CE0A3">· ${feitas}/${Q.prevs.length} feitas</span></b>
+      ${Q.atrasados.length ? `<span class="pisca" style="font-size:11px;color:#FF5A6E;font-weight:700">${Q.atrasados.length} atrasada(s)</span>` : ''}
+      <button type="button" data-card3d="1" aria-label="${fechado ? 'Abrir' : 'Minimizar'} agenda" style="cursor:pointer;background:#2A2830;border:1px solid #3E3C46;color:#C9C9CC;border-radius:6px;font-size:11px;padding:2px 8px;min-height:26px">${fechado ? 'abrir' : '—'}</button></div>
+    ${fechado && Q.prox ? `<div style="font-size:11px;color:#A9A9AD;margin-top:4px">próxima: <b style="color:${Q.prox.r.cor}">${esc(Q.prox.r.nome)}</b> às ${hm(Q.prox.t)}</div>` : ''}${corpo}</div>`;
+}
 async function vEscritorio(tv = false) {
-  if (!S.escDeleg) { S.escDeleg = true; document.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('[data-resolver]'); if (!b) return; ev.stopPropagation(); b.disabled = true; b.textContent = '…'; try { await q(sb.rpc('escritorio_resolver', { p_id: +b.dataset.resolver })); desenharEscritorio(await escCarregar()); } catch (e) { b.textContent = 'Erro'; } }, true); }
+  if (!S.escDeleg) { S.escDeleg = true; document.addEventListener('click', ev => { const c = ev.target.closest && ev.target.closest('[data-card3d]'); if (!c) return; ev.stopPropagation(); S.escCardMin = !S.escCardMin; if (S.escT) desenharEscritorio(S.escT); }, true); document.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('[data-resolver]'); if (!b) return; ev.stopPropagation(); b.disabled = true; b.textContent = '…'; try { await q(sb.rpc('escritorio_resolver', { p_id: +b.dataset.resolver })); desenharEscritorio(await escCarregar()); } catch (e) { b.textContent = 'Erro'; } }, true); }
   clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed); clearInterval(S.escRot);
   if (!$('#esc-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-css">${ESC_CSS}</style>`);
   if (tv) {
@@ -5837,7 +5863,7 @@ function desenharEscritorio(T) {
   $('#esc').style.padding = ''; { const tp = $('#main .topo'); if (tp) tp.classList.remove('esc-topo-mob'); }
   const abas = escAbasHtml(robos, viaj);
   const predio = escPredioHtml(robos);
-  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o prédio em 3D…</div></div>` : S.escAndar === 'predio' ? predio : mapa);
+  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div style="position:relative"><div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o prédio em 3D…</div></div>${escCard3d(robos)}</div>` : S.escAndar === 'predio' ? predio : mapa);
   $('#esc').innerHTML = S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${escAgendaHtml(robos, true).replace('<details style="margin-top:6px">', '<details style="display:none">')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
@@ -5847,6 +5873,7 @@ function desenharEscritorio(T) {
   $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
   const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
   esc3dMontar(robos);
+  { const l = $('#esc3d-card-lista'), px = l && l.querySelector('[data-prox]'); if (l && px) l.scrollTop = Math.max(0, px.offsetTop - l.offsetTop - 90); }
   const q3 = $('#esc3d-qual'); if (q3) q3.onclick = () => { try { localStorage.setItem('esc3dQualidade', esc3dAlta() ? 'leve' : 'alta'); } catch (e) {} if (S.esc3d) S.esc3d.destruir(); S.esc3d = null; S.esc3dCarregando = null; desenharEscritorio(S.escT); };
   $('#esc').querySelectorAll('[data-robo]').forEach(b => { b.onclick = () => escAbrirRobo(b.dataset.robo); b.onkeydown = ev => { if (ev.key === 'Enter') escAbrirRobo(b.dataset.robo); }; });
   if (S.escTv) setTimeout(escAjustarTv, 30);
@@ -5938,7 +5965,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
       <div style="display:flex;gap:12px;overflow-x:auto;padding:8px 2px 2px;-webkit-overflow-scrolling:touch">${parq.map(r => `<div style="flex:0 0 auto;width:66px;display:flex;flex-direction:column;align-items:center;text-align:center">${escMiniRobo(r, 26)}<div style="width:34px;height:7px;border:1.5px solid ${r.cor};border-radius:3px;padding:1px;margin-top:2px"><div class="carga" style="height:100%;background:${r.cor}"></div></div><span style="font-size:10px;line-height:1.2;margin-top:2px">${esc(r.nome)}</span><span class="mono" style="font-size:8px;color:#8E8D96">sai ${proxC(r)}</span></div>`).join('') || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>`;
   return `<div class="linha" style="justify-content:space-between;margin-bottom:8px"><span class="mono" style="font-size:11px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span><span style="font-size:10px;color:#8E8D96">toque numa sala</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px">${cardsHtml}</div>
-    ${S.escSala ? '' : esc3dSim() ? escAbasHtml(robos, robos.filter(r => r.est === 'viajando')) + '<div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o prédio em 3D…</div></div>' : mapa + recarga}`;
+    ${S.escSala ? '' : esc3dSim() ? escAbasHtml(robos, robos.filter(r => r.est === 'viajando')) + '<div style="position:relative"><div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o prédio em 3D…</div></div>' + escCard3d(robos, true) + '</div>' : mapa + recarga}`;
 }
 function escMobAjustar() { const m = $('#esc-mob-mapa'), e = $('#esc-mob-escala'); if (!m || !e) return; const k = m.clientWidth / 400; e.style.transform = `scale(${k})`; m.style.height = (600 * k) + 'px'; }
 function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
