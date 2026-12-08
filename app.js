@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.08-1400';
+const VERSAO = '2026.12.08-1405';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5625,12 +5625,12 @@ function escQuadroDados(robos) {
     const execs = (D.execucoes || []).filter(e => e.robo === r.jobname).map(e => ({ ...e, t: +new Date(e.inicio) }));
     (r.historico || []).forEach(h => { const t = +new Date(h.inicio); if (h.inicio && !execs.some(e => Math.abs(e.t - t) < 6e5)) execs.push({ t, inicio: h.inicio, fim: h.fim, status: h.status === 'succeeded' ? 'ok' : h.status === 'failed' ? 'falhou' : 'rodando', resumo: h.msg }); });
     const usados = new Set();
-    const prev = (escAgendaHoje(r.schedule) || []).filter(d => +d >= ESC_AGENDA_DESDE).map(d => { const t = +d;
+    const prev = (escAgendaHoje(r.schedule) || []).map(d => { const t = +d;
       let e = execs.find(x => !usados.has(x) && x.previsto && Math.abs(+new Date(x.previsto) - t) < 3e5);
       if (!e) e = execs.find(x => !usados.has(x) && !x.previsto && x.t >= t - 36e5 && x.t < t + 54e5);
       if (e) usados.add(e);
       const st = e ? (e.status === 'rodando' && e.t < agora - 108e5 ? 'falhou' : e.status) : (t + 9e5 < agora ? 'atrasado' : null);
-      return { t, st, e }; });
+      return { t, st, e }; }).filter(p => p.e || p.t >= ESC_AGENDA_DESDE);
     const extras = execs.filter(e => !usados.has(e) && e.t >= agora - 864e5 && new Date(e.t).toDateString() === new Date().toDateString());
     return { r, prev, extras };
   });
