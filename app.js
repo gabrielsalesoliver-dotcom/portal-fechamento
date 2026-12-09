@@ -395,23 +395,38 @@ const grupoDe = p => norm(String(p.regiao || '').split(' - ')[0].replace(/\d+\s*
 const nomeGrupo = p => String(p.regiao || '').split(' - ')[0].replace(/\d+\s*$/, '').trim();
 async function dadosBaseParceiro(c, parc) {
   const pid = parc.id;
-  const [pts, upp, kits, contr] = await Promise.all([
+  const [pts, upp, kits, contr, conts] = await Promise.all([
     todas(() => sb.from('pontos_vigentes').select('cod_int,cliente,loja,cidade,uf,frequencia,previsto,v_unit').eq('competencia_id', c.id).eq('parceiro_id', pid).order('cliente')),
     todas(() => sb.from('umov_por_ponto').select('cod_int,retornadas,atendimentos').eq('competencia_id', c.id).eq('parceiro_id', pid)),
     todas(() => sb.from('umov_fechamento').select('id_umov,grupo_cliente,cliente,cidade,situacao,data_prevista,data_final').eq('competencia_id', c.id).eq('parceiro_id', pid).eq('tipo', 'kit').order('data_prevista')),
     q(sb.from('contratos').select('valor_fixo,inicio,fim').eq('parceiro_id', pid).order('inicio', { ascending: false })),
+    q(sb.from('base_contestacoes').select('*').eq('competencia_id', c.id).eq('parceiro_id', pid).eq('ativo', true).order('criado_em')),
   ]);
   if (!pts.length && !kits.length) return null;
-  const lkK = ocultaKitParc() ? {} : await kitsColeta(c.id);
+  const ocK = ocultaKitParc();
+  const lkK = ocK ? {} : await kitsColeta(c.id);
   const fx = contr.find(k => k.inicio <= c.mes && (!k.fim || k.fim >= c.mes)); const fixo = fx ? Number(fx.valor_fixo) : 0;
   const ticket = parc.ticket_kit != null ? Number(parc.ticket_kit) : 0;
   const um = Object.fromEntries(upp.map(u => [u.cod_int, u]));
-  const vistos = new Set(); const kitsU = kits.filter(k => { if (vistos.has(k.id_umov)) return false; vistos.add(k.id_umov); return true; });
-  const M = pts.map(p => { const u = um[p.cod_int]; const feitos = u ? Number(u.retornadas) || 0 : 0; const vu = Number(p.v_unit) || 0;
-    return { 'Cliente': p.cliente, 'Cod. Int': p.cod_int, 'Loja': p.loja, 'Cidade': p.cidade, 'UF': p.uf, 'Frequência': p.frequencia, 'Previsto (atend.)': Number(p.previsto) || 0, 'Realizado Umov (atend.)': feitos, 'Diferença (atend.)': { f: '[Realizado Umov (atend.)]-[Previsto (atend.)]', v: feitos - (Number(p.previsto) || 0) }, 'V. Unit': vu, 'Valor': { f: '[Realizado Umov (atend.)]*[V. Unit]', v: +(feitos * vu).toFixed(2) } }; });
-  const K = kitsU.map(k => { const ret = k.situacao === 'Retornada de Campo';
-    return { 'Ref. Umov': k.id_umov, 'Kit': k.grupo_cliente, 'Cliente': k.cliente, 'Cidade': k.cidade, 'Data prevista': (k.data_prevista || '').slice(0, 10), 'Data final': (k.data_final || '').slice(0, 10), 'Situação': k.situacao, ...(ocultaKitParc() ? {} : { 'Coleta': lkK[k.id_umov]?.coleta || '' }), 'Valor': ocultaKitParc() ? null : (ret ? (lkK[k.id_umov] ? Number(lkK[k.id_umov].valor) : ticket) : 0) }; });
-  return { M, K, fixo, ticket };
+  // Ajustes do parceiro (os mesmos da tela "Base do mês" > "Resumo e envio"): realizado do malote, valor do kit, kits extras e serviços fora do Umov
+  const cM = Object.fromEntries(conts.filter(x => x.tipo === 'malote').map(x => [x.ref, x]));
+  const cK = Object.fromEntries(conts.filter(x => x.tipo === 'kit').map(x => [x.ref, x]));
+  const extras = conts.filter(x => x.tipo === 'kit_extra'), servs = conts.filter(x => x.tipo === 'servico');
+  const M = pts.map(p => { const u = um[p.cod_int]; const feitos = u ? Number(u.retornadas) || 0 : 0; const vu = Number(p.v_unit) || 0; const ct = cM[p.cod_int];
+    const cons = ct && ct.realizado != null ? Number(ct.realizado) : feitos;
+    return { 'Cliente': p.cliente, 'Cod. Int': p.cod_int, 'Loja': p.loja, 'Cidade': p.cidade, 'UF': p.uf, 'Frequência': p.frequencia, 'Previsto (atend.)': Number(p.previsto) || 0, 'Realizado Umov (atend.)': feitos,
+      'Realizado considerado (atend.)': cons, 'Diferença (atend.)': { f: '[Realizado considerado (atend.)]-[Previsto (atend.)]', v: cons - (Number(p.previsto) || 0) }, 'V. Unit': vu,
+      'Valor': { f: '[Realizado considerado (atend.)]*[V. Unit]', v: +(cons * vu).toFixed(2) }, 'Ajuste do parceiro': ct ? (ct.justificativa || 'Ajustado pelo parceiro') : '' }; });
+  // Todas as linhas de kit do Umov (como na tela; um kit com 2 baixas aparece 2 vezes)
+  const K = kits.map(k => { const ret = k.situacao === 'Retornada de Campo'; const ct = cK[k.id_umov];
+    const vGSM = ocK ? null : (ret ? (lkK[k.id_umov] ? Number(lkK[k.id_umov].valor) : ticket) : 0);
+    return { 'Ref. Umov': k.id_umov, 'Kit': k.grupo_cliente, 'Cliente': k.cliente, 'Cidade': k.cidade, 'Data prevista': (k.data_prevista || '').slice(0, 10), 'Data final': (k.data_final || '').slice(0, 10), 'Situação': k.situacao,
+      ...(ocK ? {} : { 'Coleta': lkK[k.id_umov]?.coleta || '', 'Valor GSM': vGSM }), 'Valor': ct ? Number(ct.valor) : vGSM, 'Ajuste do parceiro': ct ? (ct.justificativa || 'Valor informado pelo parceiro') : '' }; });
+  extras.forEach(x => K.push({ 'Ref. Umov': '(extra)', 'Kit': x.descricao || '', 'Cliente': '', 'Cidade': x.cidade || '', 'Data prevista': (x.data || '').slice(0, 10), 'Data final': '', 'Situação': 'Kit/spot fora do Umov',
+    ...(ocK ? {} : { 'Coleta': '', 'Valor GSM': 0 }), 'Valor': Number(x.valor) || 0, 'Ajuste do parceiro': x.justificativa || '' }));
+  const S2 = servs.map(x => ({ 'Data': (x.data || '').slice(0, 10), 'Serviço': x.servico || '', 'Descrição': x.descricao || '', 'Qtd.': Number(x.quantidade) || 0, 'V. unit': Number(x.valor) || 0,
+    'Total': { f: '[Qtd.]*[V. unit]', v: +((Number(x.quantidade) || 0) * (Number(x.valor) || 0)).toFixed(2) }, 'Explicação': x.justificativa || '' }));
+  return { M, K, S: S2, fixo, ticket, nAjustes: conts.length };
 }
 // Kit do Umov ligado à entrega coletada no Portal de Cotações: vale a última milha da coleta (tabela kit_coleta_link, só a GSM lê)
 async function kitsColeta(compId) { if (S.perfil?.papel === 'parceiro') return {}; S.lkCache = S.lkCache || {};
@@ -420,49 +435,52 @@ async function kitsColeta(compId) { if (S.perfil?.papel === 'parceiro') return {
 const ocultaKitParc = () => !S.previa && S.perfil?.papel === 'parceiro'; // parceiro não vê o valor (ticket médio) aplicado pela GSM aos kits/spots
 async function exportarBaseParceiro(c, parc) {
   const d = await dadosBaseParceiro(c, parc); if (!d) return null;
-  const { M, K, fixo, ticket } = d;
-  const vM = M.reduce((a, x) => a + valF(x['Valor']), 0), vK = K.reduce((a, x) => a + x['Valor'], 0);
-  const qM = M.reduce((a, x) => a + x['Realizado Umov (atend.)'], 0), qK = K.filter(x => x['Valor'] > 0).length;
-  // Resumo puxa das abas Malote e Kits (soma e contagem por fórmula)
-  const cM = n => M.length ? colLetra(Object.keys(M[0]).indexOf(n) + 1) : null, cK = n => K.length ? colLetra(Object.keys(K[0]).indexOf(n) + 1) : null;
-  const fimM = 4 + M.length, fimK = 4 + K.length;
+  const { M, K, S: SV, fixo } = d;
+  const vM = M.reduce((a, x) => a + valF(x['Valor']), 0), vK = K.reduce((a, x) => a + (Number(x['Valor']) || 0), 0), vS = SV.reduce((a, x) => a + valF(x['Total']), 0);
+  // Resumo puxa das abas Malote, Kits e Serviços (soma por fórmula); mesmas linhas da tela "Resumo e envio"
+  const col = (L, n) => L.length ? colLetra(Object.keys(L[0]).indexOf(n) + 1) : null;
+  const soma = (aba, L, n) => L.length ? `SUM('${aba}'!${col(L, n)}5:${col(L, n)}${4 + L.length})` : null;
   const resumo = [
-    { 'Item': 'Contrato fixo', 'Quantidade': null, 'Valor': fixo },
-    { 'Item': 'Malote: atendimentos registrados no Umov × valor unitário', 'Quantidade': M.length ? { f: `SUM(Malote!${cM('Realizado Umov (atend.)')}5:${cM('Realizado Umov (atend.)')}${fimM})`, v: qM } : 0,
-      'Valor': M.length ? { f: `SUM(Malote!${cM('Valor')}5:${cM('Valor')}${fimM})`, v: +vM.toFixed(2) } : 0, _q: qM, _v: vM },
-    { 'Item': ocultaKitParc() ? 'Kits/Spot (informe o valor de cada kit na aba Kits)' : `Kits/Spot retornados (última milha da coleta; sem coleta, ticket médio ${BRL2(ticket)})`, 'Quantidade': K.length ? { f: `COUNTIF(Kits!${cK('Valor')}5:${cK('Valor')}${fimK},">0")`, v: qK } : 0,
-      'Valor': K.length ? { f: `SUM(Kits!${cK('Valor')}5:${cK('Valor')}${fimK})`, v: +vK.toFixed(2) } : 0, _q: qK, _v: vK },
-  ].filter(x => (x._v ?? x['Valor']) || x._q).map(({ _q, _v, ...x }) => x);
+    { 'Item': 'Valor fixo do contrato', 'Valor': fixo },
+    { 'Item': 'Malote (atendimentos × valor unitário)', 'Valor': M.length ? { f: soma('Malote', M, 'Valor'), v: +vM.toFixed(2) } : 0 },
+    { 'Item': 'Kits/Spot', 'Valor': K.length ? { f: soma('Kits', K, 'Valor'), v: +vK.toFixed(2) } : 0 },
+    { 'Item': 'Serviços fora do Umov', 'Valor': SV.length ? { f: soma('Serviços fora do Umov', SV, 'Total'), v: +vS.toFixed(2) } : 0 },
+  ];
   const prazo = c.prazo_envio ? ` · confira e devolva até ${fmtD(c.prazo_envio)}` : '';
   const buf = await planilhaPadrao({ titulo: `Base do mês · ${parc.regiao} · ${parc.nome || ''}`, sub: `${nomeMes(c.mes)}${prazo}`, abas: [
-    { nome: 'Resumo', linhas: resumo, sub: 'Valores pela base GSM, antes dos ajustes do parceiro. Informe extras e divergências com explicação.' },
+    { nome: 'Resumo', linhas: resumo, totalRotulo: 'Total a enviar', sub: d.nAjustes ? `Base do mês com os ${d.nAjustes} ajuste(s) informados (mesmo total da tela "Resumo e envio").` : 'Valores pela base GSM. Informe extras e divergências com explicação.' },
     { nome: 'Malote', linhas: M.length ? M : [{ 'Cliente': '(sem pontos de malote)' }] },
-    { nome: 'Kits', linhas: K.length ? K : [{ 'Ref. Umov': '(sem kits no Umov)' }] }] });
+    { nome: 'Kits', linhas: K.length ? K : [{ 'Ref. Umov': '(sem kits no Umov)' }] },
+    { nome: 'Serviços fora do Umov', linhas: SV.length ? SV : [{ 'Data': '(sem serviços fora do Umov)' }] }] });
   return { buf, nome: `Base_${nomeMes(c.mes).replace('/', '_')}_${safeName(parc.regiao || 'parceiro')}.xlsx` };
 }
 // Uma única planilha com todas as praças do grupo: resumo por praça + malote e kits com a coluna Praça
 async function exportarBaseGrupo(c, parcs) {
   const res = [], M = [], K = [];
   const tmp = [];
+  const SV = [];
   for (const p of parcs) { const d = await dadosBaseParceiro(c, p); if (!d) continue;
-    const vM = d.M.reduce((a, x) => a + valF(x['Valor']), 0), vK = d.K.reduce((a, x) => a + x['Valor'], 0);
-    tmp.push({ p, d, vM, vK, qM: d.M.reduce((a, x) => a + x['Realizado Umov (atend.)'], 0), qK: d.K.filter(x => x['Valor'] > 0).length });
-    d.M.forEach(x => M.push({ 'Praça': p.regiao, ...x })); d.K.forEach(x => K.push({ 'Praça': p.regiao, ...x })); }
+    const vM = d.M.reduce((a, x) => a + valF(x['Valor']), 0), vK = d.K.reduce((a, x) => a + (Number(x['Valor']) || 0), 0), vS = d.S.reduce((a, x) => a + valF(x['Total']), 0);
+    tmp.push({ p, d, vM, vK, vS, qM: d.M.reduce((a, x) => a + x['Realizado considerado (atend.)'], 0), qK: d.K.filter(x => x['Valor'] > 0).length });
+    d.M.forEach(x => M.push({ 'Praça': p.regiao, ...x })); d.K.forEach(x => K.push({ 'Praça': p.regiao, ...x })); d.S.forEach(x => SV.push({ 'Praça': p.regiao, ...x })); }
   if (!tmp.length) return null;
   // Resumo por praça com SOMASES/CONT.SES nas abas Malote e Kits (coluna Praça)
   const cM = n => colLetra(Object.keys(M[0] || { 'Praça': 0 }).indexOf(n) + 1), cK = n => colLetra(Object.keys(K[0] || { 'Praça': 0 }).indexOf(n) + 1);
   const rM = col => `Malote!$${col}$5:$${col}$${4 + M.length}`, rK = col => `Kits!$${col}$5:$${col}$${4 + K.length}`;
-  tmp.forEach(({ p, d, vM, vK, qM, qK }) => res.push({ 'Praça': p.regiao, 'Parceiro': p.nome || '', 'Fixo do contrato': d.fixo,
-    'Realizado Umov (atend.)': M.length ? { f: `SUMIFS(${rM(cM('Realizado Umov (atend.)'))},${rM('A')},[Praça])`, v: qM } : 0,
+  const rS = col => `'Serviços fora do Umov'!$${col}$5:$${col}$${4 + SV.length}`, cS = n => colLetra(Object.keys(SV[0] || { 'Praça': 0 }).indexOf(n) + 1);
+  tmp.forEach(({ p, d, vM, vK, vS, qM, qK }) => res.push({ 'Praça': p.regiao, 'Parceiro': p.nome || '', 'Fixo do contrato': d.fixo,
+    'Realizado considerado (atend.)': M.length ? { f: `SUMIFS(${rM(cM('Realizado considerado (atend.)'))},${rM('A')},[Praça])`, v: qM } : 0,
     'Valor Malote': M.length ? { f: `SUMIFS(${rM(cM('Valor'))},${rM('A')},[Praça])`, v: +vM.toFixed(2) } : 0,
     'Kits retornados': K.length ? { f: `COUNTIFS(${rK('A')},[Praça],${rK(cK('Valor'))},">0")`, v: qK } : 0,
     'Valor Kits/Spot': K.length ? { f: `SUMIFS(${rK(cK('Valor'))},${rK('A')},[Praça])`, v: +vK.toFixed(2) } : 0,
-    'Total': { f: '[Fixo do contrato]+[Valor Malote]+[Valor Kits/Spot]', v: +(d.fixo + vM + vK).toFixed(2) } }));
+    'Valor Serviços fora do Umov': SV.length ? { f: `SUMIFS(${rS(cS('Total'))},${rS('A')},[Praça])`, v: +vS.toFixed(2) } : 0,
+    'Total a enviar': { f: '[Fixo do contrato]+[Valor Malote]+[Valor Kits/Spot]+[Valor Serviços fora do Umov]', v: +(d.fixo + vM + vK + vS).toFixed(2) } }));
   const g = nomeGrupo(parcs[0]); const prazo = c.prazo_envio ? ` · confira e devolva até ${fmtD(c.prazo_envio)}` : '';
   const buf = await planilhaPadrao({ titulo: `Base do mês · ${g} · ${res.length} praças`, sub: `${nomeMes(c.mes)}${prazo}`, abas: [
-    { nome: 'Resumo por praça', linhas: res, sub: 'Valores pela base GSM, antes dos ajustes do parceiro (kits pelo ticket médio de cada praça). Informe extras e divergências com explicação.' },
+    { nome: 'Resumo por praça', linhas: res, sub: 'Base do mês de cada praça com os ajustes informados pelo parceiro (mesmo total da tela "Resumo e envio").' },
     { nome: 'Malote', linhas: M.length ? M : [{ 'Praça': '(sem pontos de malote)' }] },
-    { nome: 'Kits', linhas: K.length ? K : [{ 'Praça': '(sem kits no Umov)' }] }] });
+    { nome: 'Kits', linhas: K.length ? K : [{ 'Praça': '(sem kits no Umov)' }] },
+    { nome: 'Serviços fora do Umov', linhas: SV.length ? SV : [{ 'Praça': '(sem serviços fora do Umov)' }] }] });
   return { buf, nome: `Base_${nomeMes(c.mes).replace('/', '_')}_${safeName(g)}_${res.length}_pracas.xlsx` };
 }
 async function baixarBaseGrupo(c, parcs, btn) {
@@ -2428,7 +2446,7 @@ async function planilhaPadrao({ titulo, sub, abas }) {
     const somar = cols.map((k, j) => (tipo[j] === 'moeda' && !/^(Ticket|V\. Unit)/.test(k)) || (tipo[j] === 'int' && RX_SOMA_INT.test(k)));
     if (L.length && somar.some(Boolean)) { const tr = ws.getRow(5 + L.length); const ini = 5, fim = 4 + L.length;
       cols.forEach((k, j) => { const c = tr.getCell(j + 1); c.font = { ...F, bold: true }; c.fill = fill('FFEDEBE8'); c.border = { ...borda, top: { style: 'medium', color: { argb: 'FF262626' } } };
-        if (j === 0) c.value = 'Total';
+        if (j === 0) c.value = aba.totalRotulo || 'Total';
         else if (somar[j]) { const col = ws.getColumn(j + 1).letter; c.value = { formula: `SUBTOTAL(9,${col}${ini}:${col}${fim})`, result: L.reduce((a, r) => a + (Number(valF(r[k])) || 0), 0) }; c.numFmt = tipo[j] === 'moeda' ? MOEDA : '#,##0'; } }); }
     if (L.length) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + L.length, column: nc } };
     cols.forEach((k, j) => { const amostra = L.slice(0, 400).map(r => { const x = valF(r[k]); return x == null ? '' : tipo[j] === 'moeda' ? 'R$ ' + Number(x).toFixed(2) + '000' : String(x); });
