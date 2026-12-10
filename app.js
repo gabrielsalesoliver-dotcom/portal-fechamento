@@ -5602,6 +5602,9 @@ const ESC_R = {
   'coletas-umov': { nome: 'Coletas no uMov', f: 'locais', cor: '#3FD6E0', corpo: '#164A4E', ac: 'pino', cg: 'pino', dur: 7 },
   'pacote-transcricao': { nome: 'Pacote de transcrição', f: 'whatsapp', cor: '#C9A46A', corpo: '#4A3A22', ac: 'prancheta', cg: 'folha', dur: 6 },
   'pagamento-combag-logim': { nome: 'Pagamento Combag', f: 'usuarios', cor: '#FFD23F', corpo: '#5A4A12', ac: 'calc', cg: 'folha', dur: 6 },
+  'ronda-nf-parceiros': { nome: 'Ronda de NFs', f: 'usuarios', cor: '#7C5CFF', corpo: '#2E2257', ac: 'lupa', cg: 'folha', dur: 7 },
+  'cobranca-fechamento': { nome: 'Cobrança de base e NF', f: 'usuarios', cor: '#FF6B6B', corpo: '#5A2222', ac: 'fone', cg: 'balao', dur: 7 },
+  'relatorio-robos': { nome: 'Relatório semanal', f: 'banco', cor: '#B8E986', corpo: '#3A4A22', ac: 'prancheta', cg: 'folha', dur: 5 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
 const ESC_CSS = `#esc{--bg:#0E0D0E;color:#F2F2F3;background:#0E0D0E;border-radius:18px;padding:22px;font-family:Poppins,system-ui,sans-serif}
@@ -5643,7 +5646,7 @@ async function escCarregar() {
   if (D) S.escDia = D; return T;
 }
 const ESC_AGENDA_DESDE = +new Date('2026-12-08T14:52:00Z');
-const ESC_ROTINAS = ['coletas-umov', 'emissor-cte-renasoft', 'canhoteiro-whatsapp', 'cobrador-whatsapp', 'cancelador-cte-renasoft', 'pacote-transcricao', 'pagamento-combag-logim', 'vigia-seguranca'];
+const ESC_ROTINAS = ['coletas-umov', 'emissor-cte-renasoft', 'canhoteiro-whatsapp', 'cobrador-whatsapp', 'cancelador-cte-renasoft', 'pacote-transcricao', 'pagamento-combag-logim', 'vigia-seguranca', 'ronda-nf-parceiros', 'cobranca-fechamento'];
 const ESC_ST = { ok: ['var(--eco, #1D9E75)', 'feito'], nada: ['#7CC4A8', 'rodou, nada a fazer'], esperando: ['#EF9F27', 'esperando você'], falhou: ['#E24B4A', 'falhou'], atrasado: ['#E24B4A', 'não rodou'], rodando: ['#378ADD', 'rodando agora'] };
 function escQuadroDados(robos) {
   const D = S.escDia || { execucoes: [], pendencias: [] }, agora = Date.now(), por = {};
@@ -6013,6 +6016,9 @@ function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
 // Entrar numa sala: o mapa dá lugar ao interior da sala (pessoas, robôs e o que chega lá), com porta para voltar
 // ===== ficha do robô: o que ele sabe fazer, quando sai e como foram as últimas rodadas =====
 const ESC_SKILLS = {
+  'ronda-nf-parceiros': ['Ronda 3x por dia (dias úteis, 8h40, 11h40 e 14h40)', 'Procurar NF, fatura e boleto dos parceiros no WhatsApp (privado) e no Outlook', 'Conferir valor e CNPJ com a base aprovada no portal', 'Anexar a NF como conferida quando bate', 'Divergência ou base não aprovada: só avisar o Sales'],
+  'cobranca-fechamento': ['Ronda 1x por dia (dias úteis, 10h13)', 'Mandar a base do mês (Excel do portal) no privado de quem ainda não validou', 'Recobrar a base após 2 dias úteis sem resposta', 'Cobrar a NF 2 dias úteis após a aprovação, no valor aprovado', 'Nunca aprova base nem anexa NF; parceiro que respondeu vai para o Sales'],
+  'relatorio-robos': ['Toda sexta às 17h22', 'Resumo da semana: rodadas, falhas e pendências do Sales', 'Números da semana contra a anterior (CT-es, canhotos, frete liberado)', 'Regras novas que o Sales definiu', 'Manda no celular'],
   'cancelador-cte-renasoft': ['Ronda 1x por dia (dias úteis, 16h37) no alerta de coletas reprogramadas do Portal de Cotações', 'Cancelar só CT-e da COMBAG (nunca Avelino) — confere no RenaSoft antes', 'Cancelar na SEFAZ pelo RenaSoft: Itens → Evento CT-e → Cancelamento, motivo "Coleta reprogramada - servico nao realizado"', 'Tentar também fora dos 7 dias (a SEFAZ aceitou até ~28 dias)', 'Tirar do financeiro e do controle de entregas', 'Cancelar a coleta no portal (Outro: "Estava reprogramada mais de 3x")', 'Registrar cada cancelamento no escritório (cliente, coleta, CT-e e protocolo)'],
   'umov-sync-hora': ['Ler no Umov os atendimentos de hoje e de ontem', 'Atualizar situação, status GSM e baixas', 'Registrar quem incluiu cada atendimento', 'Alimentar a Operação ao vivo'],
   'umov-sync-noite': ['Revisar os últimos 7 dias no Umov', 'Pegar baixas feitas depois do dia', 'Pegar cancelamentos atrasados'],
@@ -6029,7 +6035,7 @@ const ESC_SKILLS = {
   'cobrador-whatsapp': ['Baixar do portal a lista de notas Massei sem canhoto', 'Cobrar no privado do responsável de cada praça (coleta com 6 dias ou mais)', 'Não repetir a mesma NF em menos de 2 dias úteis', 'Ler as respostas e baixar as fotos que os parceiros mandam', 'Aceitar só canhoto assinado e subir no Portal de Cotações', 'Avisar as praças sem contato cadastrado'],
   'emissor-cte-renasoft': ['Ronda de hora em hora no Portal de Cotações (8h05–18h05, dias úteis)', 'Massei: tabela de rotas fracionadas, importar NF-e e gerar o lote', 'Massei: aprovar, averbar e mandar o PDF no grupo Fluxo de documentos', 'COMBAG Guarulhos: CT-e manual pelo assistente, lendo a NF em PDF (CFOP 5353/6353)', 'Ideia e Costura: CT-e manual pelo assistente (CFOP 5353/6353)', 'Cadastrar destinatário novo pela Receita', 'Conferir o frete com a cotação antes de aprovar', 'Lançar o número e o PDF do CT-e na coleta', 'Fatura da Massei no RenaSoft: Duplicata CTRC com os CT-es validados do portal, conferindo o total (quinzenal, quando o Sales avisar)'],
 };
-const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar a averbação na ATM quando passa de 8 dias (erro 045)', 'CT-e antigo que a SEFAZ não cancela: anulação ou CT-e de substituição'], 'emissor-cte-renasoft': ['Fatura da Massei: incluir os CT-es que faltam e os duplicados (só quando o Sales avisar)', 'COMBAG São Gonçalo/RJ (falta o motorista)', 'Demais clientes do portal', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
+const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar a averbação na ATM quando passa de 8 dias (erro 045)', 'CT-e antigo que a SEFAZ não cancela: anulação ou CT-e de substituição'], 'emissor-cte-renasoft': ['Fatura da Massei: incluir os CT-es que faltam e os duplicados (só quando o Sales avisar)', 'Maggenta, Versus, Baviplast e MAC (na próxima coleta de cada um)', 'Envio de documentos aos parceiros (DC-e)'], 'vigia-seguranca': ['Ronda automática (ainda é só quando você pede)'] };
 function escAbrirRobo(job) {
   const $ = sel => document.querySelector(sel); // a ficha fica no body, fora de #app
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
