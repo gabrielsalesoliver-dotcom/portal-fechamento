@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0920';
+const VERSAO = '2026.12.10-0925';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5627,11 +5627,11 @@ async function vRoboNumeros() {
   const TM = K.tempo_manual || {}, hd = n(TM.horas_dia) || 8, du = Math.max(1, n(K.dias_uteis));
   const tarefas = [['CT-es emitidos', n(K.ctes_emitidos), n(TM.cte), '#DB2242'], ['Canhotos achados e subidos', n(K.canhotos_subidos), n(TM.canhoto), '#1E9E6A'], ['Cobranças de canhoto', n(K.cobrancas), n(TM.cobranca), '#F2B544'], ['Coletas incluídas no uMov', n(K.coletas_umov), n(TM.coleta_umov), '#3FD6E0']]
     .map(([t, q, mi, c]) => ({ t, q, mi, c, h: q * mi / 60 }));
-  const hTot = tarefas.reduce((a, x) => a + x.h, 0), pessoas = hTot / (du * hd), maxH = Math.max(1, ...tarefas.map(x => x.h));
+  const hTot = tarefas.reduce((a, x) => a + x.h, 0), pessoasEx = hTot / (du * hd), pessoas = Math.max(1, Math.round(pessoasEx)), maxH = Math.max(1, ...tarefas.map(x => x.h));
   const H1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   const pessoasHtml = `<div class="rn-card" style="border-top:4px solid var(--brand)"><div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">
-      <div style="flex:0 0 auto;display:flex;align-items:center;gap:14px"><span style="display:flex;gap:2px;color:var(--brand)">${Array.from({ length: Math.max(1, Math.ceil(pessoas)) }, (_, i) => `<svg aria-hidden="true" width="34" height="46" viewBox="0 0 24 32" style="opacity:${i < Math.floor(pessoas) || pessoas - Math.floor(pessoas) >= .5 ? 1 : .35}"><circle cx="12" cy="7" r="5.5" fill="currentColor"/><path d="M2 31c0-7 4.5-12 10-12s10 5 10 12z" fill="currentColor"/></svg>`).join('')}</span>
-        <div><div style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-1px">${H1(pessoas)}</div><div style="font-size:14px;font-weight:600">pessoas em tempo integral</div><div class="nota" style="font-size:12px">fariam à mão o que os robôs fizeram</div></div></div>
+      <div style="flex:0 0 auto;display:flex;align-items:center;gap:14px"><span style="display:flex;gap:2px;color:var(--brand)">${Array.from({ length: Math.max(1, Math.ceil(pessoas)) }, (_, i) => `<svg aria-hidden="true" width="34" height="46" viewBox="0 0 24 32" ><circle cx="12" cy="7" r="5.5" fill="currentColor"/><path d="M2 31c0-7 4.5-12 10-12s10 5 10 12z" fill="currentColor"/></svg>`).join('')}</span>
+        <div><div style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-1px">${N(pessoas)}</div><div style="font-size:14px;font-weight:600">${pessoas === 1 ? 'pessoa' : 'pessoas'} em tempo integral</div><div class="nota" style="font-size:11px">conta exata: ${pessoasEx.toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</div><div class="nota" style="font-size:12px">fariam à mão o que os robôs fizeram</div></div></div>
       <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:9px;min-width:0">
         ${tarefas.map(x => `<div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto"><span>${x.t}<br><span class="nota" style="font-size:11px">${N(x.q)} × ${N(x.mi)} min</span></span><div class="rn-bar" style="height:14px"><i style="width:${100 * x.h / maxH}%;background:${x.c}"></i></div><b>${H1(x.h)} h</b></div>`).join('')}
         <div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto;border-top:1px solid var(--rule);padding-top:8px"><b>Total</b><span></span><b>${H1(hTot)} h</b></div></div></div>
