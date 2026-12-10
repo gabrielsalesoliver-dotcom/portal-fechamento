@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.08-1510';
+const VERSAO = '2026.12.10-0840';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5563,19 +5563,19 @@ const ESC_F = {
   planilha: { nome: 'Planilha da carteira', sala: 'Arquivo', sub: 'carteira de pontos', x: 1010, y: 120, ic: '<rect x="5" y="4" width="22" height="24" rx="3"/><path d="M5 12h22M5 20h22M14 4v24"/>' },
   locais: { nome: 'Cadastro de pontos', sala: 'Cadastro', sub: 'endereços e clientes', x: 160, y: 400, ic: '<path d="M16 28s-8-8-8-14a8 8 0 0116 0c0 6-8 14-8 14z"/><circle cx="16" cy="14" r="3"/>' },
   whatsapp: { nome: 'Grupos do WhatsApp', sala: 'Sala WhatsApp', sub: 'canhotos Massei → Portal de Cotações', x: 975, y: 640, ic: '<path d="M16 4a12 12 0 00-10.4 18L4 28l6.2-1.6A12 12 0 1016 4z"/>' },
-  renasoft: { nome: 'RenaSoft', sala: 'Mesa de Documentação', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
+  renasoft: { nome: 'RenaSoft', sala: 'Documentação', sub: 'emissão de CT-e', x: 1010, y: 260, solta: true, ic: '<rect x="4" y="5" width="24" height="16" rx="2"/><path d="M12 27h8M16 21v6M9 11h8M9 15h12"/>' },
   portaria: { nome: 'Segurança', sala: 'Portaria', sub: 'ronda de segurança', x: 600, y: 690, solta: true, ic: '<path d="M16 4l10 4v7c0 6-4.5 10.5-10 13-5.5-2.5-10-7-10-13V8z"/>' },
+  fechamento: { nome: 'NFs e bases dos parceiros', sala: 'Fechamento', sub: 'NFs, bases e pagamentos', x: 960, y: 420, ic: '<rect x="6" y="4" width="20" height="24" rx="2"/><path d="M11 11h10M11 16h10M11 21h6"/>' },
+  coletas: { nome: 'Coletas do portal', sala: 'Coletas', sub: 'coletas → uMov', x: 960, y: 640, ic: '<rect x="3" y="10" width="17" height="12" rx="2"/><path d="M20 14h5l4 4v4h-9z"/><circle cx="9" cy="24" r="2.5"/><circle cx="24" cy="24" r="2.5"/>' },
   usuarios: { nome: 'Usuários do portal', sala: 'Recepção', sub: 'pedidos e envios', x: 1040, y: 400, ic: '<circle cx="12" cy="11" r="4"/><path d="M4 26c0-5 4-8 8-8s8 3 8 8"/><circle cx="22" cy="12" r="3"/><path d="M21 18c4 0 7 3 7 7"/>' },
 };
 // prédio: cada andar tem suas salas; o portal é o elevador no centro de todos os andares
 const ESC_ANDARES = [
-  { id: 'documentacao', nome: '2º andar', sub: 'Documentação e canhotos', salas: ['whatsapp', 'renasoft'], cor: '#FF5C8A' },
-  { id: 'operacao', nome: '1º andar', sub: 'Operação', salas: ['umov', 'locais', 'planilha'], cor: '#4D9FFF' },
-  { id: 'terreo', nome: 'Térreo', sub: 'Recepção e portaria', salas: ['usuarios'], cor: '#4CD98A' },
-  { id: 'subsolo', nome: 'Subsolo', sub: 'Data center', salas: ['banco'], cor: '#9DB4CC' },
+  { id: 'pc', nome: 'Ala do PC', sub: 'Robôs operacionais · rodam no computador da GSM', salas: ['whatsapp', 'renasoft', 'fechamento', 'coletas', 'portaria'], cor: '#FF5C8A' },
+  { id: 'banco', nome: 'Ala do banco', sub: 'Robôs automáticos · rodam no banco do portal', salas: ['umov', 'planilha', 'locais', 'usuarios', 'banco'], cor: '#4D9FFF' },
 ];
-const ESC_POS = { documentacao: { whatsapp: [290, 170], renasoft: [910, 170] }, operacao: { umov: [260, 150], planilha: [940, 150], locais: [960, 600] }, terreo: { usuarios: [300, 170] }, subsolo: { banco: [600, 120] } };
-const ESC_ROT = ['predio', 'documentacao', 'operacao', 'terreo', 'subsolo'];
+const ESC_POS = { pc: { whatsapp: [250, 150], renasoft: [950, 150], fechamento: [960, 420], coletas: [960, 640] }, banco: { umov: [250, 150], banco: [600, 110], planilha: [950, 150], locais: [960, 420], usuarios: [960, 640] } };
+const ESC_ROT = ['predio', 'pc', 'banco'];
 const ESC_AC = { caixa: '<path d="M3 6l6-3 6 3v7l-6 3-6-3z" fill="currentColor" opacity=".85"/><path d="M3 6l6 3 6-3M9 9v7" stroke="#0006" fill="none"/>', wifi: '<path d="M3 7a9 9 0 0112 0M5.5 9.5a5.5 5.5 0 017 0"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/>', lanterna: '<path d="M4 6h6v6H4zM10 7l6-3v10l-6-3z" fill="currentColor"/>',
   fone: '<path d="M3 11V9a6 6 0 0112 0v2"/><rect x="2" y="10" width="4" height="6" rx="1.5" fill="currentColor"/><rect x="12" y="10" width="4" height="6" rx="1.5" fill="currentColor"/>',
   pino: '<path d="M9 17s-5-5.2-5-9a5 5 0 0110 0c0 3.8-5 9-5 9z" fill="currentColor"/>', prancheta: '<rect x="3" y="3" width="12" height="14" rx="2" fill="currentColor"/>',
@@ -5588,6 +5588,7 @@ const ESC_R = {
   'umov-sync-hora': { nome: 'Sincronização', f: 'umov', cor: '#4D9FFF', corpo: '#1D3A63', ac: 'wifi', cg: 'malote', dur: 6 },
   'umov-sync-noite': { nome: 'Turno da noite', f: 'umov', cor: '#A77BFF', corpo: '#33245A', ac: 'lanterna', cg: 'malote', dur: 8 },
   'umov-base-mes': { nome: 'Base do mês', f: 'umov', cor: '#3FD6E0', corpo: '#164A4E', ac: 'camadas', cg: 'folha', dur: 7 },
+  'um-coletas-sync': { nome: 'Copiador das coletas', f: 'locais', cor: '#E0A3FF', corpo: '#46245A', ac: 'caixa', cg: 'folha', dur: 6 },
   'umov-locais': { nome: 'Locais', f: 'locais', cor: '#FF9640', corpo: '#5C3416', ac: 'pino', cg: 'pino', dur: 7 },
   'umov-base-pedidos': { nome: 'Atendente', f: 'usuarios', cor: '#4CD98A', corpo: '#17472D', ac: 'fone', cg: 'balao', dur: 4 },
   'carteira-planilha': { nome: 'Carteira', f: 'planilha', cor: '#FFD23F', corpo: '#5A4A12', ac: 'prancheta', cg: 'folha', dur: 6 },
@@ -5599,12 +5600,12 @@ const ESC_R = {
   'emissor-cte-renasoft': { nome: 'Emissor de CT-e e fatura', f: 'renasoft', cor: '#FF5C8A', corpo: '#5A1F33', ac: 'prancheta', cg: 'folha', dur: 8 },
   'cancelador-cte-renasoft': { nome: 'Cancelador de CT-e', f: 'renasoft', cor: '#FF8A3D', corpo: '#5A2E12', ac: 'vassoura', cg: 'folha', dur: 6 },
   'vigia-seguranca': { nome: 'Vigia', f: 'portaria', cor: '#4D9FFF', corpo: '#1F2A44', ac: 'lupa', cg: 'folha', dur: 6 },
-  'coletas-umov': { nome: 'Coletas no uMov', f: 'locais', cor: '#3FD6E0', corpo: '#164A4E', ac: 'pino', cg: 'pino', dur: 7 },
+  'coletas-umov': { nome: 'Coletas no uMov', f: 'coletas', cor: '#3FD6E0', corpo: '#164A4E', ac: 'pino', cg: 'pino', dur: 7 },
   'pacote-transcricao': { nome: 'Pacote de transcrição', f: 'whatsapp', cor: '#C9A46A', corpo: '#4A3A22', ac: 'prancheta', cg: 'folha', dur: 6 },
-  'pagamento-combag-logim': { nome: 'Pagamento Combag', f: 'usuarios', cor: '#FFD23F', corpo: '#5A4A12', ac: 'calc', cg: 'folha', dur: 6 },
-  'ronda-nf-parceiros': { nome: 'Ronda de NFs', f: 'usuarios', cor: '#7C5CFF', corpo: '#2E2257', ac: 'lupa', cg: 'folha', dur: 7 },
-  'cobranca-fechamento': { nome: 'Cobrança de base e NF', f: 'usuarios', cor: '#FF6B6B', corpo: '#5A2222', ac: 'fone', cg: 'balao', dur: 7 },
-  'relatorio-robos': { nome: 'Relatório semanal', f: 'banco', cor: '#B8E986', corpo: '#3A4A22', ac: 'prancheta', cg: 'folha', dur: 5 },
+  'pagamento-combag-logim': { nome: 'Pagamento Combag', f: 'fechamento', cor: '#FFD23F', corpo: '#5A4A12', ac: 'calc', cg: 'folha', dur: 6 },
+  'ronda-nf-parceiros': { nome: 'Ronda de NFs', f: 'fechamento', cor: '#7C5CFF', corpo: '#2E2257', ac: 'lupa', cg: 'folha', dur: 7 },
+  'cobranca-fechamento': { nome: 'Cobrança de base e NF', f: 'fechamento', cor: '#FF6B6B', corpo: '#5A2222', ac: 'fone', cg: 'balao', dur: 7 },
+  'relatorio-robos': { nome: 'Relatório semanal', f: 'portaria', cor: '#B8E986', corpo: '#3A4A22', ac: 'prancheta', cg: 'folha', dur: 5 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
 const ESC_CSS = `#esc{--bg:#0E0D0E;color:#F2F2F3;background:#0E0D0E;border-radius:18px;padding:22px;font-family:Poppins,system-ui,sans-serif}
@@ -5802,7 +5803,7 @@ function desenharEscritorio(T) {
   const viaj = robos.filter(r => r.est === 'viajando'), par = robos.filter(r => r.est === 'parado'), fal = robos.filter(r => r.est === 'falha');
   if (!S.escAndar) S.escAndar = 'predio';
   const andarAt = ESC_ANDARES.find(a => a.id === S.escAndar), F = {};
-  if (andarAt) andarAt.salas.forEach(k => { const [x, y] = ESC_POS[andarAt.id][k]; F[k] = { ...ESC_F[k], x, y }; });
+  if (andarAt) andarAt.salas.filter(k => k !== 'portaria').forEach(k => { const [x, y] = ESC_POS[andarAt.id][k]; F[k] = { ...ESC_F[k], x, y }; });
   const linhas = Object.entries(F).filter(([k, f]) => !f.solta).map(([k, f]) => `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#2E2A33" stroke-width="38" stroke-linecap="round"/><line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="#38333E" stroke-width="30" stroke-linecap="round"/>`).join('') + Object.entries(F).filter(([k, f]) => !f.solta).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k]; return `<line x1="600" y1="360" x2="${f.x}" y2="${f.y}" stroke="${c || '#4A4552'}" stroke-width="3" stroke-dasharray="${c ? '' : '2 10'}" class="${c && !falhaF[k] ? 'on' : ''}"/>`; }).join('');
   const fontes = Object.entries(F).map(([k, f]) => { const c = falhaF[k] ? '#FF5A6E' : cor[k];
     return `<button type="button" data-sala="${k}" title="Abrir ${f.sala}" style="position:absolute;left:${f.x - 115}px;top:${f.y - 62}px;width:230px;height:124px;box-sizing:border-box;cursor:pointer;color:inherit;font:inherit;text-align:left;padding:0;border:5px solid #3E3C46;border-radius:6px;background:${c ? c + '14' : '#1D1B21'};box-shadow:inset 0 0 0 1px #00000055${c ? `,0 0 26px ${c}44` : ''};display:flex;flex-direction:column">
@@ -5850,11 +5851,11 @@ function desenharEscritorio(T) {
       ${ESC_PLANTA(20, 20)}${ESC_PLANTA(380, 20)}${ESC_PLANTA(790, 20)}${ESC_PLANTA(1140, 520)}${ESC_PLANTA(20, 500)}
       <div aria-hidden="true" title="Bebedouro" style="position:absolute;left:440px;top:480px"><svg width="26" height="40" viewBox="0 0 26 40"><rect x="5" y="14" width="16" height="24" rx="3" fill="#D8DDE4"/><rect x="7" y="2" width="12" height="14" rx="5" fill="#6FA8DC" opacity=".8"/><rect x="10" y="22" width="6" height="3" fill="#4D9FFF"/></svg></div>
       <div style="position:absolute;left:470px;top:262px;width:260px;height:196px;border-radius:50%;background:radial-gradient(#3A2A30,#2A231E 70%);"></div>
-      <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}${S.escAndar === 'terreo' ? '<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/>' : ''}</svg>${fontes}
+      <svg aria-hidden="true" width="1200" height="770" style="position:absolute;left:0;top:0">${linhas}${S.escAndar === 'pc' ? '<line x1="600" y1="360" x2="600" y2="640" stroke="#2A2930" stroke-width="10" stroke-linecap="round"/>' : ''}</svg>${fontes}
       <div style="position:absolute;left:24px;top:546px;width:468px;box-sizing:border-box;border-radius:14px;background:#16151A;border:2px dashed #34333B;padding:6px 8px">
         <div class="linha" style="justify-content:space-between"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#FFD23F">Canto da recarga</b><span class="mono" style="font-size:10px;color:#8E8D96">${parq.length} carregando a bateria</span></div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px">${pa || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>
-      ${S.escAndar === 'terreo' ? `<div data-sala="portaria" role="button" tabindex="0" title="Ver a última ronda de segurança" style="cursor:pointer;position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
+      ${S.escAndar === 'pc' ? `<div data-sala="portaria" role="button" tabindex="0" title="Ver a última ronda de segurança" style="cursor:pointer;position:absolute;left:500px;top:585px;width:200px;height:165px;box-sizing:border-box;border-radius:14px 14px 0 0;background:#16151A;border:2px solid #2E3F66;border-bottom:6px solid #4D9FFF;display:flex;flex-direction:column;align-items:center;padding-top:6px">
         <b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b>${portaria || '<span style="font-size:11px;color:#8E8D96;margin-top:20px">Segurança em ronda</span>'}</div>` : ''}
       ${vi}${fa}
       <div style="position:absolute;left:500px;top:270px;width:200px;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
@@ -5870,7 +5871,7 @@ function desenharEscritorio(T) {
         <div id="esc-feed" style="overflow-y:auto;${S.escTv ? 'flex:1;min-height:0' : 'max-height:330px'};padding-right:6px">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
-        ${robos.map(r => `<div class="linha" data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="Ver as skills" style="justify-content:space-between;font-size:12px;cursor:pointer"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${ESC_F[r.f].solta ? 'mesa à parte · ' + ESC_F[r.f].nome.toLowerCase() : 'portal ⇄ ' + ESC_F[r.f].nome.toLowerCase()}</span></div>`).join('')}</section>
+        ${ESC_ANDARES.map(a => { const rs = robos.filter(r => a.salas.includes(r.f)); return rs.length ? `<div style="margin-top:4px;padding:3px 0 3px 8px;border-left:4px solid ${a.cor}"><b style="font-size:12px;color:${a.cor}">${a.nome}</b> <span style="font-size:11px;color:#8E8D96">· ${a.sub.split(' · ')[0]}, ${rs.length}</span></div>` + rs.map(r => `<div class="linha" data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="Ver as skills" style="justify-content:space-between;font-size:12px;cursor:pointer"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${(ESC_F[r.f] || {}).sala || ''}</span></div>`).join('') : ''; }).join('')}</section>
     </div>`;
   S.escMob = !S.escTv && escMobAgora();
   if (S.escMob) {
@@ -5895,7 +5896,7 @@ function desenharEscritorio(T) {
   $('#esc').style.padding = ''; { const tp = $('#main .topo'); if (tp) tp.classList.remove('esc-topo-mob'); }
   const abas = escAbasHtml(robos, viaj);
   const predio = escPredioHtml(robos);
-  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div style="position:relative"><div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o prédio em 3D…</div></div>${escCard3d(robos)}</div>` : S.escAndar === 'predio' ? predio : mapa);
+  const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div style="position:relative"><div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o escritório em 3D…</div></div>${escCard3d(robos)}</div>` : S.escAndar === 'predio' ? predio : mapa);
   $('#esc').innerHTML = S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
@@ -5912,7 +5913,7 @@ function desenharEscritorio(T) {
 }
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
 function escAbasHtml(robos, viaj) {
-  return `<div role="tablist" aria-label="Andares do prédio" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Prédio', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
+  return `<div role="tablist" aria-label="Alas do escritório" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Escritório inteiro', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
     return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}${esc3dSim() ? `<button type="button" id="esc3d-qual" title="Trocar a qualidade do 3D" style="margin-left:auto;min-height:40px;cursor:pointer;font:inherit;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid #2A2930;background:#17161A;color:#C9C9CC">${esc3dAlta() ? '✨ Qualidade alta' : '⚡ Modo leve'}</button>` : ''}</div>`;
 }
 // 3D: carrega o Three.js uma vez e reaproveita a mesma cena entre as atualizações
@@ -5930,25 +5931,28 @@ function esc3dMontar(robos) {
 const esc3dAlta = () => { try { return localStorage.getItem('esc3dQualidade') === 'alta'; } catch (e) { return false; } };
 const esc3dSim = () => S.esc3dOk !== false && !!window.WebGLRenderingContext;
 function escPredioHtml(robos) {
+  // um andar só: Ala do PC à esquerda, Ala do banco à direita e o portal (elevador) no meio
   const est = k => { const rs = robos.filter(r => r.f === k); return rs.some(r => r.est === 'falha') ? 'falha' : rs.some(r => r.est === 'viajando') ? 'on' : 'off'; };
-  const andar = (a, i) => { const rs = robos.filter(r => a.salas.includes(r.f)), ativos = rs.filter(r => r.est === 'viajando').length;
-    const salas = a.salas.map(k => { const f = ESC_F[k], e = est(k), rk = robos.filter(r => r.f === k), c = e === 'falha' ? '#FF5A6E' : e === 'on' ? (rk.find(r => r.est === 'viajando') || {}).cor : null;
-      return `<button type="button" data-sala="${k}" title="Entrar na ${f.sala}" style="cursor:pointer;font:inherit;color:inherit;text-align:left;flex:1 1 0;min-width:0;height:104px;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:3px solid ${c || '#3E3C46'};background:${c ? c + '18' : '#1D1B21'};${c ? `box-shadow:0 0 18px ${c}44;` : ''}display:flex;flex-direction:column;gap:6px">
-        <span style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${c || '#A9A9AD'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.sala}</b><span class="mono" style="font-size:9px;color:#8E8D96;white-space:nowrap">${f.nome}${f.solta ? ' · à parte' : ''}</span></span>
-        <span style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end;flex:1">${rk.map(r => `<span title="${esc(r.nome)} · ${r.est === 'viajando' ? 'trabalhando' : r.est === 'falha' ? 'falhou' : 'na recarga'}" class="${r.est === 'viajando' ? 'bob' : ''}" style="display:inline-flex">${escMiniRobo(r, 30)}</span>`).join('') || '<span style="font-size:11px;color:#8E8D96">sem robô</span>'}</span></button>`; }).join('');
-    return `<div data-andar="${a.id}" role="button" tabindex="0" title="Abrir o ${a.nome}" style="cursor:pointer;display:flex;align-items:stretch;gap:12px;height:132px;box-sizing:border-box;padding:12px 14px;border-bottom:6px solid #3E3C46;background:${i % 2 ? '#221C18' : '#262019'}">
-      <div style="flex:0 0 170px;display:flex;flex-direction:column;justify-content:center;border-left:5px solid ${a.cor};padding-left:12px"><b style="font-size:18px;color:${a.cor}">${a.nome}</b><span style="font-size:12px;color:#C9C9CC">${a.sub}</span><span class="mono" style="font-size:10px;color:#8E8D96;margin-top:4px">${rs.length} robô(s) · ${ativos} ativo(s)</span></div>
-      <div style="flex:1;display:flex;gap:10px;min-width:0">${salas}${a.id === 'terreo' ? `<button type="button" data-sala="portaria" style="cursor:pointer;font:inherit;color:inherit;text-align:left;flex:1 1 0;min-width:0;height:104px;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:3px solid #2E3F66;background:#16151A;display:flex;flex-direction:column;gap:6px"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7FB2FF">Portaria</b><span style="font-size:11px;color:#A9A9AD">Segurança LGPD · ronda mensal</span></button>` : ''}</div></div>`; };
+  const sala = k => { const f = ESC_F[k] || (k === 'portaria' ? { sala: 'Portaria', sub: 'segurança e relatório' } : null); if (!f) return '';
+    const e = est(k), rk = robos.filter(r => r.f === k), c = e === 'falha' ? '#FF5A6E' : e === 'on' ? (rk.find(r => r.est === 'viajando') || {}).cor : null;
+    return `<button type="button" data-sala="${k}" title="Entrar na ${f.sala}" style="cursor:pointer;font:inherit;color:inherit;text-align:left;min-width:0;height:150px;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:3px solid ${c || '#3E3C46'};background:${c ? c + '1F' : '#1B1A20'};display:flex;flex-direction:column;gap:6px">
+      <span style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:${c || '#A9A9AD'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${f.sala}</b><span class="mono" style="font-size:10px;color:#8E8D96">${rk.length}</span></span>
+      <span style="font-size:11px;color:#8E8D96">${f.sub || ''}</span>
+      <span style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end;flex:1">${rk.map(r => `<span title="${esc(r.nome)} · ${r.est === 'viajando' ? 'trabalhando' : r.est === 'falha' ? 'falhou' : 'na recarga'}" class="${r.est === 'viajando' ? 'bob' : ''}">${escMiniRobo(r, 22)}</span>`).join('')}</span></button>`; };
+  const ala = a => { const rs = robos.filter(r => a.salas.includes(r.f)), ativos = rs.filter(r => r.est === 'viajando').length, falhas = rs.filter(r => r.est === 'falha').length;
+    return `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px;background:${a.id === 'banco' ? '#1E2128' : '#2A231E'}">
+      <div data-andar="${a.id}" role="button" tabindex="0" title="Ver a ${a.nome}" style="cursor:pointer;border-left:5px solid ${a.cor};padding-left:10px"><b style="font-size:17px;color:${a.cor}">${a.nome}</b><div style="font-size:12px;color:#C9C9CC">${a.sub}</div>
+        <span class="mono" style="font-size:10px;color:#8E8D96">${rs.length} robôs · ${ativos} trabalhando${falhas ? ` · <span style="color:#FF5A6E">${falhas} com falha</span>` : ''}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${a.salas.map(sala).join('')}</div></div>`; };
   return `<div style="${S.escTv ? 'overflow:hidden' : 'overflow-x:auto;overflow-y:hidden'};border-radius:18px;background:#0B0A0C">
-    <div style="position:relative;width:1200px;height:700px;margin:0 auto;box-sizing:border-box;padding:24px 70px 0 60px;background:linear-gradient(#0E1420,#1A1E2A)">
-      <div aria-hidden="true" style="position:absolute;left:40px;right:40px;top:6px;height:22px;background:#3E3C46;clip-path:polygon(4% 100%,96% 100%,100% 0,0 0)"></div>
-      <div style="position:relative;display:flex;border:8px solid #3E3C46;border-bottom:none;background:#2A231E">
-        <div style="flex:1;display:flex;flex-direction:column">${ESC_ANDARES.map(andar).join('')}</div>
-        <div aria-hidden="true" style="flex:0 0 120px;border-left:6px solid #3E3C46;background:#16151A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
-          <div class="pulso" style="width:84px;height:84px;border-radius:20px;background:#1A1012;border:3px solid #DB2242;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:18px;color:#DB2242">GSM</b><span style="font-size:8px;letter-spacing:.1em">PORTAL</span></div>
-          <span style="font-size:11px;color:#A9A9AD;text-align:center;line-height:1.3">Portal de<br>Fechamento<br><span class="mono" style="font-size:9px;color:#8E8D96">elevador</span></span></div></div>
-      <div aria-hidden="true" style="height:12px;background:#3E3C46;margin:0 -20px"></div>
-      <p style="margin:10px 0 0;font-size:12px;color:#8E8D96">Toque num andar para entrar nele, ou numa sala para ver o trabalho de perto.</p>
+    <div style="position:relative;width:1200px;margin:0 auto;box-sizing:border-box;padding:18px 20px;background:linear-gradient(#0E1420,#1A1E2A)">
+      <div style="display:flex;border:8px solid #3E3C46;border-radius:6px;overflow:hidden">
+        ${ala(ESC_ANDARES[0])}
+        <div aria-hidden="true" style="flex:0 0 120px;border-left:6px solid #3E3C46;border-right:6px solid #3E3C46;background:#16151A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+          <div class="pulso" style="width:84px;height:84px;border-radius:20px;background:#1A1012;border:3px solid #DB2242;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:18px;color:#DB2242">GSM</b><span style="font-size:9px;color:#C9C9CC">PORTAL</span></div>
+          <span style="font-size:11px;color:#A9A9AD;text-align:center;line-height:1.3">Portal de<br>Fechamento</span></div>
+        ${ala(ESC_ANDARES[1])}</div>
+      <p style="margin:10px 0 0;font-size:12px;color:#8E8D96">Toque numa ala para ver só ela, ou numa sala para ver o trabalho de perto.</p>
     </div></div>`;
 }
 function escSegTxt(T) { const g = T.seguranca; if (!g) return ''; const c = g.criticos ? '#FF5A6E' : g.alertas ? '#F2B544' : '#7CE0A3';
@@ -5963,7 +5967,7 @@ const ESC_MOB_CSS = `@keyframes escTrilha{0%{left:0}50%{left:calc(100% - 22px)}1
 function escMiniRobo(r, tam = 26) { const on = r.est === 'viajando', fa = r.est === 'falha', c = fa ? '#FF5A6E' : r.cor;
   return `<svg role="img" aria-label="${esc(r.nome)}" width="${tam}" height="${tam * 50 / 48}" viewBox="0 0 48 50"><rect x="9" y="8" width="30" height="22" rx="7" fill="${on ? c : r.corpo}" stroke="${c}" stroke-width="2"/><rect x="13" y="12" width="22" height="13" rx="4" fill="#121115"/>${on ? `<circle cx="19" cy="18.5" r="2.6" fill="${c}"/><circle cx="29" cy="18.5" r="2.6" fill="${c}"/>` : `<path d="M15 19h7M26 19h7" stroke="${c}" stroke-width="2"/>`}<rect x="14" y="32" width="20" height="14" rx="4" fill="${r.corpo}"/></svg>`; }
 // posições do mapa em pé (celular): 400 x 600, portal no centro
-const ESC_MOB_POS = { portaria: [200, 470], renasoft: [200, 172], umov: [100, 78], banco: [300, 78], locais: [72, 300], usuarios: [328, 300], planilha: [100, 522], whatsapp: [300, 522] };
+const ESC_MOB_POS = { fechamento: [72, 172], coletas: [328, 172], portaria: [200, 470], renasoft: [200, 172], umov: [100, 78], banco: [300, 78], locais: [72, 300], usuarios: [328, 300], planilha: [100, 522], whatsapp: [300, 522] };
 function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
   const PX = 200, PY = 300;
   const cor = {}, falhaF = {}; robos.forEach(r => { if (r.est === 'viajando') cor[r.f] = r.cor; if (r.est === 'falha') falhaF[r.f] = true; });
@@ -5997,7 +6001,7 @@ function escMobilHtml(robos, cardsHtml, viajN, novosUlt) {
       <div style="display:flex;gap:12px;overflow-x:auto;padding:8px 2px 2px;-webkit-overflow-scrolling:touch">${parq.map(r => `<div style="flex:0 0 auto;width:66px;display:flex;flex-direction:column;align-items:center;text-align:center">${escMiniRobo(r, 26)}<div style="width:34px;height:7px;border:1.5px solid ${r.cor};border-radius:3px;padding:1px;margin-top:2px"><div class="carga" style="height:100%;background:${r.cor}"></div></div><span style="font-size:10px;line-height:1.2;margin-top:2px">${esc(r.nome)}</span><span class="mono" style="font-size:8px;color:#8E8D96">sai ${proxC(r)}</span></div>`).join('') || '<span style="font-size:12px;color:#8E8D96">Todos trabalhando agora.</span>'}</div></div>`;
   return `<div class="linha" style="justify-content:space-between;margin-bottom:8px"><span class="mono" style="font-size:11px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span><span style="font-size:10px;color:#8E8D96">toque numa sala</span></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px">${cardsHtml}</div>
-    ${S.escSala ? '' : esc3dSim() ? escAbasHtml(robos, robos.filter(r => r.est === 'viajando')) + '<div style="position:relative"><div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o prédio em 3D…</div></div>' + escCard3d(robos, true) + '</div>' : mapa + recarga}`;
+    ${S.escSala ? '' : esc3dSim() ? escAbasHtml(robos, robos.filter(r => r.est === 'viajando')) + '<div style="position:relative"><div id="esc3d-slot" style="height:62vh;min-height:360px;border-radius:14px;overflow:hidden"><div class="carregando" style="padding:30px">Montando o escritório em 3D…</div></div>' + escCard3d(robos, true) + '</div>' : mapa + recarga}`;
 }
 function escMobAjustar() { const m = $('#esc-mob-mapa'), e = $('#esc-mob-escala'); if (!m || !e) return; const k = m.clientWidth / 400; e.style.transform = `scale(${k})`; m.style.height = (600 * k) + 'px'; }
 function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
@@ -6039,7 +6043,7 @@ const ESC_TREINO = { 'cancelador-cte-renasoft': ['Cancelar a averbação na ATM 
 function escAbrirRobo(job) {
   const $ = sel => document.querySelector(sel); // a ficha fica no body, fora de #app
   const r = ((S.escT || {}).robos || []).find(x => x.jobname === job); if (!r) return;
-  const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || (c.f === 'portaria' ? ESC_ANDARES.find(a => a.id === 'terreo') : {}) || {};
+  const c = ESC_R[job] || { nome: r.titulo || job, cor: '#8E8D96', f: 'banco' }, f = ESC_F[c.f] || {}, an = ESC_ANDARES.find(a => a.salas.includes(c.f)) || {};
   const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null, pausado = !!(((S.escT || {}).pausas || {})[job] || {}).pausado;
   const dh = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
   const stc = { succeeded: ['ok', '#4CD98A'], failed: ['falhou', '#FF5A6E'], running: ['trabalhando', '#4D9FFF'], starting: ['saindo', '#4D9FFF'] };

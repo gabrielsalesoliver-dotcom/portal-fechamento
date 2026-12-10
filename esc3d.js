@@ -1,16 +1,15 @@
-// Escritório dos robôs em 3D (Three.js). Prédio com andares empilhados, portal-elevador no centro,
+// Escritório dos robôs em 3D (Three.js). Um andar só, com duas alas (PC e banco) e o portal no meio,
 // robôs que andam pelo andar quando estão livres e vão para a sala quando trabalham.
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
 let THREE = null;
 
-// posições das salas em cada andar (unidades 3D; piso de 14 x 9, elevador no centro)
+// posições das salas em cada ala (unidades 3D; cada ala é um piso de 14 x 9; as alas ficam lado a lado no mesmo andar)
 const SALAS3D = {
-  documentacao: { whatsapp: [-3.6, -2.2], renasoft: [3.6, -2.2] },
-  operacao: { umov: [-4, -2.2], planilha: [4, -2.2], locais: [4, 2.1] },
-  terreo: { usuarios: [-4, -2.2], portaria: [0, 3] },
-  subsolo: { banco: [0, -2.4] },
+  pc: { whatsapp: [-4.4, -2.5], renasoft: [0, -2.5], fechamento: [4.4, -2.5], coletas: [-3.6, 2.2], portaria: [3.6, 2.2] },
+  banco: { umov: [-4.4, -2.5], planilha: [0, -2.5], locais: [4.4, -2.5], usuarios: [-3.6, 2.2], banco: [3.2, 2.2] },
 };
-const ORDEM = ['subsolo', 'terreo', 'operacao', 'documentacao'];
+const ORDEM = ['pc', 'banco'];
+const OFF = { pc: -7.9, banco: 7.9 }; // deslocamento de cada ala no eixo x (o portal fica em x = 0)
 const ALT = 4.2, LARG = 14, PROF = 9;
 
 export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRobo, alta = false }) {
@@ -88,13 +87,12 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   // ===== prédio =====
   ORDEM.forEach((id, i) => {
     const a = andares.find(x => x.id === id); if (!a) return;
-    const g = new T.Group(); g.position.y = i * ALT; cena.add(g);
+    const g = new T.Group(); g.position.set(OFF[id], 0, 0); cena.add(g);
     const corA = new T.Color(a.cor);
     const laje = caixa(LARG + 0.3, 0.26, PROF + 0.3, mat(0xFFFFFF, { map: texConcreto, roughness: 0.9 })); laje.position.y = -0.13; g.add(laje); laje.userData = { andar: id }; clicaveis.push(laje);
-    const piso = new T.Mesh(new T.PlaneGeometry(LARG - 0.2, PROF - 0.2), new T.MeshStandardMaterial({ map: id === 'subsolo' ? texConcreto : texMadeira, roughness: id === 'subsolo' ? 0.85 : 0.45, metalness: 0.02 }));
+    const piso = new T.Mesh(new T.PlaneGeometry(LARG - 0.2, PROF - 0.2), new T.MeshStandardMaterial({ map: id === 'banco' ? texConcreto : texMadeira, roughness: id === 'banco' ? 0.85 : 0.45, metalness: 0.02 }));
     piso.rotation.x = -Math.PI / 2; piso.position.y = 0.006; piso.receiveShadow = true; g.add(piso);
     // forro com luminárias (aparece por baixo da laje do andar de cima)
-    for (let lx = -4.5; lx <= 4.5; lx += 3) for (let lz = -2.5; lz <= 2.5; lz += 2.5) { const lum = caixa(1.2, 0.03, 0.3, lumM); lum.position.set(lx, ALT - 0.29, lz); lum.userData.semSombra = true; lum.userData.lum = true; g.add(lum); luminarias.push(lum); }
     // faixa colorida do andar e colunas
     const faixa = caixa(LARG, 0.06, 0.12, mat(corA, { emissive: corA, emissiveIntensity: 0.6 })); faixa.position.set(0, -0.05, PROF / 2 + 0.02); g.add(faixa);
     const hC = ALT - 0.26;
@@ -112,7 +110,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
     // plantas em vasos
     [[-6.2, 3.7], [6.2, 3.7], [6.2, -3.7], [-6.2, -3.7], [-1.8, 3.6]].forEach(([x, z]) => g.add(planta(x, z)));
     const placa = rotulo(`<div style="display:flex;flex-direction:column;align-items:flex-start;border-left:4px solid ${a.cor};padding:2px 8px;background:#0B0A0Ccc;border-radius:0 8px 8px 0"><b style="font-size:13px;color:${a.cor}">${a.nome}</b><span style="font-size:10px;color:#C9C9CC">${a.sub}</span></div>`, null, 0, 'transform:translate(0,-50%);pointer-events:auto;cursor:pointer');
-    placa.pos = new T.Vector3(-LARG / 2 - 0.4, i * ALT + 0.4, PROF / 2); placa.andar = id;
+    placa.pos = new T.Vector3(OFF[id] - LARG / 2 + 0.3, 0.2, PROF / 2 + 0.6); placa.andar = id;
     placa.d.onclick = () => onAndar && onAndar(id);
     andaresG[id] = { g, i, placa, salas: {} };
     // salas do andar
@@ -149,7 +147,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   });
 
   // ===== portal: poço de vidro e cabine do elevador =====
-  const altura = ORDEM.length * ALT;
+  const altura = ALT;
   const poco = caixa(1.7, altura, 1.7, vidroM); poco.userData.semSombra = true; poco.position.set(0, altura / 2 - 0.1, 0); cena.add(poco);
   const pocoL = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.7, altura, 1.7)), new T.LineBasicMaterial({ color: 0xDB2242 })); pocoL.position.copy(poco.position); cena.add(pocoL);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const cx = cv.getContext('2d');
@@ -158,7 +156,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
   const cabine = caixa(1.3, 1.5, 1.3, [mat(0x1A1012, { map: tex }), mat(0x1A1012, { map: tex }), mat(0xDB2242, { emissive: 0xDB2242, emissiveIntensity: 0.5 }), mat(0x1A1012), mat(0x1A1012, { map: tex }), mat(0x1A1012, { map: tex })]);
   cena.add(cabine); const lbPortal = rotulo('<b style="font-size:11px;color:#F2F2F3;background:#1A1012dd;border:1px solid #DB2242;border-radius:7px;padding:2px 8px">Portal de Fechamento</b>', cabine, 1.1);
-  let cabAlvo = ALT;
+  let cabAlvo = 0;
 
   // ===== robôs =====
   const robos = {};
@@ -189,13 +187,14 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
     const o = { g, cab, mCab, olhoM, pernas, bracos, lb, alvoR, fase: Math.random() * 6, alvo: null, espera: Math.random() * 2, andar: null, r };
     return o;
   }
-  function sorteia(o) { // ponto livre no andar, longe do elevador
-    for (let t = 0; t < 20; t++) { const x = (Math.random() - 0.5) * (LARG - 2), z = (Math.random() - 0.5) * (PROF - 2.4) + 0.6; if (Math.hypot(x, z) > 1.6) return new T.Vector2(x, z); }
-    return new T.Vector2(2, 2);
+  function sorteia(o) { // ponto livre na ala do robô (corredor entre as salas)
+    const ox = OFF[o.andar] || 0;
+    for (let t = 0; t < 20; t++) { const x = (Math.random() - 0.5) * (LARG - 2.5), z = (Math.random() - 0.5) * 1.6 + 0; return new T.Vector2(ox + x, z); }
+    return new T.Vector2(ox, 0);
   }
 
   // ===== câmera (órbita própria: arrastar gira, roda/pinça aproxima) =====
-  const orb = { th: 0.75, ph: 1.05, r: 34, alvo: new T.Vector3(0, ALT * 1.6, 0) }, dest = { th: 0.75, ph: 1.05, r: 34, alvo: new T.Vector3(0, ALT * 1.6, 0) };
+  const orb = { th: 0.0, ph: 0.95, r: 30, alvo: new T.Vector3(0, 0.3, 0.5) }, dest = { th: 0.0, ph: 0.95, r: 30, alvo: new T.Vector3(0, 0.3, 0.5) };
   let auto = false, arrasto = null, pinca = null, ultimaInteracao = 0;
   const cvs = renderer.domElement;
   cvs.addEventListener('pointerdown', e => { arrasto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cvs.setPointerCapture(e.pointerId); cvs.style.cursor = 'grabbing'; });
@@ -209,24 +208,22 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   function clique(e) { const b = cvs.getBoundingClientRect(); ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ptr, cam);
     const hr = ray.intersectObjects(clicaveisR.filter(m => m.parent && visivel(m)), false)[0]; if (hr) { onRobo && onRobo(hr.object.userData.robo); return; }
     const hit = ray.intersectObjects(clicaveis.filter(m => m.parent && visivel(m)), false)[0]; if (!hit) return;
-    if (hit.object.userData.sala && estado.andar !== 'predio') onSala && onSala(hit.object.userData.sala); else if (hit.object.userData.andar) onAndar && onAndar(hit.object.userData.andar); }
+    if (hit.object.userData.sala) onSala && onSala(hit.object.userData.sala); else if (hit.object.userData.andar) onAndar && onAndar(hit.object.userData.andar); }
   const visivel = m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; };
 
   // ===== estado e atualização =====
   const estado = { andar: 'predio', robos: [] };
   function focar(andar) {
-    estado.andar = andar; const i = ORDEM.indexOf(andar);
-    ORDEM.forEach((id, j) => { const A = andaresG[id]; if (!A) return; A.g.visible = andar === 'predio' || j === i; });
-    poco.visible = pocoL.visible = andar === 'predio'; luminarias.forEach(l => { l.visible = andar === 'predio'; }); if (andar !== 'predio') cabAlvo = i * ALT;
-    if (andar === 'predio') { dest.alvo.set(0, ALT * 1.6, 0); dest.r = 33; dest.ph = 1.12; }
-    else { dest.alvo.set(0, i * ALT + 0.2, 0.3); dest.r = 15.5; dest.ph = 0.72; }
+    estado.andar = andar; // o andar é um só: as duas alas ficam sempre à vista; escolher uma ala só aproxima a câmera
+    if (andar === 'predio' || OFF[andar] == null) { dest.alvo.set(0, 0.3, 0.5); dest.r = 30; dest.ph = 0.95; dest.th = 0; }
+    else { dest.alvo.set(OFF[andar], 0.2, 0.3); dest.r = 15.5; dest.ph = 0.8; dest.th = 0; }
   }
   function atualizar(lista, andar, opts = {}) {
     auto = !!opts.auto; if (andar !== estado.andar) focar(andar);
     estado.robos = lista;
     const vivos = new Set();
     lista.forEach(r => { const id = ORDEM.find(a => SALAS3D[a][r.f]); if (!id) return; vivos.add(r.jobname);
-      let o = robos[r.jobname]; if (!o) { o = robos[r.jobname] = novoRobo(r); const p = sorteia(o); o.g.position.set(p.x, ORDEM.indexOf(id) * ALT, p.y); }
+      let o = robos[r.jobname]; if (!o) { o = robos[r.jobname] = novoRobo(r); o.andar = id; const p = sorteia(o); o.g.position.set(p.x, 0, p.y); }
       o.r = r; o.andar = id; });
     Object.keys(robos).forEach(k => { if (!vivos.has(k)) { cena.remove(robos[k].g); robos[k].lb.d.remove(); const i = clicaveisR.indexOf(robos[k].alvoR); if (i >= 0) clicaveisR.splice(i, 1); delete robos[k]; } });
     // salas acesas
@@ -237,7 +234,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
       S.telas.forEach(t => { if (t.userData.pisca != null) return; t.material.emissive.set(c || '#000000'); t.material.emissiveIntensity = c ? 0.9 : 0; t.material.color.set(c ? '#121115' : '#2C2B33'); });
       S.lb.d.firstChild.style.color = c || '#A9A9AD'; S.lb.d.firstChild.style.borderColor = c || '#3A3942';
     }));
-    const ativo = lista.find(r => r.est === 'viajando'); const idA = ativo && ORDEM.find(a => SALAS3D[a][ativo.f]); if (idA && estado.andar === 'predio') cabAlvo = ORDEM.indexOf(idA) * ALT;
+    const ativo = lista.find(r => r.est === 'viajando'); const idA = ativo && ORDEM.find(a => SALAS3D[a][ativo.f]); if (idA) cabAlvo = 0;
   }
 
   // ===== animação =====
@@ -266,10 +263,10 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
     ORDEM.forEach(id => Object.values((andaresG[id] || {}).salas || {}).forEach(S => S.telas.forEach(l => { if (l.userData.pisca != null) l.material.emissiveIntensity = (Math.sin(t / 300 + l.userData.pisca) > 0.2) ? 1.2 : 0.1; })));
     // robôs
     Object.values(robos).forEach(o => {
-      const r = o.r, y0 = ORDEM.indexOf(o.andar) * ALT, S = (andaresG[o.andar] || {}).salas[r.f];
+      const r = o.r, y0 = 0, S = (andaresG[o.andar] || {}).salas[r.f], ox = OFF[o.andar] || 0;
       const trab = r.est === 'viajando', falha = r.est === 'falha';
       let alvo = o.alvo;
-      if ((trab || falha) && S) { const n = estado.robos.filter(x => x.f === r.f && (x.est === 'viajando' || x.est === 'falha')), i = Math.max(0, n.indexOf(r)); alvo = new T.Vector2(S.x - 0.8 + i * 0.8, S.z + 0.55); o.alvo = null; }
+      if ((trab || falha) && S) { const n = estado.robos.filter(x => x.f === r.f && (x.est === 'viajando' || x.est === 'falha')), i = Math.max(0, n.indexOf(r)); alvo = new T.Vector2(ox + S.x - 0.8 + i * 0.8, S.z + 0.55); o.alvo = null; }
       else if (!alvo) { o.espera -= dt; if (o.espera <= 0) { o.alvo = sorteia(o); alvo = o.alvo; } }
       const p = o.g.position; p.y = y0;
       let anda = false;
@@ -296,7 +293,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
     const w = el.clientWidth, h = el.clientHeight;
     rotulos.forEach(L => {
       if (L.pos) tmp.copy(L.pos); else { L.obj.getWorldPosition(tmp); tmp.y += L.dy; }
-      const dono = L.obj || null; const vis = !L.oculto && !(L.sala && estado.andar === 'predio') && (!dono || visivel(dono)) && (L.andar == null || andaresG[L.andar].g.visible);
+      const dono = L.obj || null; const vis = !L.oculto && (!dono || visivel(dono)) && (L.andar == null || andaresG[L.andar].g.visible);
       tmp.project(cam);
       if (!vis || tmp.z > 1) { if (L.d.style.display !== 'none') L.d.style.display = 'none'; return; }
       if (L.d.style.display === 'none') L.d.style.display = '';
