@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0950';
+const VERSAO = '2026.12.10-1045';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -244,9 +244,9 @@ const MENU = [
   ['Parceiros', [['cadastro', 'Parceiros e rotas'], ['conferencia', 'Conferência e aprovação'], ['adiantamentos', 'Adiantamentos e antecipações'], ['notas', 'Notas fiscais'], ['verparceiro', 'Portal do parceiro (GSM)']]],
   ['Financeiro', [['pacote', 'Pacote e pagamento']]],
   ['Acompanhamento', [['operacao', 'Operação ao vivo (Umov)'], ['diretoria', 'Diretoria e financeiro'], ['historico', 'Histórico por cliente']]],
-  ['Configurações', [['torre', 'Torre de controle (robôs)'], ['escritorio', 'Escritório dos robôs (ao vivo)'], ['robonum', 'Números dos robôs'], ['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
+  ['Configurações', [['robos', 'Robôs (escritório, números e torre)'], ['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
 ];
-const VIEWS = { torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
+const VIEWS = { robos: () => { location.replace('#' + robosAbaAtual()); }, torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
 
 // Admin vê exatamente a tela do parceiro escolhido, só para consulta
 // ================= Pendências e cobrança =================
@@ -534,6 +534,7 @@ function rotear() {
   if (v === 'tvdir') { S.view = 'tv'; return vTvDir(); }
   if (v === 'tvgeral') { S.view = 'tv'; S.tvSl = 0; return vTv(); }
   if (v === 'tvesc') { S.view = 'escritorio'; S.escTv = true; return vEscritorio(true); }
+  if (v === 'tvrobos') { S.escTv = false; return vTvRobos(); }
   S.escTv = false;
   S.view = VIEWS[v] ? v : 'pendencias';
   casca();
@@ -544,13 +545,13 @@ function casca() {
   app.innerHTML = `
   <div class="sistema">
     <aside class="menu">
-      <div class="m-barra"><img src="logo_escuro.png" alt="GSM Log"><b>${esc((MENU.flatMap(g => g[1]).find(x => x[0] === S.view) || [])[1] || '')}</b>
+      <div class="m-barra"><img src="logo_escuro.png" alt="GSM Log"><b>${esc((MENU.flatMap(g => g[1]).find(x => x[0] === S.view) || (ROBOS_ABAS.some(a => a[0] === S.view) ? [0, 'Robôs'] : []))[1] || '')}</b>
         <button type="button" id="m-menu" aria-expanded="false" aria-label="Abrir o menu">☰ Menu <span class="badge" id="m-badge" hidden></span></button></div>
       <img src="logo_escuro.png" alt="GSM Log">
       <div class="tit"><small>Fechamento</small><strong>Administração</strong></div>
       <nav aria-label="Menu">
         ${MENU.map(([g, itens]) => `<div class="grupo">${g}</div>` + itens.map(([id, nome]) =>
-          id ? `<a href="#${id}" class="${S.view === id ? 'on' : ''}"><span>${nome}</span><span class="badge" data-badge="${id}" hidden></span></a>` : `<a class="off">${nome} <em>em construção</em></a>`).join('')).join('')}
+          id ? `<a href="#${id}" class="${S.view === id || (id === 'robos' && ROBOS_ABAS.some(a => a[0] === S.view)) ? 'on' : ''}"><span>${nome}</span><span class="badge" data-badge="${id}" hidden></span></a>` : `<a class="off">${nome} <em>em construção</em></a>`).join('')).join('')}
       </nav>
       <div class="rodape"><span>${esc(S.user.email)}<br><small style="opacity:.6">versão ${VERSAO}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap">${temaBtn()}<button id="sair">Sair</button></span></div>
     </aside>
@@ -565,7 +566,7 @@ function casca() {
 const BADGE_TIT = { pendencias: 'parceiros para cobrar', conferencia: 'envios aguardando a GSM', adiantamentos: 'pedidos aguardando decisão', notas: 'NF(s) a conferir', pacote: 'parceiros prontos para montar lote', torre: 'robô(s) com falha ou atrasado', operacao: 'atendimento(s) fora do previsto a revisar (7 dias)' };
 function desenharBadges() {
   const b = S.badges || {}; const mb = document.getElementById('m-badge'); if (mb) { const t = Object.values(b).reduce((a, n) => a + (Number(n) || 0), 0); mb.hidden = !t; mb.textContent = t > 99 ? '99+' : t; }
-  document.querySelectorAll('[data-badge]').forEach(el => { const n = b[el.dataset.badge] || 0;
+  document.querySelectorAll('[data-badge]').forEach(el => { const n = b[el.dataset.badge] || (el.dataset.badge === 'robos' ? b.torre : 0) || 0;
     el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = n ? `${n} ${BADGE_TIT[el.dataset.badge] || ''}${S.badgesMes ? ' · ' + S.badgesMes : ''}` : ''; });
 }
 async function atualizarBadges(forcar = false) {
@@ -5268,9 +5269,10 @@ const durTxt = s => s == null ? '—' : s < 60 ? `${Math.round(s)} s` : s < 3600
 const haTxt = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : `há ${Math.floor(m / 1440)} dia(s)`; };
 const emTxt = d => { if (!d) return '—'; const m = Math.round((d - Date.now()) / 60000); return m < 1 ? 'em instantes' : m < 60 ? `em ${m} min` : m < 1440 ? `em ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : `em ${Math.floor(m / 1440)} dia(s)`; };
 async function vTorre() {
-  const m = $('#main'); clearInterval(S.torreTimer);
+  const m = $('#main'); clearInterval(S.torreTimer); robosAbasMontar(m, 'torre');
   if (!m.querySelector('#torre')) m.innerHTML = `<div class="topo"><div><h1>Torre de controle</h1><p>Os robôs que trabalham sozinhos no portal: o que está funcionando, o que rodou nas últimas 24 horas e o que vem a seguir.</p></div>
     <div class="linha"><button class="btn marca peq" id="tr-tv" style="min-height:44px">Modo TV · operação</button><button class="btn marca peq" id="tr-tvd" style="min-height:44px">Modo TV · diretoria</button><button class="btn marca peq" id="tr-tvg" style="min-height:44px">Modo TV · carrossel geral</button><button class="btn sec peq" id="tr-atu" style="min-height:44px">Atualizar agora</button></div></div><div id="torre"><div class="carregando">Carregando…</div></div>`;
+  robosAbasMontar(m, 'torre');
   $('#tr-atu').onclick = () => vTorre();
   $('#tr-tv').onclick = () => { location.hash = '#tv'; };
   $('#tr-tvd').onclick = () => { location.hash = '#tvdir'; };
@@ -5556,6 +5558,60 @@ async function avisoExtrasParceiro(m, c, p) {
 
 
 
+// ================= Robôs: um card só com três visões (escritório, números, torre) e o modo TV geral =================
+const ROBOS_ABAS = [['escritorio', 'Escritório ao vivo'], ['robonum', 'Números'], ['torre', 'Torre de controle']];
+const robosAbaAtual = () => { try { const a = localStorage.getItem('robosAba'); if (ROBOS_ABAS.some(x => x[0] === a)) return a; } catch (e) {} return 'escritorio'; };
+const RB_CSS = `#rb-abas{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}
+#rb-abas .seg{display:inline-flex;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--surface)}
+#rb-abas .seg a{padding:10px 16px;font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;min-height:44px;box-sizing:border-box;display:flex;align-items:center}
+#rb-abas .seg a.on{background:var(--brand);color:#fff}
+#rb-abas .seg a:not(.on):hover{color:var(--ink)}
+#esc-num,#esc-torre,#rn-esc{display:none!important}
+#rtv .topo,#rtv #rb-abas{display:none!important}
+#rtv{position:fixed;inset:0;z-index:50;background:var(--paper);color:var(--ink);display:flex;flex-direction:column}
+#rtv>header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 24px;background:#0B0A0C;color:#F2F2F3;border-bottom:3px solid var(--brand)}
+#rtv>header .pills{display:flex;gap:6px}#rtv>header .pills span{padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600;color:#A9A9AD;border:1px solid #2A2930}
+#rtv>header .pills span.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+#rtv .barra{height:4px;background:#2A2930}#rtv .barra i{display:block;height:100%;width:0;background:var(--brand)}
+#rtv>#main{flex:1;min-height:0;overflow:auto;padding:18px 26px}`;
+function robosAbasMontar(m, atual) {
+  if (!$('#rb-css')) document.head.insertAdjacentHTML('beforeend', `<style id="rb-css">${RB_CSS}</style>`);
+  try { localStorage.setItem('robosAba', atual); } catch (e) {}
+  if (!m || m.closest('#rtv') || m.querySelector('#rb-abas')) { const b = m && m.querySelector('#rb-abas'); if (b) b.querySelectorAll('.seg a').forEach(a => a.classList.toggle('on', a.dataset.aba === atual)); return; }
+  m.insertAdjacentHTML('afterbegin', `<div id="rb-abas"><nav class="seg" aria-label="Visões dos robôs">${ROBOS_ABAS.map(([id, t]) => `<a href="#${id}" data-aba="${id}" class="${id === atual ? 'on' : ''}">${t}</a>`).join('')}</nav>
+    <button type="button" class="btn marca" id="rb-tv" style="min-height:44px">Modo TV geral</button></div>`);
+  $('#rb-tv').onclick = () => { location.hash = '#tvrobos'; };
+}
+// Modo TV geral: escritório (60 s) → números (40 s) → torre (40 s) → …, tela cheia, sem menu
+const RTV_SEG = { escritorio: 60, robonum: 40, torre: 40 };
+function vTvRobos() {
+  pararTv(); S.escTv = false;
+  if (!$('#rb-css')) document.head.insertAdjacentHTML('beforeend', `<style id="rb-css">${RB_CSS}</style>`);
+  app.innerHTML = `<div id="rtv"><header><div style="display:flex;align-items:center;gap:14px"><img src="logo_escuro.png" alt="GSM Log" style="height:32px"><b style="font-size:19px">Robôs da GSM</b>
+      <div class="pills">${ROBOS_ABAS.map(([id, t]) => `<span data-rtv="${id}">${t}</span>`).join('')}</div></div>
+      <div style="display:flex;align-items:center;gap:10px"><b id="rtv-hora" style="font-size:24px;font-family:'JetBrains Mono',monospace">--:--</b>
+      <button type="button" class="btn sec peq" id="rtv-full" style="min-height:44px">Tela cheia</button><button type="button" class="btn sec peq" id="rtv-sair" style="min-height:44px">Sair</button></div></header>
+    <div class="barra"><i id="rtv-barra"></i></div><main id="main"></main></div>`;
+  const hora = () => { const z = $('#rtv-hora'); if (z) z.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  hora(); S.rtvRelogio = setInterval(hora, 15000);
+  $('#rtv-sair').onclick = () => { pararTv(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = '#' + robosAbaAtual(); };
+  $('#rtv-full').onclick = () => { const t = $('#rtv'); document.fullscreenElement ? document.exitFullscreen() : (t.requestFullscreen && t.requestFullscreen().catch(() => {})); };
+  document.onkeydown = ev => { if ($('#rtv') && ev.key === 'Escape' && !document.fullscreenElement) $('#rtv-sair').click(); };
+  let i = 0;
+  const mostrar = () => {
+    if (!$('#rtv')) return;
+    const [id] = ROBOS_ABAS[i % ROBOS_ABAS.length], seg = RTV_SEG[id] || 40; i++;
+    document.querySelectorAll('[data-rtv]').forEach(p => p.classList.toggle('on', p.dataset.rtv === id));
+    const m = $('#main'); m.innerHTML = ''; m.scrollTop = 0; S.view = id;
+    clearInterval(S.rtvRolar);
+    VIEWS[id]();
+    const b = $('#rtv-barra'); if (b) { b.style.transition = 'none'; b.style.width = '0'; requestAnimationFrame(() => { b.style.transition = `width ${seg}s linear`; b.style.width = '100%'; }); }
+    // números e torre: desce a tela devagar para mostrar tudo
+    if (id !== 'escritorio') { const t0 = Date.now() + 6000; S.rtvRolar = setInterval(() => { const mm = $('#main'); if (!mm) return; const f = Math.min(1, Math.max(0, (Date.now() - t0) / ((seg - 10) * 1000))); mm.scrollTop = f * (mm.scrollHeight - mm.clientHeight); }, 200); }
+    S.rtvTroca = setTimeout(mostrar, seg * 1000);
+  };
+  mostrar();
+}
 // ================= Números dos robôs: o que os robôs do PC já entregaram desde que começaram =================
 const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', 'analista-melhorias': 'Analista de melhorias', agenda: 'Agenda' };
 const RN_CSS = `
@@ -5589,6 +5645,7 @@ async function vRoboNumeros() {
   const m = $('#main');
   if (!$('#rn-css')) document.head.insertAdjacentHTML('beforeend', `<style id="rn-css">${RN_CSS}</style>`);
   m.innerHTML = `<div class="topo"><div><h1>Números dos robôs</h1><p>O que os robôs do PC já entregaram desde que começaram. Atualiza ao abrir a página.</p></div><div class="linha"><button class="btn sec" id="rn-esc">Ver o Escritório</button><button class="btn sec" id="rn-at">Atualizar</button></div></div><div id="rn" class="carregando">Carregando…</div>`;
+  robosAbasMontar(m, 'robonum');
   $('#rn-esc').onclick = () => { location.hash = '#escritorio'; };
   $('#rn-at').onclick = () => vRoboNumeros();
   let D; try { D = await q(sb.rpc('robos_numeros')); } catch (e) { $('#rn').className = ''; $('#rn').innerHTML = `<div class="msg erro">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
@@ -5854,8 +5911,10 @@ async function vEscritorio(tv = false) {
     window.onresize = escAjustarTv;
   }
   const m = $('#main');
+  if (!tv) robosAbasMontar(m, 'escritorio');
   if (!tv && !m.querySelector('#esc')) m.innerHTML = `<div class="topo"><div><h1>Escritório dos robôs</h1><p>O portal no centro; cada robô sai, busca a informação na fonte e traz de volta. Atualiza sozinho a cada 20 segundos.</p></div>
     <div class="linha"><button class="btn marca peq" id="esc-acordar" style="min-height:44px">Acordar todos os robôs</button><button class="btn marca peq" id="esc-tvbtn" style="min-height:44px">Modo TV</button><button class="btn sec peq" id="esc-num" style="min-height:44px">Números dos robôs</button><button class="btn sec peq" id="esc-torre" style="min-height:44px">Ver Torre de controle</button></div></div><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div>`;
+  if (!tv) robosAbasMontar(m, 'escritorio');
   if (!tv) { $('#esc-num').onclick = () => { location.hash = '#robonum'; }; $('#esc-torre').onclick = () => { location.hash = '#torre'; }; $('#esc-tvbtn').onclick = () => { location.hash = '#tvesc'; }; }
   if (!tv) $('#esc-acordar').onclick = async () => { const b = $('#esc-acordar'); b.disabled = true; b.textContent = 'Acordando…';
     try { const r = await q(sb.rpc('acordar_robos')); const nm = j => (ESC_R[j] || {}).nome || j; const hr = new Date(r.saem_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -6311,7 +6370,7 @@ function escSalaPalco(k, robos, est) {
 
 // ================= Torre de controle · modo TV (tela cheia para monitor/TV) =================
 const TV_META = 0.95;
-function pararTv() { clearInterval(S.tvRelogio); clearInterval(S.tvDados); clearInterval(S.tvPagina); clearTimeout(S.tvTroca); clearInterval(S.tvBarraT); clearTimeout(S.tvRolar); S.tvRelogio = S.tvDados = S.tvPagina = S.tvTroca = null; }
+function pararTv() { clearTimeout(S.rtvTroca); clearInterval(S.rtvRelogio); clearInterval(S.rtvRolar); S.rtvTroca = S.rtvRelogio = S.rtvRolar = null; clearInterval(S.tvRelogio); clearInterval(S.tvDados); clearInterval(S.tvPagina); clearTimeout(S.tvTroca); clearInterval(S.tvBarraT); clearTimeout(S.tvRolar); S.tvRelogio = S.tvDados = S.tvPagina = S.tvTroca = null; }
 // carrossel geral: operação (TV_GERAL_OP_SEG) → todas as lâminas da diretoria → operação…
 const TV_GERAL_OP_SEG = 90;
 function tvGeralSelo(fase) {
