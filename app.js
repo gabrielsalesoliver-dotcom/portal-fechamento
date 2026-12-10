@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0900';
+const VERSAO = '2026.12.10-0905';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5579,7 +5579,7 @@ const RN_CSS = `
 .rn-funil{display:flex;flex-direction:column;gap:8px}
 .rn-funil div{border-radius:10px;padding:9px 14px;color:#fff;display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:0 auto;min-width:220px}
 .rn-funil b{font-size:16px;font-variant-numeric:tabular-nums}
-.rn-chart{width:100%;height:auto;display:block}
+.rn-chart{width:100%;height:auto;max-height:320px;display:block}
 .rn-chart text{font-family:Poppins,system-ui,sans-serif}
 .rn-money{display:flex;flex-direction:column;gap:10px}
 .rn-frase{font-size:16px;line-height:1.6;margin:0}
@@ -5598,7 +5598,7 @@ async function vRoboNumeros() {
   const IC = { cte: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', canh: '<path d="M4 7h16v10H4z"/><path d="M8 13l2.5 2.5L16 10"/>', zap: '<path d="M21 12a9 9 0 01-13.5 7.8L3 21l1.3-4.4A9 9 0 1121 12z"/>', umov: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', $: '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>' };
   const tile = (c, i, v, t, x) => `<div class="rn-tile" style="--c:${c}"><span class="ic">${ic(i)}</span><span class="v">${v}</span><span class="t">${t}</span>${x ? `<span class="x">${x}</span>` : ''}</div>`;
   // canhotos por dia: barras (subidos) + linha (frete liberado)
-  const dia = D.canhotos_dia || [], W = 720, H = 240, mL = 34, mR = 58, mT = 26, mB = 30, iw = W - mL - mR, ih = H - mT - mB;
+  const dia = D.canhotos_dia || [], W = 1100, H = 250, mL = 34, mR = 58, mT = 26, mB = 30, iw = W - mL - mR, ih = H - mT - mB;
   const maxS = Math.max(1, ...dia.map(d => n(d.subidos))), maxF = Math.max(1, ...dia.map(d => n(d.frete_liberado))), bw = dia.length ? iw / dia.length : iw;
   const xs = i => mL + bw * i + bw / 2, yS = v => mT + ih - ih * v / maxS, yF = v => mT + ih - ih * v / maxF;
   const grade = [0, .5, 1].map(f => `<line x1="${mL}" x2="${W - mR}" y1="${mT + ih - ih * f}" y2="${mT + ih - ih * f}" stroke="var(--rule)" stroke-dasharray="3 4"/><text x="${mL - 6}" y="${mT + ih - ih * f + 4}" font-size="10" text-anchor="end" fill="var(--muted)">${Math.round(maxS * f)}</text><text x="${W - mR + 6}" y="${mT + ih - ih * f + 4}" font-size="10" fill="#1E9E6A">${Rk(maxF * f).replace('R$ ', '')}</text>`).join('');
