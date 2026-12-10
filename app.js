@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0905';
+const VERSAO = '2026.12.10-0915';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5623,6 +5623,19 @@ async function vRoboNumeros() {
   // dinheiro
   const din = [['Frete dos CT-es emitidos', n(K.ctes_frete), '#DB2242'], ['Frete liberado pelos canhotos', n(K.frete_liberado), '#1E9E6A'], ['Fatura Massei montada', n(K.fatura_valor), '#7C5CFF']], maxD = Math.max(1, ...din.map(d => d[1]));
   const dinheiro = din.map(([t, v, c]) => `<div class="rn-row" style="grid-template-columns:minmax(150px,210px) 1fr auto"><span>${t}</span><div class="rn-bar" style="height:16px"><i style="width:${100 * v / maxD}%;background:${c}"></i></div><b>${BRL2(v)}</b></div>`).join('');
+  // equivalente em pessoas: tempo que levaria à mão (minutos informados pelo Sales) ÷ horas de trabalho no período
+  const TM = K.tempo_manual || {}, hd = n(TM.horas_dia) || 8, du = Math.max(1, n(K.dias_uteis));
+  const tarefas = [['CT-es emitidos', n(K.ctes_emitidos), n(TM.cte), '#DB2242'], ['Canhotos achados e subidos', n(K.canhotos_subidos), n(TM.canhoto), '#1E9E6A'], ['Cobranças de canhoto', n(K.cobrancas), n(TM.cobranca), '#F2B544'], ['Coletas incluídas no uMov', n(K.coletas_umov), n(TM.coleta_umov), '#3FD6E0']]
+    .map(([t, q, mi, c]) => ({ t, q, mi, c, h: q * mi / 60 }));
+  const hTot = tarefas.reduce((a, x) => a + x.h, 0), pessoas = hTot / (du * hd), maxH = Math.max(1, ...tarefas.map(x => x.h));
+  const H1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const pessoasHtml = `<div class="rn-card" style="border-top:4px solid var(--brand)"><div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">
+      <div style="flex:0 0 auto;display:flex;align-items:center;gap:14px"><span style="display:flex;gap:2px;color:var(--brand)">${Array.from({ length: Math.max(1, Math.ceil(pessoas)) }, (_, i) => `<svg aria-hidden="true" width="34" height="46" viewBox="0 0 24 32" style="opacity:${i < Math.floor(pessoas) || pessoas - Math.floor(pessoas) >= .5 ? 1 : .35}"><circle cx="12" cy="7" r="5.5" fill="currentColor"/><path d="M2 31c0-7 4.5-12 10-12s10 5 10 12z" fill="currentColor"/></svg>`).join('')}</span>
+        <div><div style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-1px">${H1(pessoas)}</div><div style="font-size:14px;font-weight:600">pessoas em tempo integral</div><div class="nota" style="font-size:12px">fariam à mão o que os robôs fizeram</div></div></div>
+      <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:9px;min-width:0">
+        ${tarefas.map(x => `<div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto"><span>${x.t}<br><span class="nota" style="font-size:11px">${N(x.q)} × ${N(x.mi)} min</span></span><div class="rn-bar" style="height:14px"><i style="width:${100 * x.h / maxH}%;background:${x.c}"></i></div><b>${H1(x.h)} h</b></div>`).join('')}
+        <div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto;border-top:1px solid var(--rule);padding-top:8px"><b>Total</b><span></span><b>${H1(hTot)} h</b></div></div></div>
+    <p class="nota" style="margin:0">Critério: quantidade feita pelos robôs × minutos que uma pessoa leva em cada tarefa (informados por você), dividido por ${N(du)} dias úteis × ${N(hd)} h por dia. Não entram cancelamentos de CT-e, a fatura Massei nem as ${N(K.fotos_vistas)} fotos olhadas sem canhoto.</p></div>`;
   const ctesTab = (D.ctes || []).map(c => `<tr><td>${esc(c.data)}</td><td>${esc(c.cliente)}</td><td>${esc(c.coleta)}</td><td>${esc(c.numeracao)}</td><td class="num">${N(c.qtd)}</td><td class="num">${BRL2(c.valor)}</td></tr>`).join('');
   $('#rn').className = '';
   $('#rn').innerHTML = `<p class="rn-frase">Desde <b>${esc(K.desde || '—')}</b>, os robôs emitiram <b>${N(K.ctes_emitidos)} CT-es</b>, subiram <b>${N(K.canhotos_subidos)} canhotos</b> que liberaram <b>${BRL2(K.frete_liberado)}</b> de frete e mandaram <b>${N(K.cobrancas)} cobranças</b>, seguindo <b>${N(K.regras)} regras</b> suas.</p>
@@ -5632,6 +5645,7 @@ async function vRoboNumeros() {
       ${tile('#F2B544', IC.zap, N(K.cobrancas), 'cobranças no WhatsApp', `${N(K.nfs_cobradas)} NFs cobradas`)}
       ${tile('#3FD6E0', IC.umov, N(K.atendimentos_umov), 'atendimentos criados no uMov', `${N(K.coletas_umov)} coletas · ${N(K.matrizes_criadas)} matrizes novas`)}
     </div>
+    ${pessoasHtml}
     <div class="rn-card"><h3>Canhotos subidos por dia</h3><p class="sub">Barras: canhotos subidos · linha verde: frete liberado no dia. Passe o mouse para ver os valores.</p>${grafico}</div>
     <div class="rn-grid2">
       <div class="rn-card"><h3>Dinheiro que passou pelos robôs</h3><div class="rn-money">${dinheiro}</div><p class="nota" style="margin:0">A fatura Massei junta ${N(K.fatura_ctes)} CT-es já emitidos; não é somada ao frete dos CT-es.</p></div>
