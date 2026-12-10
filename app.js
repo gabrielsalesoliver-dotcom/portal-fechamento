@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0930';
+const VERSAO = '2026.12.10-0940';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -182,7 +182,7 @@ function telaLogin(aba = 'entrar', msg = '') {
     try {
       if (aba === 'primeiro' || aba === 'senha') {
         if (senha !== $('#senha2').value) return erro('As duas senhas não são iguais.');
-        if (senha.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.');
+        if (senha.length < 8 || !/[a-z]/.test(senha) || !/[A-Z]/.test(senha) || !/[0-9]/.test(senha) || !/[^A-Za-z0-9]/.test(senha)) return erro('A senha precisa ter pelo menos 8 caracteres, com letra minúscula, letra maiúscula, número e símbolo (ex.: ! @ # $).');
         const r = await fetch(`${SB_URL}/functions/v1/${aba === 'senha' ? 'redefinir-senha' : 'primeiro-acesso'}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
           body: JSON.stringify({ email, codigo: $('#codigo').value, senha }),
