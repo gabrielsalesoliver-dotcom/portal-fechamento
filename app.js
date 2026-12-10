@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0850';
+const VERSAO = '2026.12.10-0900';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5558,38 +5558,99 @@ async function avisoExtrasParceiro(m, c, p) {
 
 // ================= Números dos robôs: o que os robôs do PC já entregaram desde que começaram =================
 const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', agenda: 'Agenda' };
+const RN_CSS = `
+.rn-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.rn-tile{position:relative;overflow:hidden;border-radius:16px;padding:18px 18px 16px;background:var(--surface);border:1px solid var(--rule);display:flex;flex-direction:column;gap:6px;min-width:0}
+.rn-tile:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c)}
+.rn-tile .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c)}
+.rn-tile .v{font-size:34px;font-weight:700;line-height:1.05;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.rn-tile .t{font-size:13px;color:var(--muted)}
+.rn-tile .x{font-size:13px;font-weight:600;color:var(--c)}
+.rn-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.rn-card{border-radius:16px;padding:16px 18px;background:var(--surface);border:1px solid var(--rule);display:flex;flex-direction:column;gap:12px;min-width:0}
+.rn-card h3{margin:0;font-size:15px;font-weight:600}
+.rn-card .sub{margin:-8px 0 0;font-size:12px;color:var(--muted)}
+.rn-bar{height:12px;border-radius:6px;background:var(--rule-soft);overflow:hidden;display:flex}
+.rn-bar i{display:block;height:100%}
+.rn-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;font-size:13px}
+.rn-row b{font-variant-numeric:tabular-nums}
+.rn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.rn-leg span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.rn-funil{display:flex;flex-direction:column;gap:8px}
+.rn-funil div{border-radius:10px;padding:9px 14px;color:#fff;display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:0 auto;min-width:220px}
+.rn-funil b{font-size:16px;font-variant-numeric:tabular-nums}
+.rn-chart{width:100%;height:auto;display:block}
+.rn-chart text{font-family:Poppins,system-ui,sans-serif}
+.rn-money{display:flex;flex-direction:column;gap:10px}
+.rn-frase{font-size:16px;line-height:1.6;margin:0}
+.rn-frase b{color:var(--brand)}
+@media (max-width:700px){.rn-tile .v{font-size:28px}.rn-row{grid-template-columns:110px 1fr auto}}`;
 async function vRoboNumeros() {
   const m = $('#main');
-  m.innerHTML = `<div class="topo"><div><h1>Números dos robôs</h1><p>Tudo o que os robôs do PC fizeram desde que começaram. Atualiza ao abrir a página.</p></div><div class="linha"><button class="btn sec" id="rn-esc">Ver o Escritório</button><button class="btn sec" id="rn-at">Atualizar</button></div></div><div id="rn" class="carregando">Carregando…</div>`;
+  if (!$('#rn-css')) document.head.insertAdjacentHTML('beforeend', `<style id="rn-css">${RN_CSS}</style>`);
+  m.innerHTML = `<div class="topo"><div><h1>Números dos robôs</h1><p>O que os robôs do PC já entregaram desde que começaram. Atualiza ao abrir a página.</p></div><div class="linha"><button class="btn sec" id="rn-esc">Ver o Escritório</button><button class="btn sec" id="rn-at">Atualizar</button></div></div><div id="rn" class="carregando">Carregando…</div>`;
   $('#rn-esc').onclick = () => { location.hash = '#escritorio'; };
   $('#rn-at').onclick = () => vRoboNumeros();
   let D; try { D = await q(sb.rpc('robos_numeros')); } catch (e) { $('#rn').className = ''; $('#rn').innerHTML = `<div class="msg erro">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
-  const K = D.kpis || {}, N = v => (Number(v) || 0).toLocaleString('pt-BR');
-  const kpi = (t, v, sub) => `<div class="kpi"><small>${t}</small><b>${v}</b><span>${sub || ''}</span></div>`;
-  const dia = D.canhotos_dia || [], maxSub = Math.max(1, ...dia.map(d => +d.subidos || 0));
-  const barras = dia.map(d => { const h = Math.round(140 * (+d.subidos || 0) / maxSub);
-    return `<div title="${fmtD(d.dia)}: ${N(d.subidos)} subidos · ${BRL2(d.frete_liberado)} liberado · ${N(d.ja_tinha)} já tinha" style="flex:1;min-width:28px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px">
-      <span style="font-size:12px;font-weight:600">${N(d.subidos)}</span><div style="width:70%;height:${h}px;background:var(--brand);border-radius:4px 4px 0 0"></div><span class="nota" style="font-size:11px">${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}</span></div>`; }).join('');
-  const robos = (D.robos || []).map(r => `<tr><td>${esc(ROBO_NOMES[r.robo] || r.robo)}</td><td>${esc(r.desde || '')}</td><td class="num">${N(r.rodadas)}</td><td class="num">${N(r.ok)}</td><td class="num">${N(r.nada)}</td><td class="num">${N(r.esperando)}</td><td class="num"${+r.falhou ? ' style="color:var(--erro,#D33)"' : ''}>${N(r.falhou)}</td></tr>`).join('');
-  const ctes = (D.ctes || []).map(c => `<tr><td>${esc(c.data)}</td><td>${esc(c.cliente)}</td><td>${esc(c.coleta)}</td><td>${esc(c.numeracao)}</td><td class="num">${N(c.qtd)}</td><td class="num">${BRL2(c.valor)}</td></tr>`).join('');
+  const K = D.kpis || {}, N = v => (Number(v) || 0).toLocaleString('pt-BR'), n = v => Number(v) || 0;
+  const Rk = v => { const x = n(v); return x >= 1e3 ? 'R$ ' + (x / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : BRL2(x); };
+  const ic = d => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC = { cte: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', canh: '<path d="M4 7h16v10H4z"/><path d="M8 13l2.5 2.5L16 10"/>', zap: '<path d="M21 12a9 9 0 01-13.5 7.8L3 21l1.3-4.4A9 9 0 1121 12z"/>', umov: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', $: '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>' };
+  const tile = (c, i, v, t, x) => `<div class="rn-tile" style="--c:${c}"><span class="ic">${ic(i)}</span><span class="v">${v}</span><span class="t">${t}</span>${x ? `<span class="x">${x}</span>` : ''}</div>`;
+  // canhotos por dia: barras (subidos) + linha (frete liberado)
+  const dia = D.canhotos_dia || [], W = 720, H = 240, mL = 34, mR = 58, mT = 26, mB = 30, iw = W - mL - mR, ih = H - mT - mB;
+  const maxS = Math.max(1, ...dia.map(d => n(d.subidos))), maxF = Math.max(1, ...dia.map(d => n(d.frete_liberado))), bw = dia.length ? iw / dia.length : iw;
+  const xs = i => mL + bw * i + bw / 2, yS = v => mT + ih - ih * v / maxS, yF = v => mT + ih - ih * v / maxF;
+  const grade = [0, .5, 1].map(f => `<line x1="${mL}" x2="${W - mR}" y1="${mT + ih - ih * f}" y2="${mT + ih - ih * f}" stroke="var(--rule)" stroke-dasharray="3 4"/><text x="${mL - 6}" y="${mT + ih - ih * f + 4}" font-size="10" text-anchor="end" fill="var(--muted)">${Math.round(maxS * f)}</text><text x="${W - mR + 6}" y="${mT + ih - ih * f + 4}" font-size="10" fill="#1E9E6A">${Rk(maxF * f).replace('R$ ', '')}</text>`).join('');
+  const barras = dia.map((d, i) => { const h = ih * n(d.subidos) / maxS, x = xs(i) - Math.min(28, bw * .55) / 2, w = Math.min(28, bw * .55);
+    return `<g><title>${fmtD(d.dia)}: ${N(d.subidos)} canhotos subidos · ${BRL2(d.frete_liberado)} de frete liberado · ${N(d.ja_tinha)} o portal já tinha</title><rect x="${x}" y="${mT + ih - h}" width="${w}" height="${Math.max(h, 1)}" rx="5" fill="var(--brand)"/>${n(d.subidos) ? `<text x="${xs(i)}" y="${mT + ih - h - 6}" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink)">${N(d.subidos)}</text>` : ''}<text x="${xs(i)}" y="${H - 10}" font-size="10" text-anchor="middle" fill="var(--muted)">${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}</text></g>`; }).join('');
+  const linha = dia.length > 1 ? `<polyline points="${dia.map((d, i) => `${xs(i)},${yF(n(d.frete_liberado))}`).join(' ')}" fill="none" stroke="#1E9E6A" stroke-width="2.5" stroke-linejoin="round"/>${dia.map((d, i) => `<circle cx="${xs(i)}" cy="${yF(n(d.frete_liberado))}" r="3.5" fill="#1E9E6A"><title>${fmtD(d.dia)}: ${BRL2(d.frete_liberado)} liberado</title></circle>`).join('')}` : '';
+  const grafico = dia.length ? `<svg class="rn-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Canhotos subidos por dia e frete liberado">${grade}${barras}${linha}</svg>` : '<p class="nota">Sem dados ainda.</p>';
+  // funil dos canhotos
+  const achados = n(K.canhotos_subidos) + n(K.canhotos_ja_tinha) + n(K.canhotos_fora_padrao), fv = Math.max(1, n(K.fotos_vistas));
+  const fun = [[N(K.fotos_vistas), 'fotos e documentos vistos', 100, '#5B5763'], [N(achados), 'canhotos Massei achados', Math.max(38, 100 * achados / fv * 4), '#B04A63'], [N(K.canhotos_subidos), 'subidos no portal', Math.max(30, 100 * n(K.canhotos_subidos) / fv * 4), 'var(--brand)']]
+    .map(([v, t, w, c]) => `<div style="width:${Math.min(100, w)}%;background:${c}"><span>${t}</span><b>${v}</b></div>`).join('');
+  // rodadas por robô: barra empilhada
+  const ST = [['ok', 'fez algo', '#1E9E6A'], ['nada', 'nada a fazer', '#8E8A93'], ['esperando', 'esperou você', '#D9A24A'], ['falhou', 'falhou', '#E24B4A']];
+  const rob = (D.robos || []).filter(r => n(r.rodadas)), maxR = Math.max(1, ...rob.map(r => n(r.rodadas)));
+  const robos = rob.map(r => `<div class="rn-row"><span style="display:flex;align-items:center;gap:7px;min-width:0"><i style="flex:0 0 10px;height:10px;border-radius:50%;background:${(ESC_R[r.robo] || {}).cor || 'var(--muted)'}"></i><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ROBO_NOMES[r.robo] || r.robo)}</span></span>
+      <div class="rn-bar" style="width:${Math.max(8, 100 * n(r.rodadas) / maxR)}%" title="${ST.map(([k, t]) => `${N(r[k])} ${t}`).join(' · ')}">${ST.map(([k, , c]) => n(r[k]) ? `<i style="width:${100 * n(r[k]) / n(r.rodadas)}%;background:${c}"></i>` : '').join('')}</div><b>${N(r.rodadas)}</b></div>`).join('');
+  // CT-es por cliente
+  const porCli = {}; (D.ctes || []).forEach(c => { const k = c.cliente || '—'; porCli[k] = porCli[k] || { q: 0, v: 0, col: 0 }; porCli[k].q += n(c.qtd); porCli[k].v += n(c.valor); porCli[k].col++; });
+  const CLI_COR = { Massei: '#DB2242', COMBAG: '#F2B544', 'Ideia e Costura': '#7C5CFF' };
+  const cl = Object.entries(porCli).sort((a, b) => b[1].v - a[1].v), maxV = Math.max(1, ...cl.map(([, x]) => x.v));
+  const clientes = cl.map(([k, x]) => `<div class="rn-row"><span><b style="font-weight:600">${esc(k)}</b><br><span class="nota" style="font-size:11px">${N(x.q)} CT-es · ${N(x.col)} coleta(s)</span></span><div class="rn-bar"><i style="width:${100 * x.v / maxV}%;background:${CLI_COR[k] || 'var(--brand)'}"></i></div><b>${BRL2(x.v)}</b></div>`).join('');
+  // dinheiro
+  const din = [['Frete dos CT-es emitidos', n(K.ctes_frete), '#DB2242'], ['Frete liberado pelos canhotos', n(K.frete_liberado), '#1E9E6A'], ['Fatura Massei montada', n(K.fatura_valor), '#7C5CFF']], maxD = Math.max(1, ...din.map(d => d[1]));
+  const dinheiro = din.map(([t, v, c]) => `<div class="rn-row" style="grid-template-columns:minmax(150px,210px) 1fr auto"><span>${t}</span><div class="rn-bar" style="height:16px"><i style="width:${100 * v / maxD}%;background:${c}"></i></div><b>${BRL2(v)}</b></div>`).join('');
+  const ctesTab = (D.ctes || []).map(c => `<tr><td>${esc(c.data)}</td><td>${esc(c.cliente)}</td><td>${esc(c.coleta)}</td><td>${esc(c.numeracao)}</td><td class="num">${N(c.qtd)}</td><td class="num">${BRL2(c.valor)}</td></tr>`).join('');
   $('#rn').className = '';
-  $('#rn').innerHTML = `<p class="nota" style="margin-top:0">Desde <b>${esc(K.desde || '—')}</b>, os robôs emitiram <b>${N(K.ctes_emitidos)}</b> CT-es, subiram <b>${N(K.canhotos_subidos)}</b> canhotos Massei e mandaram <b>${N(K.cobrancas)}</b> cobranças de canhoto. Seguem <b>${N(K.regras)}</b> regras padrão definidas por você.</p>
-    <section class="bloco"><h2>CT-e (RenaSoft)</h2><div class="kpis">
-      ${kpi('CT-es emitidos', N(K.ctes_emitidos), `em ${N(K.coletas_emitidas)} coletas`)}${kpi('Frete dos CT-es', BRL2(K.ctes_frete), 'frete fechado das coletas')}
-      ${kpi('Fatura Massei montada', BRL2(K.fatura_valor), `${N(K.fatura_ctes)} CT-es`)}${kpi('CT-es COMBAG cancelados', N(K.cancelados), `${N(K.cancel_rejeitados)} rejeitado(s) pela SEFAZ`)}</div></section>
-    <section class="bloco"><h2>Canhotos Massei</h2><div class="kpis">
-      ${kpi('Canhotos subidos', N(K.canhotos_subidos), `${N(K.canhotos_ja_tinha)} o portal já tinha`)}${kpi('Frete liberado', BRL2(K.frete_liberado), 'NFs que ganharam canhoto')}
-      ${kpi('Fotos e documentos vistos', N(K.fotos_vistas), 'WhatsApp e sistemas dos parceiros')}${kpi('Cobranças enviadas', N(K.cobrancas), `${N(K.nfs_cobradas)} NFs cobradas`)}
-      ${kpi('Fora do padrão recobrados', N(K.canhotos_fora_padrao), 'pedido o canhoto da DANFE')}</div>
-      <h3 style="margin:18px 0 8px;font-size:14px">Canhotos subidos por dia</h3>
-      <div style="display:flex;align-items:flex-end;gap:6px;height:190px;overflow-x:auto;padding-bottom:4px">${barras || '<span class="nota">Sem dados.</span>'}</div>
-      <p class="nota">Passe o mouse numa barra para ver o frete liberado no dia.</p></section>
-    <section class="bloco"><h2>Coletas no uMov e fechamento</h2><div class="kpis">
-      ${kpi('Matrizes criadas no uMov', N(K.matrizes_criadas), 'endereços novos de clientes')}${kpi('Atendimentos criados', N(K.atendimentos_umov), `cobrindo ${N(K.coletas_umov)} coletas`)}
-      ${kpi('NFs de parceiro anexadas', N(K.nfs_parceiro_anexadas), 'pela Ronda de NFs')}${kpi('Cobranças do fechamento', N((+K.bases_cobradas || 0) + (+K.nfs_parceiro_cobradas || 0)), `${N(K.bases_cobradas)} bases · ${N(K.nfs_parceiro_cobradas)} NFs`)}</div></section>
-    <section class="bloco"><h2>Rodadas por robô</h2><div class="tabela"><table><thead><tr><th>Robô</th><th>Desde</th><th class="num">Rodadas</th><th class="num">Fez algo</th><th class="num">Nada a fazer</th><th class="num">Esperou você</th><th class="num">Falhou</th></tr></thead><tbody>${robos}</tbody></table></div>
-      <p class="nota">As rodadas contam a partir de 08/12, quando o quadro do Escritório passou a registrar cada execução.</p></section>
-    <section class="bloco"><h2>CT-es emitidos por coleta</h2><div class="tabela"><table><thead><tr><th>Data</th><th>Cliente</th><th>Coleta</th><th>CT-e</th><th class="num">Qtd.</th><th class="num">Frete</th></tr></thead><tbody>${ctes}</tbody></table></div></section>`;
+  $('#rn').innerHTML = `<p class="rn-frase">Desde <b>${esc(K.desde || '—')}</b>, os robôs emitiram <b>${N(K.ctes_emitidos)} CT-es</b>, subiram <b>${N(K.canhotos_subidos)} canhotos</b> que liberaram <b>${BRL2(K.frete_liberado)}</b> de frete e mandaram <b>${N(K.cobrancas)} cobranças</b>, seguindo <b>${N(K.regras)} regras</b> suas.</p>
+    <div class="rn-hero">
+      ${tile('#DB2242', IC.cte, N(K.ctes_emitidos), 'CT-es emitidos no RenaSoft', `${Rk(K.ctes_frete)} de frete · ${N(K.coletas_emitidas)} coletas`)}
+      ${tile('#1E9E6A', IC.canh, N(K.canhotos_subidos), 'canhotos Massei subidos', `${Rk(K.frete_liberado)} de frete liberado`)}
+      ${tile('#F2B544', IC.zap, N(K.cobrancas), 'cobranças no WhatsApp', `${N(K.nfs_cobradas)} NFs cobradas`)}
+      ${tile('#3FD6E0', IC.umov, N(K.atendimentos_umov), 'atendimentos criados no uMov', `${N(K.coletas_umov)} coletas · ${N(K.matrizes_criadas)} matrizes novas`)}
+    </div>
+    <div class="rn-card"><h3>Canhotos subidos por dia</h3><p class="sub">Barras: canhotos subidos · linha verde: frete liberado no dia. Passe o mouse para ver os valores.</p>${grafico}</div>
+    <div class="rn-grid2">
+      <div class="rn-card"><h3>Dinheiro que passou pelos robôs</h3><div class="rn-money">${dinheiro}</div><p class="nota" style="margin:0">A fatura Massei junta ${N(K.fatura_ctes)} CT-es já emitidos; não é somada ao frete dos CT-es.</p></div>
+      <div class="rn-card"><h3>Do WhatsApp ao portal</h3><p class="sub">O Caçador e o Cobrador olham as fotos; só o canhoto padrão assinado sobe.</p><div class="rn-funil">${fun}</div>
+        <div class="rn-leg"><span style="--c:#5B5763">${N(K.canhotos_ja_tinha)} o portal já tinha</span><span style="--c:#D9A24A">${N(K.canhotos_fora_padrao)} fora do padrão recobrados</span></div></div>
+    </div>
+    <div class="rn-grid2">
+      <div class="rn-card"><h3>Rodadas por robô</h3><p class="sub">Desde 08/12, quando o Escritório passou a registrar cada rodada.</p>${robos || '<p class="nota">Sem rodadas ainda.</p>'}
+        <div class="rn-leg">${ST.map(([, t, c]) => `<span style="--c:${c}">${t}</span>`).join('')}</div></div>
+      <div class="rn-card"><h3>CT-es por cliente</h3>${clientes || '<p class="nota">Sem CT-es ainda.</p>'}
+        <div class="rn-leg"><span style="--c:#7C5CFF">${N(K.cancelados)} CT-es COMBAG cancelados</span><span style="--c:#E24B4A">${N(K.cancel_rejeitados)} rejeitado(s) pela SEFAZ</span></div></div>
+    </div>
+    <div class="rn-hero">
+      ${tile('#7C5CFF', IC.cte, N(K.nfs_parceiro_anexadas), 'NFs de parceiro anexadas', 'pela Ronda de NFs')}
+      ${tile('#FF6B6B', IC.zap, N(n(K.bases_cobradas) + n(K.nfs_parceiro_cobradas)), 'cobranças do fechamento', `${N(K.bases_cobradas)} bases · ${N(K.nfs_parceiro_cobradas)} NFs`)}
+      ${tile('#5B5763', IC.canh, N(K.fotos_vistas), 'fotos e documentos conferidos', 'WhatsApp e sistemas dos parceiros')}
+    </div>
+    <details class="rn-card"><summary style="cursor:pointer;font-weight:600">Ver os CT-es emitidos coleta a coleta</summary><div class="tabela" style="margin-top:10px"><table><thead><tr><th>Data</th><th>Cliente</th><th>Coleta</th><th>CT-e</th><th class="num">Qtd.</th><th class="num">Frete</th></tr></thead><tbody>${ctesTab}</tbody></table></div></details>`;
+  $('#rn').style.cssText = 'display:flex;flex-direction:column;gap:16px';
 }
 // ================= Escritório dos robôs: mapa ao vivo (portal no centro, robôs indo às fontes) =================
 const ESC_F = {
