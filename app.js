@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0840';
+const VERSAO = '2026.12.10-0850';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -244,9 +244,9 @@ const MENU = [
   ['Parceiros', [['cadastro', 'Parceiros e rotas'], ['conferencia', 'Conferência e aprovação'], ['adiantamentos', 'Adiantamentos e antecipações'], ['notas', 'Notas fiscais'], ['verparceiro', 'Portal do parceiro (GSM)']]],
   ['Financeiro', [['pacote', 'Pacote e pagamento']]],
   ['Acompanhamento', [['operacao', 'Operação ao vivo (Umov)'], ['diretoria', 'Diretoria e financeiro'], ['historico', 'Histórico por cliente']]],
-  ['Configurações', [['torre', 'Torre de controle (robôs)'], ['escritorio', 'Escritório dos robôs (ao vivo)'], ['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
+  ['Configurações', [['torre', 'Torre de controle (robôs)'], ['escritorio', 'Escritório dos robôs (ao vivo)'], ['robonum', 'Números dos robôs'], ['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
 ];
-const VIEWS = { torre: () => vTorre(), escritorio: () => vEscritorio(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
+const VIEWS = { torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
 
 // Admin vê exatamente a tela do parceiro escolhido, só para consulta
 // ================= Pendências e cobrança =================
@@ -5556,6 +5556,41 @@ async function avisoExtrasParceiro(m, c, p) {
 
 
 
+// ================= Números dos robôs: o que os robôs do PC já entregaram desde que começaram =================
+const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', agenda: 'Agenda' };
+async function vRoboNumeros() {
+  const m = $('#main');
+  m.innerHTML = `<div class="topo"><div><h1>Números dos robôs</h1><p>Tudo o que os robôs do PC fizeram desde que começaram. Atualiza ao abrir a página.</p></div><div class="linha"><button class="btn sec" id="rn-esc">Ver o Escritório</button><button class="btn sec" id="rn-at">Atualizar</button></div></div><div id="rn" class="carregando">Carregando…</div>`;
+  $('#rn-esc').onclick = () => { location.hash = '#escritorio'; };
+  $('#rn-at').onclick = () => vRoboNumeros();
+  let D; try { D = await q(sb.rpc('robos_numeros')); } catch (e) { $('#rn').className = ''; $('#rn').innerHTML = `<div class="msg erro">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
+  const K = D.kpis || {}, N = v => (Number(v) || 0).toLocaleString('pt-BR');
+  const kpi = (t, v, sub) => `<div class="kpi"><small>${t}</small><b>${v}</b><span>${sub || ''}</span></div>`;
+  const dia = D.canhotos_dia || [], maxSub = Math.max(1, ...dia.map(d => +d.subidos || 0));
+  const barras = dia.map(d => { const h = Math.round(140 * (+d.subidos || 0) / maxSub);
+    return `<div title="${fmtD(d.dia)}: ${N(d.subidos)} subidos · ${BRL2(d.frete_liberado)} liberado · ${N(d.ja_tinha)} já tinha" style="flex:1;min-width:28px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px">
+      <span style="font-size:12px;font-weight:600">${N(d.subidos)}</span><div style="width:70%;height:${h}px;background:var(--brand);border-radius:4px 4px 0 0"></div><span class="nota" style="font-size:11px">${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}</span></div>`; }).join('');
+  const robos = (D.robos || []).map(r => `<tr><td>${esc(ROBO_NOMES[r.robo] || r.robo)}</td><td>${esc(r.desde || '')}</td><td class="num">${N(r.rodadas)}</td><td class="num">${N(r.ok)}</td><td class="num">${N(r.nada)}</td><td class="num">${N(r.esperando)}</td><td class="num"${+r.falhou ? ' style="color:var(--erro,#D33)"' : ''}>${N(r.falhou)}</td></tr>`).join('');
+  const ctes = (D.ctes || []).map(c => `<tr><td>${esc(c.data)}</td><td>${esc(c.cliente)}</td><td>${esc(c.coleta)}</td><td>${esc(c.numeracao)}</td><td class="num">${N(c.qtd)}</td><td class="num">${BRL2(c.valor)}</td></tr>`).join('');
+  $('#rn').className = '';
+  $('#rn').innerHTML = `<p class="nota" style="margin-top:0">Desde <b>${esc(K.desde || '—')}</b>, os robôs emitiram <b>${N(K.ctes_emitidos)}</b> CT-es, subiram <b>${N(K.canhotos_subidos)}</b> canhotos Massei e mandaram <b>${N(K.cobrancas)}</b> cobranças de canhoto. Seguem <b>${N(K.regras)}</b> regras padrão definidas por você.</p>
+    <section class="bloco"><h2>CT-e (RenaSoft)</h2><div class="kpis">
+      ${kpi('CT-es emitidos', N(K.ctes_emitidos), `em ${N(K.coletas_emitidas)} coletas`)}${kpi('Frete dos CT-es', BRL2(K.ctes_frete), 'frete fechado das coletas')}
+      ${kpi('Fatura Massei montada', BRL2(K.fatura_valor), `${N(K.fatura_ctes)} CT-es`)}${kpi('CT-es COMBAG cancelados', N(K.cancelados), `${N(K.cancel_rejeitados)} rejeitado(s) pela SEFAZ`)}</div></section>
+    <section class="bloco"><h2>Canhotos Massei</h2><div class="kpis">
+      ${kpi('Canhotos subidos', N(K.canhotos_subidos), `${N(K.canhotos_ja_tinha)} o portal já tinha`)}${kpi('Frete liberado', BRL2(K.frete_liberado), 'NFs que ganharam canhoto')}
+      ${kpi('Fotos e documentos vistos', N(K.fotos_vistas), 'WhatsApp e sistemas dos parceiros')}${kpi('Cobranças enviadas', N(K.cobrancas), `${N(K.nfs_cobradas)} NFs cobradas`)}
+      ${kpi('Fora do padrão recobrados', N(K.canhotos_fora_padrao), 'pedido o canhoto da DANFE')}</div>
+      <h3 style="margin:18px 0 8px;font-size:14px">Canhotos subidos por dia</h3>
+      <div style="display:flex;align-items:flex-end;gap:6px;height:190px;overflow-x:auto;padding-bottom:4px">${barras || '<span class="nota">Sem dados.</span>'}</div>
+      <p class="nota">Passe o mouse numa barra para ver o frete liberado no dia.</p></section>
+    <section class="bloco"><h2>Coletas no uMov e fechamento</h2><div class="kpis">
+      ${kpi('Matrizes criadas no uMov', N(K.matrizes_criadas), 'endereços novos de clientes')}${kpi('Atendimentos criados', N(K.atendimentos_umov), `cobrindo ${N(K.coletas_umov)} coletas`)}
+      ${kpi('NFs de parceiro anexadas', N(K.nfs_parceiro_anexadas), 'pela Ronda de NFs')}${kpi('Cobranças do fechamento', N((+K.bases_cobradas || 0) + (+K.nfs_parceiro_cobradas || 0)), `${N(K.bases_cobradas)} bases · ${N(K.nfs_parceiro_cobradas)} NFs`)}</div></section>
+    <section class="bloco"><h2>Rodadas por robô</h2><div class="tabela"><table><thead><tr><th>Robô</th><th>Desde</th><th class="num">Rodadas</th><th class="num">Fez algo</th><th class="num">Nada a fazer</th><th class="num">Esperou você</th><th class="num">Falhou</th></tr></thead><tbody>${robos}</tbody></table></div>
+      <p class="nota">As rodadas contam a partir de 08/12, quando o quadro do Escritório passou a registrar cada execução.</p></section>
+    <section class="bloco"><h2>CT-es emitidos por coleta</h2><div class="tabela"><table><thead><tr><th>Data</th><th>Cliente</th><th>Coleta</th><th>CT-e</th><th class="num">Qtd.</th><th class="num">Frete</th></tr></thead><tbody>${ctes}</tbody></table></div></section>`;
+}
 // ================= Escritório dos robôs: mapa ao vivo (portal no centro, robôs indo às fontes) =================
 const ESC_F = {
   umov: { nome: 'Umov', sala: 'Sala Umov', sub: 'atendimentos e baixas', x: 190, y: 120, ic: '<path d="M8 22h17a6 6 0 000-12 8 8 0 00-15-2A7 7 0 008 22z"/>' },
@@ -5743,8 +5778,8 @@ async function vEscritorio(tv = false) {
   }
   const m = $('#main');
   if (!tv && !m.querySelector('#esc')) m.innerHTML = `<div class="topo"><div><h1>Escritório dos robôs</h1><p>O portal no centro; cada robô sai, busca a informação na fonte e traz de volta. Atualiza sozinho a cada 20 segundos.</p></div>
-    <div class="linha"><button class="btn marca peq" id="esc-acordar" style="min-height:44px">Acordar todos os robôs</button><button class="btn marca peq" id="esc-tvbtn" style="min-height:44px">Modo TV</button><button class="btn sec peq" id="esc-torre" style="min-height:44px">Ver Torre de controle</button></div></div><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div>`;
-  if (!tv) { $('#esc-torre').onclick = () => { location.hash = '#torre'; }; $('#esc-tvbtn').onclick = () => { location.hash = '#tvesc'; }; }
+    <div class="linha"><button class="btn marca peq" id="esc-acordar" style="min-height:44px">Acordar todos os robôs</button><button class="btn marca peq" id="esc-tvbtn" style="min-height:44px">Modo TV</button><button class="btn sec peq" id="esc-num" style="min-height:44px">Números dos robôs</button><button class="btn sec peq" id="esc-torre" style="min-height:44px">Ver Torre de controle</button></div></div><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div>`;
+  if (!tv) { $('#esc-num').onclick = () => { location.hash = '#robonum'; }; $('#esc-torre').onclick = () => { location.hash = '#torre'; }; $('#esc-tvbtn').onclick = () => { location.hash = '#tvesc'; }; }
   if (!tv) $('#esc-acordar').onclick = async () => { const b = $('#esc-acordar'); b.disabled = true; b.textContent = 'Acordando…';
     try { const r = await q(sb.rpc('acordar_robos')); const nm = j => (ESC_R[j] || {}).nome || j; const hr = new Date(r.saem_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       $('#esc-msg').innerHTML = `<div class="msg ok" style="margin-bottom:12px">${r.acordados.length ? `<b>${r.acordados.map(nm).join(', ')}</b> acordado(s): saem juntos às <b>${hr}</b>.` : 'Nenhum robô precisou acordar.'}${r.ja_trabalhando.length ? ` Já estavam trabalhando: ${r.ja_trabalhando.map(nm).join(', ')}.` : ''} O Atendente já trabalha a cada minuto; Turno da noite, Zelador e Anonimizador ficam de fora (rodadas pesadas ou de limpeza).</div>`;
