@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0915';
+const VERSAO = '2026.12.10-0920';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5635,7 +5635,7 @@ async function vRoboNumeros() {
       <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:9px;min-width:0">
         ${tarefas.map(x => `<div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto"><span>${x.t}<br><span class="nota" style="font-size:11px">${N(x.q)} × ${N(x.mi)} min</span></span><div class="rn-bar" style="height:14px"><i style="width:${100 * x.h / maxH}%;background:${x.c}"></i></div><b>${H1(x.h)} h</b></div>`).join('')}
         <div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto;border-top:1px solid var(--rule);padding-top:8px"><b>Total</b><span></span><b>${H1(hTot)} h</b></div></div></div>
-    <p class="nota" style="margin:0">Critério: quantidade feita pelos robôs × minutos que uma pessoa leva em cada tarefa (informados por você), dividido por ${N(du)} dias úteis × ${N(hd)} h por dia. Não entram cancelamentos de CT-e, a fatura Massei nem as ${N(K.fotos_vistas)} fotos olhadas sem canhoto.</p></div>`;
+    <p class="nota" style="margin:0">Critério: quantidade feita pelos robôs × minutos que uma pessoa leva em cada tarefa (informados por você), dividido por ${N(du)} dias úteis × ${H1(hd)} h por dia (${esc(TM.jornada || 'jornada de ' + H1(hd) + ' h')}). Não entram cancelamentos de CT-e, a fatura Massei nem as ${N(K.fotos_vistas)} fotos olhadas sem canhoto.</p></div>`;
   const ctesTab = (D.ctes || []).map(c => `<tr><td>${esc(c.data)}</td><td>${esc(c.cliente)}</td><td>${esc(c.coleta)}</td><td>${esc(c.numeracao)}</td><td class="num">${N(c.qtd)}</td><td class="num">${BRL2(c.valor)}</td></tr>`).join('');
   $('#rn').className = '';
   $('#rn').innerHTML = `<p class="rn-frase">Desde <b>${esc(K.desde || '—')}</b>, os robôs emitiram <b>${N(K.ctes_emitidos)} CT-es</b>, subiram <b>${N(K.canhotos_subidos)} canhotos</b> que liberaram <b>${BRL2(K.frete_liberado)}</b> de frete e mandaram <b>${N(K.cobrancas)} cobranças</b>, seguindo <b>${N(K.regras)} regras</b> suas.</p>
