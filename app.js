@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0925';
+const VERSAO = '2026.12.10-0930';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5557,7 +5557,7 @@ async function avisoExtrasParceiro(m, c, p) {
 
 
 // ================= Números dos robôs: o que os robôs do PC já entregaram desde que começaram =================
-const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', agenda: 'Agenda' };
+const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', 'analista-melhorias': 'Analista de melhorias', agenda: 'Agenda' };
 const RN_CSS = `
 .rn-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .rn-tile{position:relative;overflow:hidden;border-radius:16px;padding:18px 18px 16px;background:var(--surface);border:1px solid var(--rule);display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -5715,6 +5715,7 @@ const ESC_R = {
   'pagamento-combag-logim': { nome: 'Pagamento Combag', f: 'fechamento', cor: '#FFD23F', corpo: '#5A4A12', ac: 'calc', cg: 'folha', dur: 6 },
   'ronda-nf-parceiros': { nome: 'Ronda de NFs', f: 'fechamento', cor: '#7C5CFF', corpo: '#2E2257', ac: 'lupa', cg: 'folha', dur: 7 },
   'cobranca-fechamento': { nome: 'Cobrança de base e NF', f: 'fechamento', cor: '#FF6B6B', corpo: '#5A2222', ac: 'fone', cg: 'balao', dur: 7 },
+  'analista-melhorias': { nome: 'Analista de melhorias', f: 'portaria', cor: '#FFFFFF', corpo: '#3A3942', ac: 'lupa', cg: 'folha', dur: 6 },
   'relatorio-robos': { nome: 'Relatório semanal', f: 'portaria', cor: '#B8E986', corpo: '#3A4A22', ac: 'prancheta', cg: 'folha', dur: 5 },
   'anonimizar-umov-mensal': { nome: 'Anonimizador', f: 'banco', cor: '#7F93A8', corpo: '#27313B', ac: 'oculos', cg: 'folha', dur: 5 },
 };
@@ -6132,6 +6133,7 @@ function escSalaMobil(k, robos, titTela, linhas, chips, extraMob) {
 const ESC_SKILLS = {
   'ronda-nf-parceiros': ['Ronda 3x por dia (dias úteis, 8h50, 12h50 e 16h50)', 'Procurar NF, fatura e boleto dos parceiros no WhatsApp (privado) e no Outlook', 'Conferir valor e CNPJ com a base aprovada no portal', 'Anexar a NF como conferida quando bate', 'Divergência ou base não aprovada: só avisar o Sales'],
   'cobranca-fechamento': ['Ronda 1x por dia (dias úteis, 12h15)', 'Mandar a base do mês (Excel do portal) no privado de quem ainda não validou', 'Recobrar a base após 2 dias úteis sem resposta', 'Cobrar a NF 2 dias úteis após a aprovação, no valor aprovado', 'Nunca aprova base nem anexa NF; parceiro que respondeu vai para o Sales'],
+  'analista-melhorias': ['Todo dia útil às 18h43, na nuvem', 'Procurar falhas repetidas, gargalos, conflitos de agenda e chances de aumentar os números', 'Melhorar sozinho as telas de robôs e números do portal', 'Propor ao Sales o que muda regra, horário ou mensagem (sim ou não)', 'Registrar tudo em melhorias feitas e propostas'],
   'relatorio-robos': ['Toda sexta às 17h22', 'Resumo da semana: rodadas, falhas e pendências do Sales', 'Números da semana contra a anterior (CT-es, canhotos, frete liberado)', 'Regras novas que o Sales definiu', 'Manda no celular'],
   'cancelador-cte-renasoft': ['Ronda 1x por dia (dias úteis, 16h37) no alerta de coletas reprogramadas do Portal de Cotações', 'Cancelar só CT-e da COMBAG (nunca Avelino) — confere no RenaSoft antes', 'Cancelar na SEFAZ pelo RenaSoft: Itens → Evento CT-e → Cancelamento, motivo "Coleta reprogramada - servico nao realizado"', 'Tentar também fora dos 7 dias (a SEFAZ aceitou até ~28 dias)', 'Tirar do financeiro e do controle de entregas', 'Cancelar a coleta no portal (Outro: "Estava reprogramada mais de 3x")', 'Registrar cada cancelamento no escritório (cliente, coleta, CT-e e protocolo)'],
   'umov-sync-hora': ['Ler no Umov os atendimentos de hoje e de ontem', 'Atualizar situação, status GSM e baixas', 'Registrar quem incluiu cada atendimento', 'Alimentar a Operação ao vivo'],
