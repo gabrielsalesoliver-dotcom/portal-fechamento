@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-0940';
+const VERSAO = '2026.12.10-0950';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5704,6 +5704,7 @@ const ESC_R = {
   'carteira-planilha': { nome: 'Carteira', f: 'planilha', cor: '#FFD23F', corpo: '#5A4A12', ac: 'prancheta', cg: 'folha', dur: 6 },
   'uso-banco-diario': { nome: 'Contador', f: 'banco', cor: '#9DB4CC', corpo: '#2F3A46', ac: 'calc', cg: 'folha', dur: 5 },
   'arquivista-umov': { nome: 'Arquivista', f: 'banco', cor: '#C9A46A', corpo: '#4A3A22', ac: 'caixa', cg: 'folha', dur: 6 },
+  'backup-diario': { nome: 'Backup', f: 'banco', cor: '#5DC58B', corpo: '#16291F', ac: 'caixa', cg: 'folha', dur: 6 },
   'faxina-mensal': { nome: 'Zelador', f: 'banco', cor: '#8FA3B8', corpo: '#2B3540', ac: 'vassoura', cg: 'folha', dur: 5 },
   'cobrador-whatsapp': { nome: 'Cobrador', f: 'whatsapp', cor: '#F2B544', corpo: '#5A4312', ac: 'fone', cg: 'balao', dur: 7 },
   'canhoteiro-whatsapp': { nome: 'Caçador de canhotos', f: 'whatsapp', cor: '#25D366', corpo: '#0F4A2A', ac: 'lupa', cg: 'folha', dur: 7 },
@@ -6144,6 +6145,7 @@ const ESC_SKILLS = {
   'umov-locais': ['Achar pontos novos da carteira', 'Buscar no Umov o grupo cliente e a frequência do ponto'],
   'anonimizar-umov-mensal': ['Apagar nomes de motoristas e responsáveis com mais de 12 meses (LGPD)', 'Manter só o necessário dos dados do Umov'],
   'vigia-seguranca': ['Conferir as permissões do banco (quem lê e quem grava cada tabela)', 'Procurar funções e chaves expostas', 'Checar dados pessoais e sensíveis guardados', 'Corrigir o que for simples e seguro', 'Listar críticos e alertas para o Sales decidir'],
+  'backup-diario': ['Todo dia às 03:40, sozinho no banco', 'Copiar todas as tabelas do portal para arquivos compactados num cofre privado', 'Conferir cada arquivo (baixa de volta e conta as linhas)', 'Guardar 30 dias e apagar os mais antigos', 'Deixar as leituras brutas do uMov de fora (vêm da API e o Arquivista guarda)'],
   'faxina-mensal': ['Apagar bases do Umov substituídas, com falha ou de teste', 'Apagar leituras brutas de meses fechados', 'Manter o banco longe do limite'],
   'uso-banco-diario': ['Medir o tamanho do banco e dos arquivos todo dia', 'Calcular o crescimento', 'Avisar antes de chegar no limite'],
   'arquivista-umov': ['Guardar o detalhe do Umov do mês fechado em arquivo compactado', 'Cravar o resumo por ponto no banco', 'Apagar as linhas de carteira do mês arquivado (kits ficam)'],
