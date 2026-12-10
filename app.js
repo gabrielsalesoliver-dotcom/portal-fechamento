@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-1045';
+const VERSAO = '2026.12.10-1850';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5817,7 +5817,7 @@ async function escCarregar() {
 }
 const ESC_AGENDA_DESDE = +new Date('2026-12-08T14:52:00Z');
 const ESC_ROTINAS = ['coletas-umov', 'emissor-cte-renasoft', 'canhoteiro-whatsapp', 'cobrador-whatsapp', 'cancelador-cte-renasoft', 'pacote-transcricao', 'pagamento-combag-logim', 'vigia-seguranca', 'ronda-nf-parceiros', 'cobranca-fechamento'];
-const ESC_ST = { ok: ['var(--eco, #1D9E75)', 'feito'], nada: ['#7CC4A8', 'rodou, nada a fazer'], esperando: ['#EF9F27', 'esperando você'], falhou: ['#E24B4A', 'falhou'], atrasado: ['#E24B4A', 'não rodou'], rodando: ['#378ADD', 'rodando agora'] };
+const ESC_ST = { ok: ['var(--eco, #1D9E75)', 'feito'], nada: ['#7CC4A8', 'rodou, nada a fazer'], esperando: ['#EF9F27', 'esperando você'], falhou: ['#E24B4A', 'falhou'], atrasado: ['#E24B4A', 'não rodou'], rodando: ['#378ADD', 'rodando agora'], parado: ['#FF7A45', 'parado (sem fim há 90+ min)'] };
 function escQuadroDados(robos) {
   const D = S.escDia || { execucoes: [], pendencias: [] }, agora = Date.now(), por = {};
   ESC_ROTINAS.forEach(j => { const r = robos.find(x => x.jobname === j); if (r) por[j] = r; });
@@ -5829,13 +5829,13 @@ function escQuadroDados(robos) {
       let e = execs.find(x => !usados.has(x) && x.previsto && Math.abs(+new Date(x.previsto) - t) < 3e5);
       if (!e) e = execs.find(x => !usados.has(x) && !x.previsto && x.t >= t - 36e5 && x.t < t + 54e5);
       if (e) usados.add(e);
-      const st = e ? (e.status === 'rodando' && e.t < agora - 108e5 ? 'falhou' : e.status) : (t + 9e5 < agora ? 'atrasado' : null);
+      const st = e ? (e.status === 'rodando' && !e.fim && e.t < agora - 54e5 ? 'parado' : e.status) : (t + 9e5 < agora ? 'atrasado' : null);
       return { t, st, e }; }).filter(p => p.e || p.t >= ESC_AGENDA_DESDE);
     const extras = execs.filter(e => !usados.has(e) && e.t >= agora - 864e5 && new Date(e.t).toDateString() === new Date().toDateString());
     return { r, prev, extras };
   });
   const prevs = linhas.flatMap(l => l.prev.map(p => ({ ...p, r: l.r })));
-  const atrasados = prevs.filter(p => p.st === 'atrasado' || p.st === 'falhou');
+  const atrasados = prevs.filter(p => p.st === 'atrasado' || p.st === 'falhou' || p.st === 'parado');
   const prox = prevs.filter(p => p.t > agora && !p.st).sort((a, b) => a.t - b.t)[0];
   return { linhas, prevs, atrasados, prox, pend: D.pendencias || [] };
 }
@@ -5856,8 +5856,8 @@ function escAgendaHtml(robos, compacto = false) {
       <span style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px"><span style="color:${r.cor}">●</span> ${esc(r.nome)}</span>
       <div style="position:relative;height:100%">${prev.length ? '' : `<span style="position:absolute;left:0;top:8px;font-size:11px;color:#6E6D76">${esc(r.frequencia || '')}</span>`}${extras.map(e => extra(e, r)).join('')}${prev.map(p => dot(p, r)).join('')}</div></div>`).join('');
   const agoraLn = agora > H0 && agora < H1 ? `<div style="position:absolute;left:calc(${compacto ? 96 : 170}px + (100% - ${compacto ? 96 : 170}px) * ${pos(agora) / 100});top:14px;bottom:0;width:2px;background:#4D9FFF;pointer-events:none"><span class="mono" style="position:absolute;top:-14px;left:-14px;font-size:10px;color:#4D9FFF">${hm(agora)}</span></div>` : '';
-  const leg = `<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#A9A9AD;margin-top:8px">${['ok', 'nada', 'esperando', 'atrasado', 'rodando'].map(k => `<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ESC_ST[k][0]};vertical-align:-1px"></span> ${ESC_ST[k][1]}</span>`).join('')}<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #8E8D96;box-sizing:border-box;vertical-align:-1px"></span> agendado</span><span><span style="display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:#7CE0A3;vertical-align:0"></span> rodada fora do horário</span></div>`;
-  const pendLin = [...Q.atrasados.map(p => ({ cor: '#E24B4A', ic: '!', txt: `${p.r.nome} das ${hm(p.t)} ${p.st === 'falhou' ? 'falhou' : 'não rodou'}`, quando: hm(p.t) })),
+  const leg = `<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#A9A9AD;margin-top:8px">${['ok', 'nada', 'esperando', 'atrasado', 'rodando', 'parado'].map(k => `<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ESC_ST[k][0]};vertical-align:-1px"></span> ${ESC_ST[k][1]}</span>`).join('')}<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #8E8D96;box-sizing:border-box;vertical-align:-1px"></span> agendado</span><span><span style="display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:#7CE0A3;vertical-align:0"></span> rodada fora do horário</span></div>`;
+  const pendLin = [...Q.atrasados.map(p => ({ cor: '#E24B4A', ic: '!', txt: `${p.r.nome} das ${hm(p.t)} ${p.st === 'falhou' ? 'falhou' : p.st === 'parado' ? 'parou: rodando há ' + durTxt(Math.round((agora - p.e.t) / 1000)) + ' sem terminar' : 'não rodou'}`, quando: hm(p.t) })),
     ...Q.pend.map(p => { const r = robos.find(x => x.jobname === p.robo); return { id: p.id, cor: '#EF9F27', ic: '✋', txt: `${r ? r.nome + ': ' : ''}${p.texto || ''}`, quando: hm(p.desde) }; })];
   const pend = `<div style="margin-top:12px;border:1px solid ${nPend ? '#5A4312' : '#24232A'};border-radius:12px;padding:8px 12px;background:${nPend ? '#1E1810' : 'transparent'}">
       <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px;color:${nPend ? '#F2B544' : '#A9A9AD'}">Fila de pendências · ${nPend}</b><span style="font-size:11px;color:#8E8D96">o que não pode se perder hoje</span></div>
@@ -5872,12 +5872,12 @@ function escCard3d(robos, mob = false) {
   const hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   const itens = [...Q.prevs.map(p => ({ t: p.t, r: p.r, st: p.st, e: p.e })),
     ...Q.linhas.flatMap(l => l.extras.map(e => ({ t: e.t, r: l.r, st: e.status, e, fora: true })))].sort((a, b) => a.t - b.t);
-  const rot = { ok: 'feito', nada: 'nada a fazer', esperando: 'esperando você', falhou: 'falhou', atrasado: 'não rodou', rodando: 'rodando' };
+  const rot = { ok: 'feito', nada: 'nada a fazer', esperando: 'esperando você', falhou: 'falhou', atrasado: 'não rodou', rodando: 'rodando', parado: 'parado?' };
   const proxT = Q.prox ? Q.prox.t : null;
   const fechado = !!S.escCardMin;
   const linhas = itens.map(x => { const s = ESC_ST[x.st], ehProx = x.t === proxT && !x.st, fut = !x.st;
-    const ic = x.st === 'ok' ? '✓' : x.st === 'nada' ? '–' : x.st === 'esperando' ? '✋' : x.st === 'rodando' ? '●' : (x.st === 'atrasado' || x.st === 'falhou') ? '!' : '○';
-    return `<div ${ehProx ? 'data-prox="1"' : ''} title="${esc(x.r.nome + ' · ' + hm(x.t) + (x.e && x.e.resumo ? ' · ' + x.e.resumo : ''))}" style="display:grid;grid-template-columns:44px 18px 1fr auto;gap:6px;align-items:center;padding:${mob ? 3 : 4}px 8px;border-radius:7px;${ehProx ? `background:${x.r.cor}26;outline:1px solid ${x.r.cor};` : x.st === 'atrasado' || x.st === 'falhou' ? 'background:#3A111888;' : x.st === 'esperando' ? 'background:#3A2A0E88;' : ''}${fut && !ehProx ? 'opacity:.75;' : ''}">
+    const ic = x.st === 'ok' ? '✓' : x.st === 'nada' ? '–' : x.st === 'esperando' ? '✋' : x.st === 'rodando' ? '●' : (x.st === 'atrasado' || x.st === 'falhou' || x.st === 'parado') ? '!' : '○';
+    return `<div ${ehProx ? 'data-prox="1"' : ''} title="${esc(x.r.nome + ' · ' + hm(x.t) + (x.e && x.e.resumo ? ' · ' + x.e.resumo : ''))}" style="display:grid;grid-template-columns:44px 18px 1fr auto;gap:6px;align-items:center;padding:${mob ? 3 : 4}px 8px;border-radius:7px;${ehProx ? `background:${x.r.cor}26;outline:1px solid ${x.r.cor};` : x.st === 'atrasado' || x.st === 'falhou' || x.st === 'parado' ? 'background:#3A111888;' : x.st === 'esperando' ? 'background:#3A2A0E88;' : ''}${fut && !ehProx ? 'opacity:.75;' : ''}">
       <span class="mono" style="font-size:${mob ? 11 : 12}px;color:${fut ? '#C9C9CC' : '#8E8D96'}">${hm(x.t)}</span>
       <b class="${x.st === 'rodando' ? 'pisca' : ''}" style="text-align:center;font-size:12px;color:${s ? s[0] : x.r.cor}">${ic}</b>
       <span style="font-size:${mob ? 11 : 12}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#F2F2F3"><span style="color:${x.r.cor}">●</span> ${esc(x.r.nome)}${x.fora ? ' <span style="color:#8E8D96">(extra)</span>' : ''}</span>
@@ -5886,7 +5886,7 @@ function escCard3d(robos, mob = false) {
   const feitas = Q.prevs.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length;
   const corpo = fechado ? '' : `<div id="esc3d-card-lista" style="max-height:${mob ? 200 : 400}px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px">${linhas || '<span style="font-size:12px;color:#8E8D96">Nenhuma rotina hoje.</span>'}</div>
     ${nPend ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A2A0E;color:#F2B544;font-size:12px"><b>${nPend}</b> pendência(s) esperando você
-      ${Q.atrasados.map(p => `<div style="color:#FF8A99;font-size:11px;margin-top:4px">! ${esc(p.r.nome)} das ${hm(p.t)} não rodou</div>`).join('')}
+      ${Q.atrasados.map(p => `<div style="color:#FF8A99;font-size:11px;margin-top:4px">! ${esc(p.r.nome)} das ${hm(p.t)} ${p.st === 'falhou' ? 'falhou' : p.st === 'parado' ? 'parou (sem fim)' : 'não rodou'}</div>`).join('')}
       ${Q.pend.map(p => `<div style="display:flex;gap:6px;align-items:center;color:#E6D3A8;font-size:11px;margin-top:4px"><span style="flex:1">${esc(p.texto || '')}</span><button type="button" data-resolver="${p.id}" style="cursor:pointer;background:#2A2830;border:1px solid #5A4312;color:#F2B544;border-radius:6px;font-size:10px;padding:1px 7px;min-height:24px">resolvido</button></div>`).join('')}</div>` : '<div style="margin-top:8px;font-size:11px;color:#7CE0A3">Nada pendente com você.</div>'}`;
   return `<div id="esc3d-card" style="position:absolute;${mob ? 'left:8px;right:8px;bottom:8px' : 'left:14px;top:14px;width:400px'};z-index:5;background:rgba(14,13,14,.86);border:1px solid #3E3C46;border-radius:14px;padding:10px 10px 10px;backdrop-filter:blur(4px);box-shadow:0 8px 24px #0008;font-family:Poppins,system-ui,sans-serif;color:#F2F2F3">
     <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;flex:1">Agenda de hoje <span class="mono" style="font-size:11px;color:#7CE0A3">· ${feitas}/${Q.prevs.length} feitas</span></b>
