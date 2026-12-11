@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.11-1030';
+const VERSAO = '2026.12.11-1325';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3380,8 +3380,8 @@ async function detalheConferencia() {
       <div class="kpi neutro"><small>Kits/Spot</small><b>${BRL2(res.kits)}</b><span>${fmtN(t.kits_qtd)} kit(s)</span></div>
       <div class="kpi neutro"><small>Fora do Umov</small><b>${BRL2(res.fora)}</b><span>serviços avulsos</span></div>
     </div>
-    <section class="bloco"><h2>Itens para decidir (${ativos.length})</h2>
-      <p class="sub">Aceitar mantém o valor informado. Glosar tira o valor que você indicar e vira desconto, com o motivo que o parceiro vai ler.</p>
+    <section class="bloco"><div class="linha" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Itens para decidir (${ativos.length})</h2>${(() => { const pp = ativos.filter(d => ['precisa_acao', 'em_analise'].includes(d.situacao)); const tot = pp.reduce((s2, d) => s2 + (Number(d.valor) || 0), 0); return aberto && pp.length ? `<button class="btn marca peq" id="aceitar-todos" data-n="${pp.length}">✓ Aceitar todos (${pp.length}) · ${BRL2(tot)}</button>` : ''; })()}</div>
+      <p class="sub">Aceitar mantém o valor informado. Glosar tira o valor que você indicar e vira desconto, com o motivo que o parceiro vai ler. "Aceitar todos" aceita de uma vez os itens ainda sem decisão (os já decididos ficam como estão).</p>
       ${ativos.length ? `<div class="tabela"><table><thead><tr><th>Operação</th><th>Item</th><th>O que foi encontrado</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${ativos.map(linhaDiv).join('')}</tbody></table></div>` : '<div class="msg ok">Nenhum item para decidir: o relatório confere com o Umov.</div>'}
       ${info.length ? `<details><summary style="cursor:pointer;font-size:14px">Itens informativos (${info.length}) · não bloqueiam a aprovação</summary><div class="tabela"><table><tbody>${info.map(linhaDiv).join('')}</tbody></table></div></details>` : ''}
     </section>
@@ -3410,6 +3410,14 @@ async function detalheConferencia() {
   $('#voltar').onclick = ev => { ev.preventDefault(); S.confParc = null; vConferencia(); };
   m.querySelectorAll('[data-arq]').forEach(a => a.onclick = async ev => { ev.preventDefault(); const u = await linkArquivo(a.dataset.arq); if (u) window.open(u, '_blank'); else erro(a, 'Arquivo não encontrado.'); });
   m.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => rodar(b, () => q(sb.rpc('decidir_divergencia', { p_div: b.dataset.ac, p_decisao: 'aceita' }))));
+  const bTodos = $('#aceitar-todos');
+  if (bTodos) bTodos.onclick = async () => {
+    if (!bTodos.dataset.ok) { bTodos.dataset.ok = '1'; bTodos.textContent = `Confirmar: aceitar ${bTodos.dataset.n} item(ns)?`; setTimeout(() => { if (bTodos.isConnected && bTodos.dataset.ok) { delete bTodos.dataset.ok; detalheConferencia(); } }, 6000); return; }
+    const pp = ativos.filter(d => ['precisa_acao', 'em_analise'].includes(d.situacao));
+    bTodos.disabled = true; let feitos = 0;
+    try { for (const d of pp) { await q(sb.rpc('decidir_divergencia', { p_div: d.id, p_decisao: 'aceita' })); feitos++; bTodos.textContent = `Aceitando… ${feitos} de ${pp.length}`; } await detalheConferencia(); }
+    catch (x) { erro(bTodos, `Parou em ${feitos} de ${pp.length}: ${x.message}`); bTodos.disabled = false; }
+  };
   m.querySelectorAll('[data-re]').forEach(b => b.onclick = () => rodar(b, () => q(sb.rpc('decidir_divergencia', { p_div: b.dataset.re, p_decisao: 'reabrir' }))));
   m.querySelectorAll('[data-gl]').forEach(b => b.onclick = () => {
     const tr = b.closest('tr'); if (tr.nextElementSibling?.classList.contains('glosa')) { tr.nextElementSibling.remove(); return; }
