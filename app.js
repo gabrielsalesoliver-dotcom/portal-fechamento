@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.10-1850';
+const VERSAO = '2026.12.11-1030';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -2059,20 +2059,32 @@ function fiscalHtml(p) {
   const mud = p.mudanca_regime ? `<br><span class="pill ${(ST_MUD[p.mudanca_status] || [])[1] || ''}" title="${esc((p.mudanca_solicitada_em ? 'Pedido em ' + fmtD(p.mudanca_solicitada_em) : '') + (p.mudanca_obs ? ' · ' + p.mudanca_obs : ''))}">→ ${esc(p.mudanca_regime)} · ${(ST_MUD[p.mudanca_status] || [p.mudanca_status])[0]}</span>` : '';
   return `${antt} ${reg}${mud}`;
 }
+function waLink(t) { const d = String(t || '').split(/ ou |\/|,/i)[0].replace(/\D/g, ''); if (d.length < 10 || d.length > 11) return ''; return 'https://wa.me/55' + d; }
+const FREQ_OPC = ['Diária (seg a sex)', 'Seg a sáb', 'Seg, qua e sex', 'Ter e qui', '2x por semana', 'Semanal', 'Sob demanda'];
 function formParceiro(p = {}, fixo) {
   return `<div style="display:flex;flex-direction:column;gap:10px">
-    <div class="linha" style="align-items:flex-end">
+    <fieldset class="fiscal-box"><legend>Identificação</legend><div class="linha" style="align-items:flex-end">
       <label class="campo" style="flex:1 1 200px">Região / rota<input class="peq" id="f-regiao" value="${esc(p.regiao || '')}" placeholder="ex.: SJRP - SP"></label>
       <label class="campo" style="flex:1 1 200px">Nome (responsável)<input class="peq" id="f-nome" value="${esc(p.nome || '')}"></label>
       <label class="campo" style="flex:1 1 240px">Razão social<input class="peq" id="f-razao" value="${esc(p.razao_social || '')}"></label>
       <label class="campo" style="flex:0 1 190px">CNPJ<input class="peq" id="f-cnpj" value="${esc(fmtCNPJ(p.cnpj || ''))}"></label>
-    </div>
+    </div></fieldset>
+    <div class="linha" style="align-items:stretch;gap:10px">
+    <fieldset class="fiscal-box" style="flex:1 1 320px"><legend>Contato</legend><div class="linha" style="align-items:flex-end">
+      <label class="campo" style="flex:1 1 180px">Telefone / WhatsApp<input class="peq" id="f-tel" value="${esc(p.telefone || '')}" placeholder="ex.: 11 98888-7777"></label>
+      <label class="campo" style="flex:1 1 220px">E-mail de contato<input class="peq" id="f-email" type="email" value="${esc(p.email_contato || '')}"></label>
+    </div></fieldset>
+    <fieldset class="fiscal-box" style="flex:1 1 380px"><legend>Operação</legend><div class="linha" style="align-items:flex-end">
+      <label class="campo" style="flex:1 1 170px">Frequência de retirada de carga<input class="peq" id="f-freq" list="l-freq" value="${esc(p.frequencia_retirada || '')}" placeholder="escolha ou escreva"></label>
+      <label class="campo" style="flex:1 1 200px">Capacidade<input class="peq" id="f-cap" value="${esc(p.capacidade || '')}" placeholder="ex.: Fiorino · 500 kg / 40 caixas"></label>
+      <datalist id="l-freq">${FREQ_OPC.map(o => `<option>${o}</option>`).join('')}</datalist>
+    </div></fieldset></div>
+    <fieldset class="fiscal-box"><legend>Contrato e pagamento</legend>
     <div class="linha" style="align-items:flex-end">
       <label class="campo">Tipo de contrato${selOpc('f-tipo', OPC.tipo, p.tipo)}</label>
       <label class="campo">Pagamento${selOpc('f-dia', OPC.dia_pagamento, p.dia_pagamento)}</label>
       <label class="campo">Limita ao previsto${selOpc('f-lim', OPC.limita_previsto, p.limita_previsto)}</label>
       <label class="campo" style="flex:1 1 220px">Fluxo do relatório${selOpc('f-fluxo', OPC.fluxo, p.fluxo)}</label>
-      <label class="campo" style="flex:1 1 220px">E-mail de contato<input class="peq" id="f-email" type="email" value="${esc(p.email_contato || '')}"></label>
     </div>
     <div class="linha" style="align-items:flex-end">
       <label class="campo">Documento<input class="peq" id="f-doc" list="l-doc" value="${esc(p.tipo_documento || '')}" style="width:150px"></label>
@@ -2084,6 +2096,12 @@ function formParceiro(p = {}, fixo) {
       <datalist id="l-doc"><option>NF</option><option>NF/FATURA</option><option>NF/BOLETO</option><option>FATURA/BOLETO</option><option>CT-e</option><option>BOLETO</option><option>SEM NF</option></datalist>
       <datalist id="l-emp"><option>GROUP</option><option>LOG</option></datalist><datalist id="l-forma"><option>PIX</option><option>BOLETO</option><option>TED</option></datalist><datalist id="l-mod"><option>Parceiro</option><option>Adiantamento</option></datalist>
     </div>
+    <div class="linha" style="align-items:flex-end">
+      <label class="campo">Valor fixo mensal (R$)<input class="peq" id="f-fixo" value="${fixo != null ? String(fixo).replace('.', ',') : ''}" placeholder="vazio = sem fixo" style="width:150px"></label>
+      <label class="campo">Vale a partir de<input class="peq" id="f-ini" type="month" value="${new Date().toISOString().slice(0, 7)}"></label>
+      <label class="campo">Ticket médio por kit (R$)<input class="peq" id="f-ticket" value="${p.ticket_kit != null ? String(p.ticket_kit).replace('.', ',') : ''}" placeholder="vazio = não definido" style="width:150px"></label>
+      <span class="nota" style="flex:1 1 260px">Mudar o valor fixo cria um novo período a partir do mês escolhido; o valor anterior fica guardado até o mês anterior.</span>
+    </div></fieldset>
     <fieldset class="fiscal-box"><legend>Fiscal e ANTT</legend><div class="linha" style="align-items:flex-end">
       <label class="campo">ANTT (RNTRC)<select class="peq" id="f-antt"><option value="">Não informado</option>${Object.entries(ANTT_ST).map(([k, [t]]) => `<option value="${k}" ${p.antt === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="campo">Pagamento Eletrônico de Frete<select class="peq" id="f-pef"><option value="">Não informado</option><option value="true" ${p.antt_pef === true ? 'selected' : ''}>Obrigatório (art. 5-A)</option><option value="false" ${p.antt_pef === false ? 'selected' : ''}>Não obrigatório</option></select></label>
@@ -2096,12 +2114,6 @@ function formParceiro(p = {}, fixo) {
       <label class="campo" style="flex:1 1 220px">Obs. da ANTT<input class="peq" id="f-anttobs" value="${esc(p.antt_obs || '')}"></label>
       <label class="campo" style="flex:1 1 220px">Obs. da mudança de regime<input class="peq" id="f-mudobs" value="${esc(p.mudanca_obs || '')}" placeholder="ex.: contador vai mudar em jan/27"></label>
     </div></fieldset>
-    <div class="linha" style="align-items:flex-end">
-      <label class="campo">Valor fixo mensal (R$)<input class="peq" id="f-fixo" value="${fixo != null ? String(fixo).replace('.', ',') : ''}" placeholder="vazio = sem fixo" style="width:150px"></label>
-      <label class="campo">Vale a partir de<input class="peq" id="f-ini" type="month" value="${new Date().toISOString().slice(0, 7)}"></label>
-      <label class="campo">Ticket médio por kit (R$)<input class="peq" id="f-ticket" value="${p.ticket_kit != null ? String(p.ticket_kit).replace('.', ',') : ''}" placeholder="vazio = não definido" style="width:150px"></label>
-      <span class="nota" style="flex:1 1 260px">Mudar o valor fixo cria um novo período a partir do mês escolhido; o valor anterior fica guardado até o mês anterior.</span>
-    </div>
     <div class="linha"><button class="btn peq" id="f-salvar">Salvar</button><button class="btn sec peq" id="f-cancelar">Cancelar</button></div><div id="f-msg"></div></div>`;
 }
 
@@ -2109,28 +2121,34 @@ function cadParceiros(parcs, contr) {
   const box = $('#cad'); S.cadFiltro = S.cadFiltro ?? ''; S.cadSit = S.cadSit || 'ativos';
   const fixoAtual = id => { const hoje = new Date().toISOString().slice(0, 10); const c = contr.find(k => k.parceiro_id === id && k.inicio <= hoje && (!k.fim || k.fim >= hoje)); return c ? Number(c.valor_fixo) : null; };
   S.cadFisc = S.cadFisc || '';
-  const FISC = { '': ['Fiscal: todos', () => true], antt_sim: ['ANTT ativa', p => p.antt === 'ativo'], antt_prob: ['ANTT suspensa ou pendente', p => ['suspenso', 'pendente'].includes(p.antt)], antt_nao: ['Sem ANTT', p => p.antt === 'nao'], pef: ['Pagamento Eletrônico de Frete obrigatório', p => p.antt_pef === true], antt_ni: ['ANTT não informada', p => !p.antt], reg_ni: ['Regime não informado', p => !p.regime_tributario], simples: ['Simples Nacional / MEI', p => ['Simples Nacional', 'MEI'].includes(p.regime_tributario)], sai: ['Sai do Simples/MEI em 31/12/26', p => /EXCLUS[ÃA]O (DO SIMPLES )?PREVISTA/i.test(p.regime_obs || '')], presumido: ['Lucro Presumido / Real', p => ['Lucro Presumido', 'Lucro Real'].includes(p.regime_tributario)], mud: ['Mudança de regime em aberto', p => p.mudanca_regime && ['solicitada', 'em_andamento'].includes(p.mudanca_status)], mud_ok: ['Mudança concluída', p => p.mudanca_status === 'concluida'] };
+  const FISC = { '': ['Fiscal: todos', () => true], antt_sim: ['ANTT ativa', p => p.antt === 'ativo'], antt_prob: ['ANTT suspensa ou pendente', p => ['suspenso', 'pendente'].includes(p.antt)], antt_nao: ['Sem ANTT', p => p.antt === 'nao'], pef: ['Pagamento Eletrônico de Frete obrigatório', p => p.antt_pef === true], antt_ni: ['ANTT não informada', p => !p.antt], reg_ni: ['Regime não informado', p => !p.regime_tributario], simples: ['Simples Nacional / MEI', p => ['Simples Nacional', 'MEI'].includes(p.regime_tributario)], sai: ['Sai do Simples/MEI em 31/12/26', p => /EXCLUS[ÃA]O (DO SIMPLES )?PREVISTA/i.test(p.regime_obs || '')], presumido: ['Lucro Presumido / Real', p => ['Lucro Presumido', 'Lucro Real'].includes(p.regime_tributario)], mud: ['Mudança de regime em aberto', p => p.mudanca_regime && ['solicitada', 'em_andamento'].includes(p.mudanca_status)], mud_ok: ['Mudança concluída', p => p.mudanca_status === 'concluida'], sem_tel: ['Sem telefone', p => !p.telefone], sem_op: ['Sem frequência ou capacidade', p => !p.frequencia_retirada || !p.capacidade] };
   const vis = parcs.filter(p => (FISC[S.cadFisc] || FISC[''])[1](p) && (S.cadSit === 'todos' || (S.cadSit === 'ativos' ? p.ativo !== false : p.ativo === false))
-    && (!S.cadFiltro || norm(`${p.codigo} ${p.regiao} ${p.nome} ${p.razao_social || ''} ${p.cnpj || ''}`).includes(norm(S.cadFiltro))));
+    && (!S.cadFiltro || norm(`${p.codigo} ${p.regiao} ${p.nome} ${p.razao_social || ''} ${p.cnpj || ''} ${p.telefone || ''} ${(p.telefone || '').replace(/\D/g, '')} ${p.frequencia_retirada || ''} ${p.capacidade || ''}`).includes(norm(S.cadFiltro))));
   box.className = '';
   box.innerHTML = `<section class="bloco">
     <div class="linha" style="justify-content:space-between"><div class="linha">${[['ativos', 'Ativos', parcs.filter(p => p.ativo !== false).length], ['inativos', 'Inativos', parcs.filter(p => p.ativo === false).length], ['todos', 'Todos', parcs.length]].map(([k, n, qq]) => `<button class="btn ${S.cadSit === k ? '' : 'sec'} peq" data-cs="${k}">${n} (${qq})</button>`).join('')}</div>
-      <div class="linha"><select id="cadfisc" class="peq">${Object.entries(FISC).map(([k, [t, f]]) => `<option value="${k}" ${S.cadFisc === k ? 'selected' : ''}>${t}${k ? ` (${parcs.filter(p => p.ativo !== false && f(p)).length})` : ''}</option>`).join('')}</select><button class="btn sec peq" id="cadxls">Baixar Excel</button><input id="cadf" class="peq" placeholder="Buscar região, nome, CNPJ" value="${esc(S.cadFiltro)}" style="min-width:240px"><button class="btn marca peq" id="novo">+ Novo parceiro</button></div></div>
+      <div class="linha"><select id="cadfisc" class="peq">${Object.entries(FISC).map(([k, [t, f]]) => `<option value="${k}" ${S.cadFisc === k ? 'selected' : ''}>${t}${k ? ` (${parcs.filter(p => p.ativo !== false && f(p)).length})` : ''}</option>`).join('')}</select><button class="btn sec peq" id="cadxls">Baixar Excel</button><input id="cadf" class="peq" placeholder="Buscar região, nome, CNPJ, telefone" value="${esc(S.cadFiltro)}" style="min-width:240px"><button class="btn marca peq" id="novo">+ Novo parceiro</button></div></div>
+    <div class="linha" style="gap:8px;margin:10px 0 4px;flex-wrap:wrap">${(() => { const at = parcs.filter(p => p.ativo !== false); return [['Ativos', at.length, ''], ['Com telefone', at.filter(p => p.telefone).length, 'sem_tel'], ['Com frequência', at.filter(p => p.frequencia_retirada).length, 'sem_op'], ['Com capacidade', at.filter(p => p.capacidade).length, 'sem_op']].map(([t, n, f]) => `<span class="pill ${f && n < at.length ? 'alerta' : 'escuro'}" ${f ? `data-kf="${f}" style="cursor:pointer" title="Mostrar quem falta"` : ''}>${t}: ${n}${f ? ` de ${at.length}` : ''}</span>`).join(''); })()}</div>
     <div id="novobox"></div>
-    <div class="tabela"><table id="cadtab"><thead><tr><th>Código</th><th>Região / rota</th><th>Razão social · CNPJ</th><th>Contrato</th><th>Fiscal · ANTT</th><th class="n">Fixo vigente</th><th class="n">Ticket kit</th><th>Pagamento</th><th></th></tr></thead><tbody>
-    ${vis.map(p => `<tr data-id="${p.id}" style="${p.ativo === false ? 'opacity:.55' : ''}"><td class="num">${esc(p.codigo)}</td><td><b>${esc(p.regiao)}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome)}</span></td>
-      <td style="font-size:13px">${esc(p.razao_social || '—')}<br><span class="num" style="color:var(--muted)">${esc(fmtCNPJ(p.cnpj) || 'sem CNPJ')}</span></td><td>${esc(p.tipo || '—')}</td><td style="min-width:170px">${fiscalHtml(p)}</td><td class="n">${fixoAtual(p.id) != null ? BRL2(fixoAtual(p.id)) : '—'}</td><td class="n">${p.ticket_kit != null ? BRL2(p.ticket_kit) : '<span class="pill alerta">definir</span>'}</td><td>${esc(p.dia_pagamento || '—')}${pillQ(p)}</td>
-      <td style="white-space:nowrap"><button class="btn sec peq" data-alt="${p.id}">Alterar</button> ${p.ativo === false ? `<button class="btn peq" data-at="${p.id}" data-v="1">Reativar</button>` : `<button class="btn sec peq" data-at="${p.id}" data-v="0">Inativar</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="nota">Nada encontrado.</td></tr>'}
+    <div class="tabela"><table id="cadtab"><thead><tr><th>Parceiro</th><th>Contato</th><th>Operação</th><th>Contrato</th><th>Fiscal · ANTT</th><th>Pagamento</th><th></th></tr></thead><tbody>
+    ${vis.map(p => { const fx = fixoAtual(p.id); const zap = waLink(p.telefone); return `<tr data-id="${p.id}" style="${p.ativo === false ? 'opacity:.55' : ''}">
+      <td style="min-width:220px"><b>${esc(p.regiao)}</b> <span class="num" style="font-size:11px;color:var(--muted)">${esc(p.codigo)}</span><br><span style="font-size:12.5px">${esc(p.nome)}</span><br><span style="font-size:11.5px;color:var(--muted)">${esc(p.razao_social || '—')} · <span class="num">${esc(fmtCNPJ(p.cnpj) || 'sem CNPJ')}</span></span></td>
+      <td style="font-size:12.5px;min-width:170px">${p.telefone ? (zap ? `<a href="${zap}" target="_blank" rel="noopener" title="Abrir no WhatsApp">📱 ${esc(p.telefone)}</a>` : `📱 ${esc(p.telefone)}`) : '<span class="pill alerta">sem telefone</span>'}${p.email_contato ? `<br><span style="color:var(--muted)">✉ ${esc(p.email_contato)}</span>` : ''}</td>
+      <td style="font-size:12.5px;min-width:160px">${p.frequencia_retirada ? `🗓 ${esc(p.frequencia_retirada)}` : '<span class="pill">frequência?</span>'}<br>${p.capacidade ? `🚚 ${esc(p.capacidade)}` : '<span class="pill">capacidade?</span>'}</td>
+      <td style="font-size:12.5px;white-space:nowrap">${esc(p.tipo || '—')}<br><span style="color:var(--muted)">Fixo ${fx != null ? BRL2(fx) : '—'}</span><br><span style="color:var(--muted)">Kit ${p.ticket_kit != null ? BRL2(p.ticket_kit) : '<span class="pill alerta">definir</span>'}</span></td>
+      <td style="min-width:170px">${fiscalHtml(p)}</td><td style="font-size:12.5px">${esc(p.dia_pagamento || '—')}${pillQ(p)}</td>
+      <td style="white-space:nowrap"><button class="btn sec peq" data-alt="${p.id}">Alterar</button> ${p.ativo === false ? `<button class="btn peq" data-at="${p.id}" data-v="1">Reativar</button>` : `<button class="btn sec peq" data-at="${p.id}" data-v="0">Inativar</button>`}</td></tr>`; }).join('') || '<tr><td colspan="7" class="nota">Nada encontrado.</td></tr>'}
     </tbody></table></div></section>`;
   box.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { S.cadSit = b.dataset.cs; cadParceiros(parcs, contr); });
   $('#cadfisc').onchange = e => { S.cadFisc = e.target.value; cadParceiros(parcs, contr); };
-  $('#cadxls').onclick = () => baixarXlsx('Parceiros_fiscal_ANTT.xlsx', { titulo: 'Parceiros · fiscal e ANTT', sub: (FISC[S.cadFisc] || FISC[''])[0], abas: [{ nome: 'Parceiros', linhas: vis.map(p => ({ 'Código': p.codigo, 'Região': p.regiao, 'Parceiro': p.nome, 'Razão social': p.razao_social || '', 'CNPJ': fmtCNPJ(p.cnpj || ''), 'Contrato': p.tipo || '', 'Ativo': p.ativo === false ? 'Não' : 'Sim', 'ANTT': ANTT_ST[p.antt] ? ANTT_ST[p.antt][0] : 'Não informado', 'RNTRC': p.antt_rntrc || '', 'Pagamento Eletrônico de Frete': p.antt_pef === true ? 'Obrigatório' : p.antt_pef === false ? 'Não obrigatório' : '', 'Obs. ANTT': p.antt_obs || '', 'Regime tributário': p.regime_tributario || 'Não informado', 'Fonte / obs. do regime': p.regime_obs || '', 'Mudança solicitada para': p.mudanca_regime || '', 'Situação da mudança': p.mudanca_regime ? (ST_MUD[p.mudanca_status] || [''])[0] : '', 'Pedido em': p.mudanca_solicitada_em ? fmtD(p.mudanca_solicitada_em) : '', 'Observação': p.mudanca_obs || '' })) }] });
+  box.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { S.cadFisc = b.dataset.kf; S.cadSit = 'ativos'; cadParceiros(parcs, contr); });
+  $('#cadxls').onclick = () => baixarXlsx('Parceiros_cadastro.xlsx', { titulo: 'Parceiros · cadastro, contato, operação e fiscal', sub: (FISC[S.cadFisc] || FISC[''])[0], abas: [{ nome: 'Parceiros', linhas: vis.map(p => ({ 'Código': p.codigo, 'Região': p.regiao, 'Parceiro': p.nome, 'Razão social': p.razao_social || '', 'CNPJ': fmtCNPJ(p.cnpj || ''), 'Telefone': p.telefone || '', 'E-mail': p.email_contato || '', 'Frequência de retirada': p.frequencia_retirada || '', 'Capacidade': p.capacidade || '', 'Contrato': p.tipo || '', 'Ativo': p.ativo === false ? 'Não' : 'Sim', 'ANTT': ANTT_ST[p.antt] ? ANTT_ST[p.antt][0] : 'Não informado', 'RNTRC': p.antt_rntrc || '', 'Pagamento Eletrônico de Frete': p.antt_pef === true ? 'Obrigatório' : p.antt_pef === false ? 'Não obrigatório' : '', 'Obs. ANTT': p.antt_obs || '', 'Regime tributário': p.regime_tributario || 'Não informado', 'Fonte / obs. do regime': p.regime_obs || '', 'Mudança solicitada para': p.mudanca_regime || '', 'Situação da mudança': p.mudanca_regime ? (ST_MUD[p.mudanca_status] || [''])[0] : '', 'Pedido em': p.mudanca_solicitada_em ? fmtD(p.mudanca_solicitada_em) : '', 'Observação': p.mudanca_obs || '' })) }] });
   $('#cadf').oninput = e => { S.cadFiltro = e.target.value; clearTimeout(S.cadT); S.cadT = setTimeout(() => { cadParceiros(parcs, contr); const i = $('#cadf'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
   const ligarForm = (alvo, p) => {
     alvo.querySelector('#f-cancelar').onclick = () => { alvo.closest('tr.extra') ? alvo.closest('tr.extra').remove() : (alvo.innerHTML = ''); };
     alvo.querySelector('#f-salvar').onclick = async ev => {
       const b = ev.currentTarget; const g = id => alvo.querySelector(id).value;
-      const dados = { id: p?.id || null, regiao: g('#f-regiao'), nome: g('#f-nome'), razao_social: g('#f-razao'), cnpj: g('#f-cnpj'), tipo: g('#f-tipo'), dia_pagamento: g('#f-dia'), limita_previsto: g('#f-lim'), fluxo: g('#f-fluxo'), email_contato: g('#f-email'), tipo_documento: g('#f-doc'), empresa_gsm: g('#f-emp'), forma_pagamento: g('#f-forma'), dados_pagamento: g('#f-dados'), modelo_capa: g('#f-mod'), quinzenal: alvo.querySelector('#f-quinz').checked, antt: g('#f-antt'), antt_pef: g('#f-pef'), antt_obs: g('#f-anttobs'), antt_rntrc: g('#f-rntrc'), regime_tributario: g('#f-regime'), regime_obs: g('#f-regobs'), mudanca_regime: g('#f-mud'), mudanca_status: g('#f-mudst'), mudanca_solicitada_em: g('#f-mudem'), mudanca_obs: g('#f-mudobs') };
+      const dados = { id: p?.id || null, regiao: g('#f-regiao'), nome: g('#f-nome'), razao_social: g('#f-razao'), cnpj: g('#f-cnpj'), tipo: g('#f-tipo'), dia_pagamento: g('#f-dia'), limita_previsto: g('#f-lim'), fluxo: g('#f-fluxo'), email_contato: g('#f-email'), telefone: g('#f-tel'), frequencia_retirada: g('#f-freq'), capacidade: g('#f-cap'), tipo_documento: g('#f-doc'), empresa_gsm: g('#f-emp'), forma_pagamento: g('#f-forma'), dados_pagamento: g('#f-dados'), modelo_capa: g('#f-mod'), quinzenal: alvo.querySelector('#f-quinz').checked, antt: g('#f-antt'), antt_pef: g('#f-pef'), antt_obs: g('#f-anttobs'), antt_rntrc: g('#f-rntrc'), regime_tributario: g('#f-regime'), regime_obs: g('#f-regobs'), mudanca_regime: g('#f-mud'), mudanca_status: g('#f-mudst'), mudanca_solicitada_em: g('#f-mudem'), mudanca_obs: g('#f-mudobs') };
       const fixoTxt = g('#f-fixo').trim(); const fixo = fixoTxt === '' ? null : numBR(fixoTxt);
       if (fixo != null && (Number.isNaN(fixo) || fixo < 0)) { alvo.querySelector('#f-msg').innerHTML = '<div class="msg erro">Valor fixo inválido.</div>'; return; }
       b.disabled = true;
@@ -2152,7 +2170,7 @@ function cadParceiros(parcs, contr) {
     box.querySelectorAll('tr.extra').forEach(x => x.remove());
     const l = document.createElement('tr'); l.className = 'extra';
     const hist = contr.filter(k => k.parceiro_id === p.id);
-    l.innerHTML = `<td colspan="8" style="background:var(--field)">${formParceiro(p, fixoAtual(p.id))}
+    l.innerHTML = `<td colspan="7" style="background:var(--field)">${formParceiro(p, fixoAtual(p.id))}
       ${hist.length ? `<div class="nota" style="margin-top:8px">Valores fixos: ${hist.map(k => `${BRL2(k.valor_fixo)} de ${fmtD(k.inicio).slice(3)}${k.fim ? ' até ' + fmtD(k.fim).slice(3) : ' em diante'}`).join(' · ')}</div>` : ''}</td>`;
     tr.after(l); ligarForm(l.firstElementChild, p);
   });
