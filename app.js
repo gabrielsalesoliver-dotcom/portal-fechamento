@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.16-0930';
+const VERSAO = '2026.12.16-1205';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3442,8 +3442,10 @@ async function detalheConferencia() {
 }
 
 // ================= Diretoria e financeiro =================
-const BRL = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-const BRLk = v => { const n = Number(v) || 0; return Math.abs(n) >= 1e6 ? 'R$ ' + (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : 'R$ ' + Math.round(n / 1000).toLocaleString('pt-BR') + ' mil'; };
+const BRL = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const BRLk = v => BRL(v);
+// eixos de gráfico: valor abreviado (só nas marcações do eixo)
+const BRLeixo = v => { const n = Number(v) || 0; return Math.abs(n) >= 1e6 ? 'R$ ' + (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : 'R$ ' + Math.round(n / 1000).toLocaleString('pt-BR') + ' mil'; };
 const pct = v => (v == null || !isFinite(v)) ? '—' : (v > 0 ? '+' : '') + (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 const MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const OPS = { tudo: 'Tudo', malote: 'Malote', kits: 'Kits/Spot' };
@@ -3640,7 +3642,7 @@ function grafico(box, pts) {
   const bw = (W - L - R) / pts.length; const y = v => T + (H - T - B) * (1 - v / top);
   const ticks = [0, top / 2, top];
   box.innerHTML = `<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:520px;height:auto;display:block" role="img" aria-label="Evolução mensal">
-    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule-soft)" stroke-width="1"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Poppins">${BRLk(t)}</text>`).join('')}
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule-soft)" stroke-width="1"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Poppins">${BRLeixo(t)}</text>`).join('')}
     ${pts.map((p, i) => { const x = L + i * bw + bw * 0.2, w = bw * 0.6, h = Math.max(0, y(0) - y(p.v));
       return `<g data-i="${i}"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>
         <path d="M${x},${y(0)} v${-(h - 4)} q0,-4 4,-4 h${w - 8} q4,0 4,4 v${h - 4} z" fill="${p.atual ? 'var(--brand)' : 'var(--ink)'}" opacity="${p.atual ? 1 : 0.82}"/>
@@ -3967,7 +3969,7 @@ function graficoPrev(box, tbox, pts, atualId) {
   const rot = p => MES3[+p.c.mes.slice(5, 7) - 1];
   box.innerHTML = `<div class="linha" style="font-size:13px;color:var(--muted);gap:18px"><span><i style="display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:2px;vertical-align:-2px"></i> Previsto</span><span><i style="display:inline-block;width:12px;height:12px;background:var(--brand);border-radius:2px;vertical-align:-2px"></i> Realizado</span>${pts.some(p => p.proj) ? '<span><i style="display:inline-block;width:12px;height:12px;border:2px dashed var(--ink);border-radius:2px;vertical-align:-2px"></i> Projeção pela carteira atual</span>' : ''}</div>
   <div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:520px;height:auto;display:block" role="img" aria-label="Previsto x realizado">
-    ${[0, top / 2, top].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule-soft)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Poppins">${BRLk(t)}</text>`).join('')}
+    ${[0, top / 2, top].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule-soft)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Poppins">${BRLeixo(t)}</text>`).join('')}
     ${pts.map((p, i) => { const x0 = L + i * bw, w = bw * 0.3, g = 3;
       const bar = (v, x, cheia) => v ? `<rect x="${x}" y="${y(v)}" width="${w}" height="${y(0) - y(v)}" rx="2" ${cheia ? 'fill="var(--brand)"' : `fill="var(--field)" stroke="var(--ink)" stroke-width="1.5"${p.proj ? ' stroke-dasharray="4 3"' : ''}`}/>` : '';
       return `<g data-i="${i}"><rect x="${x0}" y="${T}" width="${bw}" height="${H - T - B}" fill="${p.c.id === atualId ? 'var(--paper)' : 'transparent'}"/>
@@ -4076,20 +4078,20 @@ function resumoExecutivo(box, D, c, ant) {
   const ids = ant && fa.length ? [...new Set([...fe, ...fa].map(r => r.parceiro_id))].filter(id => !pendIds.has(id)) : [];
   const vari = ids.map(id => ({ id, d: fe.filter(r => r.parceiro_id === id).reduce((a, r) => a + total(r), 0) - fa.filter(r => r.parceiro_id === id).reduce((a, r) => a + total(r), 0) })).filter(x => Math.abs(x.d) > 0.5);
   const quedas = vari.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 2), altas = vari.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 2);
-  const lista = xs => xs.map(x => `${esc(nomeP(x.id))} (${x.d > 0 ? '+' : '−'}R$ ${mil(Math.abs(x.d))} mil)`).join(' e ');
+  const lista = xs => xs.map(x => `${esc(nomeP(x.id))} (${x.d > 0 ? '+' : '−'}${BRL(Math.abs(x.d))})`).join(' e ');
   const PV = previaMes(D, c), cMes = PV.total;
   const vAnt = custoAnt ? cMes / custoAnt - 1 : null, vPrev = previsto ? custo / previsto - 1 : null;
   const comoPct = v => (Math.abs(v) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
-  const frase = (PV.ativa ? `A prévia de ${nomeMes(c.mes).split('/')[0].toLowerCase()} é <b>R$ ${mil(cMes)} mil</b> (R$ ${mil(custo)} mil lançados + R$ ${mil(PV.estimado)} mil estimados de ${PV.pend.length} parceiro${PV.pend.length > 1 ? 's' : ''} ainda sem fechamento)` : `O custo de ${nomeMes(c.mes).split('/')[0].toLowerCase()} foi <b>R$ ${mil(custo)} mil</b>`) + `${vAnt != null ? `, <b class="${vAnt <= 0 ? 'rx-bom' : 'rx-ruim'}">${comoPct(vAnt)} ${vAnt <= 0 ? 'menor' : 'maior'} que ${nomeMes(ant.mes).split('/')[0].toLowerCase()}</b>` : ''}${vPrev != null ? ` e ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : ''}.`
+  const frase = (PV.ativa ? `A prévia de ${nomeMes(c.mes).split('/')[0].toLowerCase()} é <b>${BRL(cMes)}</b> (${BRL(custo)} lançados + ${BRL(PV.estimado)} estimados de ${PV.pend.length} parceiro${PV.pend.length > 1 ? 's' : ''} ainda sem fechamento)` : `O custo de ${nomeMes(c.mes).split('/')[0].toLowerCase()} foi <b>${BRL(custo)}</b>`) + `${vAnt != null ? `, <b class="${vAnt <= 0 ? 'rx-bom' : 'rx-ruim'}">${comoPct(vAnt)} ${vAnt <= 0 ? 'menor' : 'maior'} que ${nomeMes(ant.mes).split('/')[0].toLowerCase()}</b>` : ''}${vPrev != null ? ` e ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : ''}.`
     + (quedas.length ? ` As maiores quedas vieram de ${lista(quedas)}` : '') + (altas.length ? `${quedas.length ? ';' : ''} as maiores altas, de ${lista(altas)}` : '') + (quedas.length || altas.length ? '.' : '');
   // onde agir
   const prevPor = Object.fromEntries(prevDe(c.id).map(p => [p.parceiro_id, n(p.previsto)]));
   const acima = fe.filter(r => prevPor[r.parceiro_id] && n(r.malote) > prevPor[r.parceiro_id] * 1.1);
   const excesso = acima.reduce((a, r) => a + n(r.malote) - prevPor[r.parceiro_id], 0);
   const acoes = [];
-  if (altas.length) acoes.push([`${altas.map(x => esc(nomeP(x.id))).join(' e ')} ${altas.length > 1 ? 'subiram' : 'subiu'}`, `Sobre ${nomeMes(ant.mes)}. Rever volume e valor unitário com ${altas.length > 1 ? 'os parceiros' : 'o parceiro'}.`, `+ R$ ${mil(altas.reduce((a, x) => a + x.d, 0))} mil`, 'rx-ruim', '#var']);
-  if (potM) acoes.push(['Fixo pago sem atendimento', 'Atendimentos previstos que não aconteceram, mas entraram no fixo dos parceiros. Ponto de renegociação.', `R$ ${mil(potM)} mil`, 'rx-atencao', '@mapa']);
-  if (acima.length) acoes.push([`${acima.length} parceiro${acima.length > 1 ? 's' : ''} com malote mais de 10% acima do previsto`, acima.slice(0, 4).map(r => esc(nomeP(r.parceiro_id))).join(', ') + (acima.length > 4 ? '…' : '') + '. Conferir se a carteira está atualizada.', `+ R$ ${mil(excesso)} mil`, 'rx-ruim', '@previsto']);
+  if (altas.length) acoes.push([`${altas.map(x => esc(nomeP(x.id))).join(' e ')} ${altas.length > 1 ? 'subiram' : 'subiu'}`, `Sobre ${nomeMes(ant.mes)}. Rever volume e valor unitário com ${altas.length > 1 ? 'os parceiros' : 'o parceiro'}.`, `+ ${BRL(altas.reduce((a, x) => a + x.d, 0))}`, 'rx-ruim', '#var']);
+  if (potM) acoes.push(['Fixo pago sem atendimento', 'Atendimentos previstos que não aconteceram, mas entraram no fixo dos parceiros. Ponto de renegociação.', `${BRL(potM)}`, 'rx-atencao', '@mapa']);
+  if (acima.length) acoes.push([`${acima.length} parceiro${acima.length > 1 ? 's' : ''} com malote mais de 10% acima do previsto`, acima.slice(0, 4).map(r => esc(nomeP(r.parceiro_id))).join(', ') + (acima.length > 4 ? '…' : '') + '. Conferir se a carteira está atualizada.', `+ ${BRL(excesso)}`, 'rx-ruim', '@previsto']);
   // cascata
   const passos = [['Malote', mal, 0, 'rx-c-base', 'Malote'], ['Entregas avulsas (kits)', kit, 1, 'rx-c-sobe', 'Kits/Spot'], ['Serviços extras', foraPos, 1, 'rx-c-sobe', 'Serviços fora do Umov'], ['Atendimentos extras', atx, 1, 'rx-c-sobe', ATX], ['Outros acertos', outPos, 1, 'rx-c-sobe', 'Outros ajustes'],
     ['Realizado no mês', realizado, 2, 'rx-c-tot', '#parc'], ['Abatimentos', abat, 1, 'rx-c-desce', 'Ajustes de fatura'], ['Descontos', desc, 1, 'rx-c-desce', 'Descontos'], ['Custo do mês', custo, 2, 'rx-c-fim', '#parc']].filter(p => p[2] !== 1 || Math.abs(p[1]) > 0.5);
@@ -4097,7 +4099,7 @@ function resumoExecutivo(box, D, c, ant) {
   const y = v => (v - piso) / (teto - piso) * H;
   let run = 0; const barras = passos.map(([rot, v, k, cls, pop]) => { let lo, hi;
     if (k === 0) { lo = piso; hi = v; run = v; } else if (k === 2) { lo = piso; hi = v; run = v; } else { lo = Math.min(run, run + v); hi = Math.max(run, run + v); run += v; }
-    const b = y(lo), h = Math.max(3, y(hi) - y(lo)); const val = k === 1 ? `${v > 0 ? '+' : '−'} R$ ${mil(Math.abs(v))} mil` : `R$ ${mil(v)} mil`;
+    const b = y(lo), h = Math.max(3, y(hi) - y(lo)); const val = k === 1 ? `${v > 0 ? '+' : '−'} ${BRL(Math.abs(v))}` : `${BRL(v)}`;
     return `<button type="button" class="rx-col" data-rx="${esc(pop)}" title="Clique para ver os lançamentos"><div class="rx-area" style="height:${H}px"><i class="${cls}" style="bottom:${b.toFixed(0)}px;height:${h.toFixed(0)}px"></i><span style="bottom:${(b + h + 6).toFixed(0)}px"${k === 2 ? ' class="rx-forte"' : ''}>${val}</span></div><small>${rot}</small></button>`; }).join('');
   const linhaPrev = previsto ? `<div class="rx-prev" style="bottom:${(y(previsto) + 44).toFixed(0)}px" title="Previsto: ${BRL(previsto)}"></div>` : '';
   const maxM = Math.max(...serie.map(s => s.v), 1);
@@ -4108,12 +4110,12 @@ function resumoExecutivo(box, D, c, ant) {
       <span class="rx-selo ${c.status === 'fechada' && pago ? 'ok' : ''}">${c.status === 'fechada' ? 'Mês fechado' : 'Mês em andamento'} · ${pago ? '100% pago' : `${nF} de ${fe.length + PV.pend.length} aprovados`} · ${fe.length + PV.pend.length} parceiros${PV.ativa ? ` · ${PV.pend.length} sem fechamento` : ''}</span></div>
     <div class="rx-frase">${frase}</div>
     <div class="rx-kpis">
-      ${kpi(PV.ativa ? 'Prévia do mês' : 'Custo do mês', `R$ ${mil(cMes)} mil`, vPrev != null ? `${vPrev <= 0 ? '▼' : '▲'} ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : '', vPrev != null && vPrev <= 0 ? 'rx-bom' : 'rx-ruim', `${PV.ativa ? `R$ ${mil(custo)} mil lançados + R$ ${mil(PV.estimado)} mil estimados (${PV.pend.map(x => esc(x.p.regiao || x.p.nome)).join(', ')}) · ` : ''}Previsto pelo contrato: R$ ${mil(previsto)} mil${ant ? ` · ${nomeMes(ant.mes).split('/')[0]}: R$ ${mil(custoAnt)} mil` : ''}`, '#parc')}
+      ${kpi(PV.ativa ? 'Prévia do mês' : 'Custo do mês', `${BRL(cMes)}`, vPrev != null ? `${vPrev <= 0 ? '▼' : '▲'} ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : '', vPrev != null && vPrev <= 0 ? 'rx-bom' : 'rx-ruim', `${PV.ativa ? `${BRL(custo)} lançados + ${BRL(PV.estimado)} estimados (${PV.pend.map(x => esc(x.p.regiao || x.p.nome)).join(', ')}) · ` : ''}Previsto pelo contrato: ${BRL(previsto)}${ant ? ` · ${nomeMes(ant.mes).split('/')[0]}: ${BRL(custoAnt)}` : ''}`, '#parc')}
       ${kpi('Custo por atendimento', cpa ? cpa.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—', cpa && cpaAnt ? `${cpa <= cpaAnt ? '▼' : '▲'} ${comoPct(cpa / cpaAnt - 1)} sobre ${nomeMes(ant.mes).split('/')[0].toLowerCase()}` : '', cpa && cpaAnt && cpa <= cpaAnt ? 'rx-bom' : 'rx-ruim', at ? `${at.toLocaleString('pt-BR')} atendimentos realizados (Umov)${cpaAnt ? ` · ${nomeMes(ant.mes).split('/')[0]}: ${cpaAnt.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}` : 'sem a contagem de atendimentos deste mês', '@eficiencia')}
-      ${kpi('Economia gerada pela GSM', `R$ ${mil(G.total)} mil`, custo ? `${comoPct(G.total / (custo + G.total))} do que seria pago` : '', 'rx-bom', `Validação do fechamento, descontos e antecipações · acumulado ${ano}: R$ ${mil(GAtot)} mil${(() => { const d = dupResumo(D, c).m; return d && d.bloqueado && Number(d.valor) ? ` · inclui ${BRL(d.valor)} de baixas duplicadas bloqueadas` : ''; })()}`, '@geral-eco')}
+      ${kpi('Economia gerada pela GSM', `${BRL(G.total)}`, custo ? `${comoPct(G.total / (custo + G.total))} do que seria pago` : '', 'rx-bom', `Validação do fechamento, descontos e antecipações · acumulado ${ano}: ${BRL(GAtot)}${(() => { const d = dupResumo(D, c).m; return d && d.bloqueado && Number(d.valor) ? ` · inclui ${BRL(d.valor)} de baixas duplicadas bloqueadas` : ''; })()}`, '@geral-eco')}
       ${kpi(`Projeção de ${ano}`, `R$ ${(proj / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi`, '', '', `Realizado até ${MES3[mSel - 1].toLowerCase()}: R$ ${(acum / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi · meses seguintes pelo previsto`, '@resumo')}
     </div>
-    <section class="rx-card"><div class="rx-cab"><h3>Como chegamos aos R$ ${mil(custo)} mil</h3><span>Eixo a partir de R$ ${mil(piso).replace(',0', '')} mil${previsto ? ` · tracejado = previsto (R$ ${mil(previsto)} mil)` : ''}</span></div>
+    <section class="rx-card"><div class="rx-cab"><h3>Como chegamos aos ${BRL(custo)}</h3><span>Eixo a partir de R$ ${mil(piso).replace(',0', '')} mil${previsto ? ` · tracejado = previsto (${BRL(previsto)})` : ''}</span></div>
       <div class="rx-rolar"><div class="rx-cascata">${linhaPrev}${barras}</div></div>
       <div class="rx-legenda"><span><b>Entregas avulsas</b>: kits e spots fora da rota fixa</span><span><b>Serviços extras</b>: coletas, corridas e taxas cobradas à parte</span>${abat < -0.5 ? '<span><b>Abatimentos</b>: valor já pago antes (adiantamento) e rateio de fatura</span>' : ''}<span><b>Descontos</b>: repasses, penalidades e taxa de antecipação</span></div></section>
     <div class="rx-duas">
@@ -4410,7 +4412,7 @@ function evolucaoPracas(box, D, c) {
     const idx = esc_ === 'idx';
     const pv = s => { if (!idx) return s.v; const b0 = s.v.find(v => v > 0.5); return s.v.map(v => v == null || !b0 ? null : (v / b0 - 1) * 100); };
     const PV = Object.fromEntries(series.map(s => [s.id, pv(s)]));
-    const fmtY = t => idx ? (t > 0 ? '+' : '') + Math.round(t) + '%' : BRLk(t);
+    const fmtY = t => idx ? (t > 0 ? '+' : '') + Math.round(t) + '%' : BRLeixo(t);
     const vals = series.flatMap(s => PV[s.id].filter(v => v != null)); let lo = Math.min(...vals, idx ? 0 : Infinity), hi = Math.max(...vals, idx ? 0 : -Infinity); if (hi - lo < 1) { hi += idx ? 5 : 500; lo -= idx ? 5 : 500; }
     const pad = (hi - lo) * 0.08; lo = idx ? lo - pad : Math.max(0, lo - pad); hi += pad;
     const xs = i => Lm + (meses.length === 1 ? (W - Lm - Rm) / 2 : i * (W - Lm - Rm) / (meses.length - 1)); const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
@@ -4519,7 +4521,7 @@ function ponte(box, D, c, ant) {
     <div class="kpi ${dG >= 0 ? 'eco' : 'alerta'}"><small>Diferença na economia</small><b>${(dG > 0 ? '+' : '') + BRL(dG)}</b><span>${dG >= 0 ? 'a GSM economizou mais que no mês anterior' : 'a GSM economizou menos que no mês anterior'}</span></div></div>
   <p class="sub" style="margin:0">Variação do custo: <b>${sinal(vC - vA)}</b> (${pct(vC / vA - 1)}), de ${BRL(vA)} em ${mA} para ${BRL(vC)} em ${mC}. A cascata parte de ${mA} <b>sem descontos</b> (${BRL(vAb)}) para mostrar <b style="color:var(--eco)">todos os descontos de ${mC} (${BRL(S_('desc'))})</b>. <b style="color:var(--brand-deep)">Vermelho aumenta</b> o custo, <b style="color:var(--eco)">verde reduz</b>. Passe o mouse em cada barra para ver os parceiros.</p>
   <div style="position:relative" id="pwrap"><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:680px;height:auto;display:block" role="img" aria-label="Ponte de variação">
-    ${[lo, (lo + hi) / 2, hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule-soft)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Poppins">${BRLk(t)}</text>`).join('')}
+    ${[lo, (lo + hi) / 2, hi].map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule-soft)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" fill="var(--muted)" font-family="Poppins">${BRLeixo(t)}</text>`).join('')}
     ${barras.map((b, i) => { const x = L + i * bw + bw * 0.16, w = bw * 0.68; const top = y(Math.max(b.ini, b.fim)), bot = b.tipo === 'total' ? y(lo) : y(Math.min(b.ini, b.fim));
       const lbl = b.tipo === 'total' ? BRLk(b.fim) : (b.v > 0 ? '+' + BRLk(b.v) : '−' + BRLk(-b.v));
       return `<g data-pi="${i}" style="cursor:pointer"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B + 40}" fill="transparent"/><rect x="${x}" y="${top}" width="${w}" height="${Math.max(2, bot - top)}" rx="3" fill="${cor[b.tipo]}"/>
@@ -5700,7 +5702,7 @@ async function vRoboNumeros() {
   $('#rn-at').onclick = () => vRoboNumeros();
   let D; try { D = await q(sb.rpc('robos_numeros')); } catch (e) { $('#rn').className = ''; $('#rn').innerHTML = `<div class="msg erro">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
   const K = D.kpis || {}, N = v => (Number(v) || 0).toLocaleString('pt-BR'), n = v => Number(v) || 0;
-  const Rk = v => { const x = n(v); return x >= 1e3 ? 'R$ ' + (x / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : BRL2(x); };
+  const Rk = v => BRL2(n(v));
   const ic = d => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const IC = { cte: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', canh: '<path d="M4 7h16v10H4z"/><path d="M8 13l2.5 2.5L16 10"/>', zap: '<path d="M21 12a9 9 0 01-13.5 7.8L3 21l1.3-4.4A9 9 0 1121 12z"/>', umov: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', $: '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>' };
   const tile = (c, i, v, t, x) => `<div class="rn-tile" style="--c:${c}"><span class="ic">${ic(i)}</span><span class="v">${v}</span><span class="t">${t}</span>${x ? `<span class="x">${x}</span>` : ''}</div>`;
