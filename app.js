@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.11-1850';
+const VERSAO = '2026.12.16-0930';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -3999,6 +3999,27 @@ const ABAS_DIR = [['executivo', 'Resumo executivo'], ['geral', 'Visão geral'], 
 
 // Visão geral: uma tela para bater o olho (diretoria e financeiro)
 const kE = v => Math.abs(v) < 1000 ? BRL(v) : BRLk(v);
+// Prévia do mês em aberto: o que já foi lançado + estimativa de quem ainda não tem fechamento
+// (parceiro ativo sem linha no mês: vale o previsto/calendarizado; sem previsto, o último fechamento dele)
+function previaMes(D, c) {
+  const n = v => Number(v) || 0;
+  const total = r => n(r.valor_aprovado ?? r.valor_final);
+  const fe = D.fech.filter(f => f.competencia_id === c.id);
+  const lancado = fe.reduce((a, r) => a + total(r), 0);
+  const vazio = { lancado, pend: [], estimado: 0, total: lancado, ativa: false };
+  if (c.status === 'fechada' || !fe.length) return vazio;
+  const tem = new Set(fe.map(r => r.parceiro_id));
+  const prevPor = Object.fromEntries(D.prev.filter(f => f.competencia_id === c.id && f.previsto != null).map(p => [p.parceiro_id, n(p.previsto)]));
+  const mesDe = Object.fromEntries(D.comps.map(x => [x.id, x.mes]));
+  const pend = (D.parcs || []).filter(p => p.ativo !== false && !tem.has(p.id)).map(p => {
+    if (prevPor[p.id] != null) return { id: p.id, p, v: prevPor[p.id], base: 'previsto' };
+    const ult = D.fech.filter(f => f.parceiro_id === p.id && mesDe[f.competencia_id] && mesDe[f.competencia_id] < c.mes).sort((a, b) => mesDe[b.competencia_id].localeCompare(mesDe[a.competencia_id]))[0];
+    return ult ? { id: p.id, p, v: total(ult), base: nomeMes(mesDe[ult.competencia_id]) } : { id: p.id, p, v: 0, base: 'sem referência' };
+  });
+  const estimado = pend.reduce((a, x) => a + x.v, 0);
+  return { lancado, pend, estimado, total: lancado + estimado, ativa: pend.length > 0 };
+}
+const previaTxt = P => P.pend.map(x => `${(x.p.regiao || x.p.nome || '—')}: ${BRL(x.v)} (${x.base === 'previsto' ? 'previsto' : x.base === 'sem referência' ? 'sem referência' : 'igual a ' + x.base})`).join('\n');
 // Economia gerada pela GSM numa competência: validação (malote abaixo do previsto), descontos e save
 function ganhosMes(D, id) {
   const n = v => Number(v) || 0;
@@ -4051,13 +4072,15 @@ function resumoExecutivo(box, D, c, ant) {
   const proj = comV.reduce((a, s) => a + s.v, 0) + futuro;
   const media = comV.length ? comV.reduce((a, s) => a + s.v, 0) / comV.length : 0;
   // variação por parceiro sobre o mês anterior (inclui quem saiu)
-  const ids = ant && fa.length ? [...new Set([...fe, ...fa].map(r => r.parceiro_id))] : [];
+  const pendIds = new Set(previaMes(D, c).pend.map(x => x.id));
+  const ids = ant && fa.length ? [...new Set([...fe, ...fa].map(r => r.parceiro_id))].filter(id => !pendIds.has(id)) : [];
   const vari = ids.map(id => ({ id, d: fe.filter(r => r.parceiro_id === id).reduce((a, r) => a + total(r), 0) - fa.filter(r => r.parceiro_id === id).reduce((a, r) => a + total(r), 0) })).filter(x => Math.abs(x.d) > 0.5);
   const quedas = vari.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 2), altas = vari.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 2);
   const lista = xs => xs.map(x => `${esc(nomeP(x.id))} (${x.d > 0 ? '+' : '−'}R$ ${mil(Math.abs(x.d))} mil)`).join(' e ');
-  const vAnt = custoAnt ? custo / custoAnt - 1 : null, vPrev = previsto ? custo / previsto - 1 : null;
+  const PV = previaMes(D, c), cMes = PV.total;
+  const vAnt = custoAnt ? cMes / custoAnt - 1 : null, vPrev = previsto ? custo / previsto - 1 : null;
   const comoPct = v => (Math.abs(v) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
-  const frase = `O custo de ${nomeMes(c.mes).split('/')[0].toLowerCase()} foi <b>R$ ${mil(custo)} mil</b>${vAnt != null ? `, <b class="${vAnt <= 0 ? 'rx-bom' : 'rx-ruim'}">${comoPct(vAnt)} ${vAnt <= 0 ? 'menor' : 'maior'} que ${nomeMes(ant.mes).split('/')[0].toLowerCase()}</b>` : ''}${vPrev != null ? ` e ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : ''}.`
+  const frase = (PV.ativa ? `A prévia de ${nomeMes(c.mes).split('/')[0].toLowerCase()} é <b>R$ ${mil(cMes)} mil</b> (R$ ${mil(custo)} mil lançados + R$ ${mil(PV.estimado)} mil estimados de ${PV.pend.length} parceiro${PV.pend.length > 1 ? 's' : ''} ainda sem fechamento)` : `O custo de ${nomeMes(c.mes).split('/')[0].toLowerCase()} foi <b>R$ ${mil(custo)} mil</b>`) + `${vAnt != null ? `, <b class="${vAnt <= 0 ? 'rx-bom' : 'rx-ruim'}">${comoPct(vAnt)} ${vAnt <= 0 ? 'menor' : 'maior'} que ${nomeMes(ant.mes).split('/')[0].toLowerCase()}</b>` : ''}${vPrev != null ? ` e ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : ''}.`
     + (quedas.length ? ` As maiores quedas vieram de ${lista(quedas)}` : '') + (altas.length ? `${quedas.length ? ';' : ''} as maiores altas, de ${lista(altas)}` : '') + (quedas.length || altas.length ? '.' : '');
   // onde agir
   const prevPor = Object.fromEntries(prevDe(c.id).map(p => [p.parceiro_id, n(p.previsto)]));
@@ -4082,10 +4105,10 @@ function resumoExecutivo(box, D, c, ant) {
   const pago = fe.every(r => r.pago_em), nF = fe.filter(fechado).length;
   box.innerHTML = `<div class="rx">
     <div class="rx-topo"><div><small class="rx-sobre">Resumo executivo · Última milha</small><h2>${nomeMes(c.mes)}</h2></div>
-      <span class="rx-selo ${c.status === 'fechada' && pago ? 'ok' : ''}">${c.status === 'fechada' ? 'Mês fechado' : 'Mês em andamento'} · ${pago ? '100% pago' : `${nF} de ${fe.length} aprovados`} · ${fe.length} parceiros</span></div>
+      <span class="rx-selo ${c.status === 'fechada' && pago ? 'ok' : ''}">${c.status === 'fechada' ? 'Mês fechado' : 'Mês em andamento'} · ${pago ? '100% pago' : `${nF} de ${fe.length + PV.pend.length} aprovados`} · ${fe.length + PV.pend.length} parceiros${PV.ativa ? ` · ${PV.pend.length} sem fechamento` : ''}</span></div>
     <div class="rx-frase">${frase}</div>
     <div class="rx-kpis">
-      ${kpi('Custo do mês', `R$ ${mil(custo)} mil`, vPrev != null ? `${vPrev <= 0 ? '▼' : '▲'} ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : '', vPrev != null && vPrev <= 0 ? 'rx-bom' : 'rx-ruim', `Previsto pelo contrato: R$ ${mil(previsto)} mil${ant ? ` · ${nomeMes(ant.mes).split('/')[0]}: R$ ${mil(custoAnt)} mil` : ''}`, '#parc')}
+      ${kpi(PV.ativa ? 'Prévia do mês' : 'Custo do mês', `R$ ${mil(cMes)} mil`, vPrev != null ? `${vPrev <= 0 ? '▼' : '▲'} ${comoPct(vPrev)} ${vPrev <= 0 ? 'abaixo' : 'acima'} do previsto` : '', vPrev != null && vPrev <= 0 ? 'rx-bom' : 'rx-ruim', `${PV.ativa ? `R$ ${mil(custo)} mil lançados + R$ ${mil(PV.estimado)} mil estimados (${PV.pend.map(x => esc(x.p.regiao || x.p.nome)).join(', ')}) · ` : ''}Previsto pelo contrato: R$ ${mil(previsto)} mil${ant ? ` · ${nomeMes(ant.mes).split('/')[0]}: R$ ${mil(custoAnt)} mil` : ''}`, '#parc')}
       ${kpi('Custo por atendimento', cpa ? cpa.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—', cpa && cpaAnt ? `${cpa <= cpaAnt ? '▼' : '▲'} ${comoPct(cpa / cpaAnt - 1)} sobre ${nomeMes(ant.mes).split('/')[0].toLowerCase()}` : '', cpa && cpaAnt && cpa <= cpaAnt ? 'rx-bom' : 'rx-ruim', at ? `${at.toLocaleString('pt-BR')} atendimentos realizados (Umov)${cpaAnt ? ` · ${nomeMes(ant.mes).split('/')[0]}: ${cpaAnt.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}` : 'sem a contagem de atendimentos deste mês', '@eficiencia')}
       ${kpi('Economia gerada pela GSM', `R$ ${mil(G.total)} mil`, custo ? `${comoPct(G.total / (custo + G.total))} do que seria pago` : '', 'rx-bom', `Validação do fechamento, descontos e antecipações · acumulado ${ano}: R$ ${mil(GAtot)} mil${(() => { const d = dupResumo(D, c).m; return d && d.bloqueado && Number(d.valor) ? ` · inclui ${BRL(d.valor)} de baixas duplicadas bloqueadas` : ''; })()}`, '@geral-eco')}
       ${kpi(`Projeção de ${ano}`, `R$ ${(proj / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi`, '', '', `Realizado até ${MES3[mSel - 1].toLowerCase()}: R$ ${(acum / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} mi · meses seguintes pelo previsto`, '@resumo')}
@@ -4177,7 +4200,8 @@ function visaoGeral(box, D, c, ant) {
   const malComPrev = fe.filter(r => prevPor[r.parceiro_id] != null).reduce((a, r) => a + n(r.malote), 0);
   const prevComReal = fe.filter(r => prevPor[r.parceiro_id] != null).reduce((a, r) => a + prevPor[r.parceiro_id], 0);
   const difPrev = malComPrev - prevComReal;
-  const parceirosMes = new Set([...fe.map(r => r.parceiro_id), ...Object.keys(prevPor)]).size;
+  const PV = previaMes(D, c);
+  const parceirosMes = new Set([...fe.map(r => r.parceiro_id), ...Object.keys(prevPor), ...PV.pend.map(x => x.id)]).size;
   const nFech = fe.filter(fechado).length;
   const pcFin = parceirosMes ? Math.round(100 * nFech / parceirosMes) : 0;
   const pago = fe.filter(r => r.pago_em).reduce((a, r) => a + total(r) - n(r.adiantado) - n(r.antec_desconto), 0);
@@ -4235,8 +4259,8 @@ function visaoGeral(box, D, c, ant) {
   <div class="ghero">
     <div class="ghero-main">
       <small>Custo de última milha · ${nomeMes(c.mes)}</small>
-      <b>${semReal ? (previsto ? BRL(previsto) : projMes != null ? BRL(projMes) : '…') : BRL(custo)}</b>
-      <span>${semReal ? (previsto ? 'Previsto (calendarizado) · mês em andamento, ainda sem fechamento' : projMes != null ? 'Previsto pela carteira atual · mês em andamento, base ainda não gerada' : 'calculando o previsto…') : `${ant && custoAnt ? `${pct(custo / custoAnt - 1)} sobre ${nomeMes(ant.mes)} (${BRL(custoAnt)})` : ''}`}</span>
+      <b>${semReal ? (previsto ? BRL(previsto) : projMes != null ? BRL(projMes) : '…') : BRL(PV.total)}</b>
+      <span>${semReal ? (previsto ? 'Previsto (calendarizado) · mês em andamento, ainda sem fechamento' : projMes != null ? 'Previsto pela carteira atual · mês em andamento, base ainda não gerada' : 'calculando o previsto…') : PV.ativa ? `<b>Prévia</b> · ${BRL(custo)} lançado (${fe.length} parceiros) + <span title="${esc(previaTxt(PV))}" style="text-decoration:underline dotted;cursor:help">${BRL(PV.estimado)} estimado de ${PV.pend.length} parceiro${PV.pend.length > 1 ? 's' : ''} ainda sem fechamento</span>${ant && custoAnt ? ` · ${pct(PV.total / custoAnt - 1)} sobre ${nomeMes(ant.mes)} (${BRL(custoAnt)})` : ''}` : `${ant && custoAnt ? `${pct(custo / custoAnt - 1)} sobre ${nomeMes(ant.mes)} (${BRL(custoAnt)})` : ''}`}</span>
     </div>
     <div class="ghero-side">
       <div><small>Finalização do fechamento</small><b>${pcFin}% · ${nFech} de ${parceirosMes} parceiros</b>
