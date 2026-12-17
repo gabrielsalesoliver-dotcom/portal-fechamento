@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.16-1205';
+const VERSAO = '2026.12.17-1530';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -86,6 +86,7 @@ async function iniciar() {
   if (S.perfil.papel === 'parceiro' && S.perfil.aceite_privacidade_versao !== PRIV_VERSAO) return telaPrivacidade();
   if (S.perfil.papel === 'parceiro') return iniciarParceiro();
   if (S.perfil.papel === 'diretoria' || S.perfil.papel === 'financeiro') return iniciarConsulta();
+  if (S.perfil.papel === 'transferencias') return iniciarTransf();
   if (S.perfil.papel !== 'admin') return telaEmBreve();
   await carregarBase();
   window.addEventListener('hashchange', rotear);
@@ -220,6 +221,37 @@ function telaSimples(titulo, texto) {
 }
 const telaSemPerfil = () => telaSimples('Acesso sem perfil', 'Seu login existe, mas ainda não tem um perfil no portal. Fale com o Fechamento GSM.');
 const telaEmBreve = () => telaSimples(`Olá${S.perfil.nome ? ', ' + esc(S.perfil.nome) : ''}`, 'Sua área no portal está sendo preparada. Assim que a GSM liberar a competência, você verá aqui o modelo do relatório e o envio.');
+// ---------- Transferências: cadastro de parceiros só consulta (sem dados financeiros) ----------
+async function iniciarTransf() {
+  app.innerHTML = `<div style="max-width:1200px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div class="linha" style="justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="linha" style="gap:12px;align-items:center"><img data-logo src="${temaAtual() === 'escuro' ? 'logo_escuro.png' : 'logo_claro.png'}" alt="GSM Log" style="height:36px;width:110px;object-fit:contain">
+        <div><div class="eyebrow">Transferências</div><div style="font-size:18px;font-weight:600">Cadastro de parceiros</div></div></div>
+      <div class="linha" style="gap:8px"><button type="button" class="btn sec" data-tema>${temaRot()}</button><button class="btn sec" id="sair">Sair</button></div></div>
+    <div class="linha" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="tf-busca" placeholder="Buscar parceiro, cidade, UF ou região" style="flex:1 1 320px">
+      <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="tf-inat"> Mostrar inativos</label>
+      <span id="tf-tot" style="color:var(--muted);font-size:14px"></span></div>
+    <div id="tf-lista"><p style="color:var(--muted)">Carregando…</p></div></div>`;
+  $('#sair').onclick = sair;
+  let L = [];
+  try { L = await q(sb.rpc('cadastro_parceiros_consulta')) || []; } catch (e) { $('#tf-lista').innerHTML = `<p>Não foi possível carregar: ${esc(e.message || e)}</p>`; return; }
+  const desenha = () => {
+    const f = norm($('#tf-busca').value || ''); const inat = $('#tf-inat').checked;
+    const vis = L.filter(p => (inat || p.ativo) && (!f || norm(`${p.nome} ${p.razao_social || ''} ${p.regiao || ''} ${p.codigo || ''} ${(p.cidades || []).map(c => c.cidade + ' ' + c.uf).join(' ')}`).includes(f)));
+    $('#tf-tot').textContent = `${vis.length} parceiro${vis.length === 1 ? '' : 's'}`;
+    $('#tf-lista').innerHTML = vis.length ? `<div class="tabela"><table><thead><tr><th>Parceiro</th><th>Região</th><th>Contato</th><th>Documento / ANTT</th><th>Retirada / capacidade</th><th>Cidades atendidas</th></tr></thead><tbody>${vis.map(p => {
+      const cs = p.cidades || []; const achou = f ? cs.filter(c => norm(c.cidade + ' ' + c.uf).includes(f)) : [];
+      return `<tr${p.ativo ? '' : ' style="opacity:.6"'}><td><strong>${esc(p.nome)}</strong>${p.ativo ? '' : ' <span style="font-size:12px;color:var(--muted)">(inativo)</span>'}<br><span style="font-size:12px;color:var(--muted)">${esc(p.razao_social || '')}${p.cnpj ? ' · ' + esc(p.cnpj) : ''}</span></td>
+        <td>${esc(p.regiao || '')}</td>
+        <td>${esc(p.telefone || '')}${p.email_contato ? `<br><span style="font-size:12px">${esc(p.email_contato)}</span>` : ''}</td>
+        <td>${esc(p.tipo_documento || '')}${p.antt_rntrc ? `<br><span style="font-size:12px;color:var(--muted)">RNTRC ${esc(p.antt_rntrc)}</span>` : ''}</td>
+        <td>${esc(p.frequencia_retirada || '')}${p.capacidade ? `<br><span style="font-size:12px;color:var(--muted)">${esc(p.capacidade)}</span>` : ''}</td>
+        <td>${cs.length ? `${achou.length ? `<div style="font-size:13px;margin-bottom:4px"><strong>${achou.map(c => esc(c.cidade + '/' + c.uf) + (c.confirmado === false ? ' (a confirmar)' : '')).join(', ')}</strong></div>` : ''}<details><summary style="cursor:pointer;font-size:13px">${cs.length} cidade${cs.length === 1 ? '' : 's'}</summary><div style="font-size:13px;margin-top:6px;max-width:420px">${cs.map(c => esc(c.cidade + '/' + c.uf) + (c.confirmado === false ? ' <span style="color:var(--muted)">(a confirmar)</span>' : '')).join(', ')}</div></details>` : '<span style="color:var(--muted)">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
+      : '<p style="color:var(--muted)">Nenhum parceiro encontrado.</p>';
+  };
+  $('#tf-busca').oninput = desenha; $('#tf-inat').onchange = desenha; desenha();
+}
 async function sair() { await sb.auth.signOut(); location.hash = ''; location.reload(); }
 
 // ---------- dados de base ----------
@@ -1407,7 +1439,7 @@ async function gravarPontos() {
 
 // ---------- Acessos e convites ----------
 const diasDesde = iso => { const d = Math.floor((Date.now() - new Date(iso)) / 86400000); return d <= 0 ? 'hoje' : d === 1 ? 'há 1 dia' : `há ${d} dias`; };
-const PAPEIS = { admin: 'Administrador', diretoria: 'Diretoria', financeiro: 'Financeiro', parceiro: 'Parceiro' };
+const PAPEIS = { admin: 'Administrador', diretoria: 'Diretoria', financeiro: 'Financeiro', transferencias: 'Transferências (consulta)', parceiro: 'Parceiro' };
 const ST_AC = { ativo: ['Ativo', 'escuro'], bloqueado: ['Bloqueado', 'marca'], excluido: ['Excluído', ''], convite: ['Convite pendente', 'alerta'], cancelado: ['Convite cancelado', ''] };
 async function vAcessos() {
   const m = $('#main');
@@ -1440,7 +1472,7 @@ async function vAcessos() {
     <div class="linha">${[['todos', 'Todos', lista.length - cont('excluido')], ['ativo', 'Ativos', cont('ativo')], ['bloqueado', 'Bloqueados', cont('bloqueado')], ['convite', 'Convites pendentes', cont('convite')], ['excluido', 'Excluídos', cont('excluido')], ['cancelado', 'Convites cancelados', cont('cancelado')]]
       .map(([k, n, q]) => `<button class="btn ${S.acSit === k ? '' : 'sec'} peq" data-sit="${k}">${n} (${q})</button>`).join('')}</div>
     <div class="linha" style="gap:8px;align-items:center"><span class="nota" style="margin:0">Setor:</span><div role="group" aria-label="Filtrar por setor" style="display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;padding:3px;background:var(--surface)">
-      ${[['todos', 'Todos'], ['parceiro', 'Parceiros'], ['financeiro', 'Financeiro'], ['diretoria', 'Diretoria'], ['admin', 'Administradores']].map(([k, n]) => `<button type="button" data-setor="${k}" aria-pressed="${S.acSetor === k}" style="font:inherit;font-size:14px;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;${S.acSetor === k ? 'background:var(--btn);color:var(--on-btn);font-weight:600' : 'background:none;color:var(--muted)'}">${n} (${lista.filter(l => naSit(l) && (k === 'todos' || l.papel === k)).length})</button>`).join('')}</div></div>
+      ${[['todos', 'Todos'], ['parceiro', 'Parceiros'], ['financeiro', 'Financeiro'], ['diretoria', 'Diretoria'], ['transferencias', 'Transferências'], ['admin', 'Administradores']].map(([k, n]) => `<button type="button" data-setor="${k}" aria-pressed="${S.acSetor === k}" style="font:inherit;font-size:14px;border:0;padding:8px 12px;border-radius:6px;cursor:pointer;${S.acSetor === k ? 'background:var(--btn);color:var(--on-btn);font-weight:600' : 'background:none;color:var(--muted)'}">${n} (${lista.filter(l => naSit(l) && (k === 'todos' || l.papel === k)).length})</button>`).join('')}</div></div>
     <div class="tabela"><table id="actab"><thead><tr><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Situação</th><th>Convite gerado</th><th>Último acesso</th><th></th></tr></thead><tbody>
     ${vis.map(l => { const [rot, cls] = ST_AC[l.situacao] || [l.situacao, '']; const eu = l.user_id === S.user.id;
       return `<tr data-row="${l.user_id || esc(l.email)}"><td><b>${esc(l.email)}</b>${eu ? ' <span class="pill">você</span>' : ''}</td><td>${esc(l.nome || '')}</td>
@@ -1455,7 +1487,7 @@ async function vAcessos() {
     <div class="linha">
       <input type="email" id="int-email" placeholder="e-mail" style="flex:1 1 240px">
       <input type="text" id="int-nome" placeholder="nome" style="flex:1 1 180px">
-      <select id="int-papel" style="flex:0 1 180px"><option value="parceiro">Parceiro</option><option value="diretoria">Diretoria (consulta)</option><option value="financeiro">Financeiro (consulta)</option><option value="admin">Administrador</option></select>
+      <select id="int-papel" style="flex:0 1 180px"><option value="parceiro">Parceiro</option><option value="diretoria">Diretoria (consulta)</option><option value="financeiro">Financeiro (consulta)</option><option value="transferencias">Transferências (cadastro de parceiros, consulta)</option><option value="admin">Administrador</option></select>
       <select id="int-parc" style="flex:1 1 220px"><option value="">Parceiro…</option>${parcs.filter(p => p.ativo !== false).map(p => `<option value="${p.id}">${esc(p.regiao)} · ${esc(p.nome)}</option>`).join('')}</select>
       <button class="btn" id="int-gerar">Gerar código</button>
     </div><div id="int-cod"></div>
