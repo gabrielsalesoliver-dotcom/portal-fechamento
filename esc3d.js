@@ -1,5 +1,7 @@
-// Escritório dos robôs em 3D (Three.js). Um andar só, com duas alas (PC e banco) e o portal no meio,
-// robôs que andam pelo andar quando estão livres e vão para a sala quando trabalham.
+// Escritório dos robôs em 3D (Three.js). Um andar só, com duas alas (PC e banco) e o portal no meio.
+// Movimento só quando significa alguma coisa: robô parado fica apagado na base de recarga, na porta da própria sala;
+// quem está trabalhando acende e entra na sala; quem falhou fica na porta, em vermelho; só o Gerente circula,
+// indo até a porta das salas que têm pendência. Parado, o desenho roda a poucos quadros por segundo (leve no computador).
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
 let THREE = null;
 
@@ -142,7 +144,7 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
       const alvo = caixa(w, 1.2, d, new T.MeshBasicMaterial({ visible: false })); alvo.position.y = 0.6; alvo.userData = { sala: k, andar: id }; s.add(alvo); clicaveis.push(alvo);
       const lb = rotulo(`<div data-r style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD;background:#121115dd;border:1px solid #3A3942;border-radius:6px;padding:2px 7px">${f.sala}</div>`, s, 1.45, 'pointer-events:auto;cursor:pointer');
       lb.d.onclick = () => onSala && onSala(k);
-      lb.sala = true; andaresG[id].salas[k] = { s, telas, linhas, lb, w, d, x, z, cor: null };
+      lb.sala = true; andaresG[id].salas[k] = { s, telas, linhas, lb, w, d, x, z, cor: null, nome: f.sala };
     });
   });
 
@@ -157,52 +159,102 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   const cabine = caixa(1.3, 1.5, 1.3, [mat(0x1A1012, { map: tex }), mat(0x1A1012, { map: tex }), mat(0xDB2242, { emissive: 0xDB2242, emissiveIntensity: 0.5 }), mat(0x1A1012), mat(0x1A1012, { map: tex }), mat(0x1A1012, { map: tex })]);
   cena.add(cabine); const lbPortal = rotulo('<b style="font-size:11px;color:#F2F2F3;background:#1A1012dd;border:1px solid #DB2242;border-radius:7px;padding:2px 8px">Portal de Fechamento</b>', cabine, 1.1);
   let cabAlvo = 0;
+  { const pas = caixa(1.9, 0.26, 1.5, mat(0xFFFFFF, { map: texConcreto, roughness: 0.9 })); pas.position.set(0, -0.13, 1.5); cena.add(pas);
+    [-0.72, 0.72].forEach(dz => { const c = caixa(1.9, 0.05, 0.05, metalM); c.position.set(0, 0.5, 1.5 + dz); cena.add(c); }); }
 
   // ===== robôs =====
-  const robos = {};
+  const robos = {}, GER = 'gerente-robos';
+  // geometrias compartilhadas por todos os robôs (antes cada robô criava as suas)
+  const GEO = { cab: new T.SphereGeometry(0.22, 20, 14), vis: new T.SphereGeometry(0.205, 20, 10, -0.9, 1.8, 1.05, 0.75), olho: new T.CapsuleGeometry(0.022, 0.03, 4, 8), faixa: new T.TorusGeometry(0.235, 0.018, 8, 28),
+    ant: new T.CylinderGeometry(0.012, 0.012, 0.14, 6), bola: new T.SphereGeometry(0.035, 10, 8), pesc: new T.CylinderGeometry(0.05, 0.06, 0.06, 10), tronco: new T.CapsuleGeometry(0.15, 0.14, 6, 14), peito: new T.CircleGeometry(0.06, 18),
+    cint: new T.CylinderGeometry(0.16, 0.16, 0.04, 18), perna: new T.CapsuleGeometry(0.045, 0.16, 4, 8), pe: new T.BoxGeometry(0.09, 0.04, 0.14), braco: new T.CapsuleGeometry(0.038, 0.18, 4, 8), mao: new T.SphereGeometry(0.045, 10, 8),
+    sombra: new T.CircleGeometry(0.24, 16), alvo: new T.BoxGeometry(0.6, 1.25, 0.6) };
+  const juntaM = new T.MeshStandardMaterial({ color: 0x2A2C33, metalness: 0.6, roughness: 0.4 }), visM = new T.MeshStandardMaterial({ color: 0x0B0C10, metalness: 0.9, roughness: 0.08 });
+  const sombraM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }), alvoM = new T.MeshBasicMaterial({ visible: false });
+  const CASCO_ON = new T.Color(0xE9ECF1), CASCO_OFF = new T.Color(0x7E828B), COR_FALHA = new T.Color('#FF5A6E');
+  // corpo articulado (cabeça, pernas e braços se mexem): só é montado quando o robô anda ou trabalha
+  function corpo(M) {
+    const g = new T.Group(), ms = (geo, m) => new T.Mesh(geo, m);
+    const cab = ms(GEO.cab, M.casco); cab.scale.set(1.1, 0.85, 1); cab.position.y = 0.86; g.add(cab);
+    const vis = ms(GEO.vis, M.vis); vis.scale.set(1.12, 0.86, 1.02); vis.position.y = 0.86; g.add(vis);
+    [-0.075, 0.075].forEach(ox => { const o = ms(GEO.olho, M.olho); o.rotation.z = Math.PI / 2; o.position.set(ox, 0.87, 0.205); g.add(o); });
+    const fx = ms(GEO.faixa, M.cor); fx.rotation.x = Math.PI / 2; fx.position.y = 0.8; g.add(fx);
+    const ant = ms(GEO.ant, M.junta); ant.position.set(0.1, 1.07, -0.05); g.add(ant);
+    const bola = ms(GEO.bola, M.olho); bola.position.set(0.1, 1.15, -0.05); g.add(bola);
+    const pesc = ms(GEO.pesc, M.junta); pesc.position.y = 0.66; g.add(pesc);
+    const tronco = ms(GEO.tronco, M.casco); tronco.scale.set(1.15, 1, 0.85); tronco.position.y = 0.46; g.add(tronco);
+    const peito = ms(GEO.peito, M.olho); peito.position.set(0, 0.5, 0.135); g.add(peito);
+    const cint = ms(GEO.cint, M.cor); cint.position.y = 0.32; cint.scale.z = 0.85; g.add(cint);
+    const pernas = [-0.08, 0.08].map(ox => { const p = new T.Group(); p.position.set(ox, 0.3, 0); const c = ms(GEO.perna, M.junta); c.position.y = -0.13; p.add(c); const pe = ms(GEO.pe, M.casco); pe.position.set(0, -0.27, 0.02); p.add(pe); g.add(p); return p; });
+    const bracos = [-0.21, 0.21].map(ox => { const b = new T.Group(); b.position.set(ox, 0.56, 0); const c = ms(GEO.braco, M.casco); c.position.y = -0.12; b.add(c); const m = ms(GEO.mao, M.cor); m.position.y = -0.26; b.add(m); g.add(b); return b; });
+    return { g, cab, pernas, bracos };
+  }
+  // parado, o robô é desenhado com 5 peças prontas (em vez de 20), as mesmas para todos
+  const PARADO = (() => { const marca = { casco: {}, cor: {}, olho: {}, junta: {}, vis: {} }, m = corpo(marca), out = {}; m.g.updateMatrixWorld(true);
+    const inv = m.g.matrixWorld.clone().invert();
+    Object.keys(marca).forEach(k => { const lista = []; m.g.traverse(x => { if (x.isMesh && x.material === marca[k]) lista.push(x); }); out[k] = juntarGeo(lista, inv); }); return out; })();
   function novoRobo(r) {
-    const g = new T.Group(); const cor = new T.Color(r.cor);
-    const casco = new T.MeshStandardMaterial({ color: 0xE9ECF1, metalness: 0.35, roughness: 0.28 });
-    const mCab = new T.MeshStandardMaterial({ color: cor, metalness: 0.4, roughness: 0.35, emissive: cor, emissiveIntensity: 0.1 });
-    const juntaM = new T.MeshStandardMaterial({ color: 0x2A2C33, metalness: 0.6, roughness: 0.4 });
-    const cab = new T.Mesh(new T.SphereGeometry(0.22, 24, 16), casco); cab.scale.set(1.1, 0.85, 1); cab.position.y = 0.86; g.add(cab);
-    const vis = new T.Mesh(new T.SphereGeometry(0.205, 24, 12, -0.9, 1.8, 1.05, 0.75), new T.MeshStandardMaterial({ color: 0x0B0C10, metalness: 0.9, roughness: 0.08 })); vis.scale.set(1.12, 0.86, 1.02); vis.position.y = 0.86; vis.rotation.y = 0; g.add(vis);
-    const olhoM = new T.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 1.4 });
-    [-0.075, 0.075].forEach(ox => { const o = new T.Mesh(new T.CapsuleGeometry(0.022, 0.03, 4, 8), olhoM); o.rotation.z = Math.PI / 2; o.position.set(ox, 0.87, 0.205); g.add(o); });
-    const faixaCab = new T.Mesh(new T.TorusGeometry(0.235, 0.018, 8, 32), mCab); faixaCab.rotation.x = Math.PI / 2; faixaCab.position.y = 0.8; g.add(faixaCab);
-    const ant = cil(0.012, 0.012, 0.14, metalM, 6); ant.position.set(0.1, 1.07, -0.05); g.add(ant);
-    const bola = new T.Mesh(new T.SphereGeometry(0.035, 10, 8), olhoM); bola.position.set(0.1, 1.15, -0.05); g.add(bola);
-    const pesc = cil(0.05, 0.06, 0.06, juntaM, 10); pesc.position.y = 0.66; g.add(pesc);
-    const tronco = new T.Mesh(new T.CapsuleGeometry(0.15, 0.14, 6, 16), casco); tronco.scale.set(1.15, 1, 0.85); tronco.position.y = 0.46; g.add(tronco);
-    const peito = new T.Mesh(new T.CircleGeometry(0.06, 20), olhoM); peito.position.set(0, 0.5, 0.135); g.add(peito);
-    const cint = cil(0.16, 0.16, 0.04, mCab, 20); cint.position.y = 0.32; cint.scale.z = 0.85; g.add(cint);
-    const pernas = [-0.08, 0.08].map(ox => { const p = new T.Group(); p.position.set(ox, 0.3, 0); const c = new T.Mesh(new T.CapsuleGeometry(0.045, 0.16, 4, 8), juntaM); c.position.y = -0.13; p.add(c); const pe = caixa(0.09, 0.04, 0.14, casco); pe.position.set(0, -0.27, 0.02); p.add(pe); g.add(p); return p; });
-    const bracos = [-0.21, 0.21].map(ox => { const b = new T.Group(); b.position.set(ox, 0.56, 0); const c = new T.Mesh(new T.CapsuleGeometry(0.038, 0.18, 4, 8), casco); c.position.y = -0.12; b.add(c); const m = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), mCab); m.position.y = -0.26; b.add(m); g.add(b); return b; });
-    g.traverse(m => { if (m.isMesh) m.castShadow = forte; });
-    if (!forte) { const sombra = new T.Mesh(new T.CircleGeometry(0.24, 16), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.02; g.add(sombra); }
+    const g = new T.Group(), cor = new T.Color(r.cor);
+    const M = { casco: new T.MeshStandardMaterial({ color: CASCO_OFF, metalness: 0.35, roughness: 0.28 }), cor: new T.MeshStandardMaterial({ color: cor, metalness: 0.4, roughness: 0.35, emissive: cor, emissiveIntensity: 0.04 }),
+      olho: new T.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.12 }), junta: juntaM, vis: visM };
+    const parado = new T.Group(); Object.keys(PARADO).forEach(k => parado.add(new T.Mesh(PARADO[k], M[k]))); g.add(parado);
+    const sombra = new T.Mesh(GEO.sombra, sombraM); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.035; g.add(sombra);
+    const alvoR = new T.Mesh(GEO.alvo, alvoM); alvoR.position.y = 0.62; alvoR.userData = { robo: r.jobname }; g.add(alvoR); clicaveisR.push(alvoR);
     cena.add(g);
     const lb = rotulo('', g, 1.35);
-    const alvoR = caixa(0.6, 1.25, 0.6, new T.MeshBasicMaterial({ visible: false })); alvoR.position.y = 0.62; alvoR.userData = { robo: r.jobname }; g.add(alvoR); clicaveisR.push(alvoR);
     lb.d.style.pointerEvents = 'auto'; lb.d.style.cursor = 'pointer'; lb.d.onclick = () => onRobo && onRobo(o.r.jobname);
-    const o = { g, cab, mCab, olhoM, pernas, bracos, lb, alvoR, fase: Math.random() * 6, alvo: null, espera: Math.random() * 2, andar: null, r };
+    const o = { g, M, parado, art: null, lb, alvoR, cor, fase: Math.random() * 6, andar: null, r, vaga: null, posto: null, rota: [], chave: '', modo: '' };
     return o;
   }
-  function sorteia(o) { // ponto livre na ala do robô (corredor entre as salas)
-    const ox = OFF[o.andar] || 0;
-    for (let t = 0; t < 20; t++) { const x = (Math.random() - 0.5) * (LARG - 2.5), z = (Math.random() - 0.5) * 1.6 + 0; return new T.Vector2(ox + x, z); }
-    return new T.Vector2(ox, 0);
+  // ===== bases de recarga: uma por robô, na porta da sala dele (2 desenhos para todas as bases) =====
+  const MAXV = 64, vagaDe = {};
+  const bases = new T.InstancedMesh(new T.CylinderGeometry(0.27, 0.29, 0.03, 20), new T.MeshStandardMaterial({ color: 0x1B1A20, roughness: 0.6, metalness: 0.2 }), MAXV);
+  const aros = new T.InstancedMesh(new T.TorusGeometry(0.245, 0.014, 6, 28).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xFFFFFF }), MAXV);
+  bases.count = aros.count = 0; bases.frustumCulled = aros.frustumCulled = false; cena.add(bases, aros);
+  const salaDe = k => { const id = ORDEM.find(a => SALAS3D[a][k]), S = id && andaresG[id] && andaresG[id].salas[k]; return S ? { id, S } : null; };
+  function arrumarVagas(lista) {
+    Object.keys(vagaDe).forEach(k => delete vagaDe[k]);
+    const porSala = {}; lista.forEach(r => { (porSala[r.f] = porSala[r.f] || []).push(r); });
+    const m4 = new T.Matrix4(), c = new T.Color(); let n = 0;
+    Object.keys(porSala).sort().forEach(k => { const s = salaDe(k); if (!s) return; const S = s.S, rs = porSala[k].slice().sort((a, b) => (a.jobname < b.jobname ? -1 : 1));
+      const passo = Math.min(0.74, (S.w - 0.5) / Math.max(1, rs.length - 1)), z = S.z + S.d / 2 + 0.5; // em fila na frente da sala, do lado de quem olha
+      rs.forEach((r, i) => { const x = OFF[s.id] + S.x + (i - (rs.length - 1) / 2) * passo; vagaDe[r.jobname] = { x, z, i, sala: k, andar: s.id };
+        if (n >= MAXV) return; m4.makeTranslation(x, 0.022, z); bases.setMatrixAt(n, m4); m4.makeTranslation(x, 0.042, z); aros.setMatrixAt(n, m4);
+        aros.setColorAt(n, r.est === 'falha' ? c.copy(COR_FALHA) : c.set(r.cor).multiplyScalar(0.55)); n++; }); });
+    bases.count = aros.count = n; bases.instanceMatrix.needsUpdate = aros.instanceMatrix.needsUpdate = true; if (aros.instanceColor) aros.instanceColor.needsUpdate = true;
   }
+  // ===== o Gerente é o único que circula: vai até a porta de cada sala com pendência, fica um tempo e segue para a próxima =====
+  const ger = { alvos: [], i: 0, espera: 0, naPorta: false, sala: null }, ZL = -0.15; // ZL: faixa do meio do corredor
+  function portaDe(k) { const s = salaDe(k); if (!s) return null; const fundo = s.S.z < 0;
+    return { x: OFF[s.id] + s.S.x + s.S.w / 2 - 0.15, z: fundo ? s.S.z + s.S.d / 2 + 1.12 : s.S.z - s.S.d / 2 - 1.12, rot: fundo ? Math.PI : 0 }; }
+  function caminho(p, d) { // sai reto até a faixa do meio, anda por ela e entra reto no destino; para trocar de ala, contorna o elevador pela frente
+    const R = []; if (Math.abs(p.z - ZL) > 0.2) R.push(new T.Vector2(p.x, ZL));
+    if (p.x * d.x < 0) { const sg = Math.sign(p.x); R.push(new T.Vector2(sg * 1.7, ZL), new T.Vector2(sg * 1.7, 1.5), new T.Vector2(-sg * 1.7, 1.5), new T.Vector2(-sg * 1.7, ZL)); }
+    if (Math.abs(d.z - ZL) > 0.2) R.push(new T.Vector2(d.x, ZL));
+    R.push(new T.Vector2(d.x, d.z)); return R; }
+  const gira = (o, ang, k) => { let da = ang - o.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.02) return false; o.g.rotation.y += da * Math.min(1, k); return true; };
 
   // ===== câmera (órbita própria: arrastar gira, roda/pinça aproxima) =====
   const orb = { th: 0.0, ph: 0.95, r: 30, alvo: new T.Vector3(0, 0.3, 0.5) }, dest = { th: 0.0, ph: 0.95, r: 30, alvo: new T.Vector3(0, 0.3, 0.5) };
-  let auto = false, arrasto = null, pinca = null, ultimaInteracao = 0;
+  let arrasto = null, pinca = null, ativoAte = 0;
+  const acordar = (ms = 700) => { ativoAte = Math.max(ativoAte, performance.now() + ms); }; // mantém o desenho a 30 quadros por segundo enquanto algo se mexe
   const cvs = renderer.domElement;
-  cvs.addEventListener('pointerdown', e => { arrasto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cvs.setPointerCapture(e.pointerId); cvs.style.cursor = 'grabbing'; });
-  cvs.addEventListener('pointermove', e => { if (!arrasto) { const b = cvs.getBoundingClientRect(); ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ptr, cam); cvs.style.cursor = ray.intersectObjects(clicaveisR.filter(m => visivel(m)), false).length ? 'pointer' : 'grab'; return; } if (pinca) return; dest.th -= (e.clientX - arrasto.x) * 0.006; dest.ph = Math.min(1.45, Math.max(0.35, dest.ph - (e.clientY - arrasto.y) * 0.004)); arrasto.x = e.clientX; arrasto.y = e.clientY; ultimaInteracao = performance.now(); });
+  // dica com o nome e a situação do robô ao passar o mouse (os parados não têm etiqueta)
+  const dica = document.createElement('div'); dica.style.cssText = 'position:absolute;left:0;top:0;display:none;z-index:3;white-space:nowrap;font-size:11px;line-height:1.35;color:#F2F2F3;background:#121115f2;border:1px solid #3A3942;border-radius:8px;padding:4px 9px;box-shadow:0 4px 14px #0008'; camada.appendChild(dica);
+  const semTag = t => String(t == null ? '' : t).replace(/[<>&]/g, '');
+  const situacao = o => { const r = o.r, j = r.jobname; if (r.est === 'falha') return 'falhou na última saída'; if (j === GER && ger.alvos.length) return `de plantão · ${totalPend} pendência(s) aberta(s)`;
+    if (r.est === 'viajando') return 'trabalhando agora'; return nota[j] ? `na base · ${nota[j]}` : prox[j] ? `na base · próxima saída ${prox[j]}` : 'na base de recarga'; };
+  cvs.addEventListener('pointerdown', e => { arrasto = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cvs.setPointerCapture(e.pointerId); cvs.style.cursor = 'grabbing'; dica.style.display = 'none'; acordar(); });
+  cvs.addEventListener('pointermove', e => { if (!arrasto) { const b = cvs.getBoundingClientRect(); ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ptr, cam);
+      const hr = ray.intersectObjects(clicaveisR.filter(m => visivel(m)), false)[0], o = hr && robos[hr.object.userData.robo]; cvs.style.cursor = o ? 'pointer' : 'grab';
+      if (o) { dica.innerHTML = `<b style="color:${o.r.est === 'falha' ? '#FF5A6E' : o.r.cor}">${semTag(o.r.nome)}</b><br><span style="color:#A9A9AD">${semTag(situacao(o))}</span>`; dica.style.display = ''; const x = e.clientX - b.left, y = e.clientY - b.top; dica.style.transform = `translate(${Math.min(x + 14, b.width - 230)}px,${y + 16}px)`; }
+      else dica.style.display = 'none'; return; }
+    if (pinca) return; dest.th -= (e.clientX - arrasto.x) * 0.006; dest.ph = Math.min(1.45, Math.max(0.35, dest.ph - (e.clientY - arrasto.y) * 0.004)); arrasto.x = e.clientX; arrasto.y = e.clientY; acordar(); });
+  cvs.addEventListener('pointerleave', () => { dica.style.display = 'none'; });
   cvs.addEventListener('pointerup', e => { cvs.style.cursor = 'grab'; if (arrasto && Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) < 6) clique(e); arrasto = null; });
-  cvs.addEventListener('wheel', e => { e.preventDefault(); dest.r = Math.min(60, Math.max(9, dest.r * (1 + Math.sign(e.deltaY) * 0.1))); ultimaInteracao = performance.now(); }, { passive: false });
+  cvs.addEventListener('wheel', e => { e.preventDefault(); dest.r = Math.min(60, Math.max(9, dest.r * (1 + Math.sign(e.deltaY) * 0.1))); acordar(); }, { passive: false });
   cvs.addEventListener('touchstart', e => { if (e.touches.length === 2) pinca = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }, { passive: true });
-  cvs.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinca) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); dest.r = Math.min(60, Math.max(9, dest.r * pinca / d)); pinca = d; } }, { passive: true });
+  cvs.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinca) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); dest.r = Math.min(60, Math.max(9, dest.r * pinca / d)); pinca = d; acordar(); } }, { passive: true });
   cvs.addEventListener('touchend', () => { pinca = null; });
   const ray = new T.Raycaster(), ptr = new T.Vector2();
   function clique(e) { const b = cvs.getBoundingClientRect(); ptr.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(ptr, cam);
@@ -218,41 +270,64 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
     if (andar === 'predio' || OFF[andar] == null) { dest.alvo.set(0, 0.3, 0.5); dest.r = 30; dest.ph = 0.95; dest.th = 0; }
     else { dest.alvo.set(OFF[andar], 0.2, 0.3); dest.r = 15.5; dest.ph = 0.8; dest.th = 0; }
   }
+  let pend = {}, prox = {}, nota = {}, topo = new Set(), totalPend = 0, livre = 0, desvio = 0;
+  function ajustarDesvio() { // quanto dá para empurrar sem cortar o lado direito do prédio
+    const w = tw || el.clientWidth || 800, h = th || el.clientHeight || 500, folga = (w - h * (estado.andar === 'predio' ? 1.7 : 1.55)) / 2;
+    const d = livre ? Math.round(Math.max(0, Math.min(livre + 16 - folga, Math.max(0, folga - 8)))) : 0;
+    if (d === desvio) return; desvio = d; if (d) cam.setViewOffset(w, h, -d, 0, w, h); else cam.clearViewOffset(); }
   function atualizar(lista, andar, opts = {}) {
-    auto = !!opts.auto; if (andar !== estado.andar) focar(andar);
-    estado.robos = lista;
-    const vivos = new Set();
-    lista.forEach(r => { const id = ORDEM.find(a => SALAS3D[a][r.f]); if (!id) return; vivos.add(r.jobname);
-      let o = robos[r.jobname]; if (!o) { o = robos[r.jobname] = novoRobo(r); o.andar = id; const p = sorteia(o); o.g.position.set(p.x, 0, p.y); }
-      o.r = r; o.andar = id; });
-    Object.keys(robos).forEach(k => { if (!vivos.has(k)) { cena.remove(robos[k].g); robos[k].lb.d.remove(); const i = clicaveisR.indexOf(robos[k].alvoR); if (i >= 0) clicaveisR.splice(i, 1); delete robos[k]; } });
-    // salas acesas
+    if (andar !== estado.andar) focar(andar);
+    estado.robos = lista; pend = opts.pend || {}; prox = opts.prox || {}; nota = opts.nota || {}; topo = new Set(opts.proxTop || []); livre = +opts.livreEsq || 0; ajustarDesvio(); totalPend = Object.values(pend).reduce((a, n) => a + (+n || 0), 0);
+    arrumarVagas(lista);
+    const vivos = new Set(), ativos = {};
+    lista.forEach(r => { const v = vagaDe[r.jobname]; if (!v) return; vivos.add(r.jobname);
+      let o = robos[r.jobname]; if (!o) { o = robos[r.jobname] = novoRobo(r); o.g.position.set(v.x, 0, v.z); } // nasce na base, não mais num ponto sorteado
+      o.r = r; o.andar = v.andar; o.vaga = v;
+      if (r.est === 'viajando') { const s = salaDe(r.f), i = (ativos[r.f] = (ativos[r.f] || 0) + 1) - 1; o.posto = s ? { x: OFF[s.id] + s.S.x - 0.8 + i * 0.8, z: s.S.z + 0.55 } : null; } else o.posto = null; });
+    Object.keys(robos).forEach(k => { if (!vivos.has(k)) { cena.remove(robos[k].g); robos[k].lb.d.remove(); const ir = rotulos.indexOf(robos[k].lb); if (ir >= 0) rotulos.splice(ir, 1); const i = clicaveisR.indexOf(robos[k].alvoR); if (i >= 0) clicaveisR.splice(i, 1); delete robos[k]; } });
+    // ronda do Gerente: salas com pendência, da esquerda para a direita (a Portaria é a sala dele e fica de fora)
+    const novos = Object.keys(pend).filter(k => +pend[k] > 0 && k !== 'portaria' && salaDe(k)).sort((a, b) => portaDe(a).x - portaDe(b).x);
+    const atual = ger.alvos.length ? ger.alvos[ger.i % ger.alvos.length] : null, ia = novos.indexOf(atual);
+    ger.alvos = novos; if (ia >= 0) ger.i = ia; else { ger.i = 0; ger.naPorta = false; }
+    // salas acesas e com o número de pendências no nome
     ORDEM.forEach(id => Object.entries((andaresG[id] || {}).salas || {}).forEach(([k, S]) => {
       const rs = lista.filter(r => r.f === k), fa = rs.find(r => r.est === 'falha'), on = rs.find(r => r.est === 'viajando');
       const c = fa ? '#FF5A6E' : on ? on.cor : null; S.cor = c;
       S.linhas.material.color.set(c || '#4A4552');
       S.telas.forEach(t => { if (t.userData.pisca != null) return; t.material.emissive.set(c || '#000000'); t.material.emissiveIntensity = c ? 0.9 : 0; t.material.color.set(c ? '#121115' : '#2C2B33'); });
-      S.lb.d.firstChild.style.color = c || '#A9A9AD'; S.lb.d.firstChild.style.borderColor = c || '#3A3942';
+      const np = +pend[k] || 0, tr = rs.filter(r => r.est === 'viajando' && !(r.jobname === GER && novos.length));
+      const htm = `${S.nome}${np ? ` <span style="color:#F2B544">● ${np}</span>` : ''}${tr.length ? `<div style="font-weight:600;letter-spacing:0;text-transform:none;color:${tr[0].cor};margin-top:1px">${semTag(tr.map(r => r.nome).join(', '))} · trabalhando</div>` : ''}`;
+      if (S.lb.htm !== htm) { S.lb.htm = htm; S.lb.d.firstChild.innerHTML = htm; S.lb.d.firstChild.title = np ? `${np} pendência(s) aberta(s) nesta sala` : ''; }
+      S.lb.d.firstChild.style.color = c || '#A9A9AD'; S.lb.d.firstChild.style.borderColor = c || (np ? '#F2B544' : '#3A3942');
     }));
-    const ativo = lista.find(r => r.est === 'viajando'); const idA = ativo && ORDEM.find(a => SALAS3D[a][ativo.f]); if (idA) cabAlvo = 0;
+    acordar(1200);
+    if (pronto && el.isConnected) { passo(performance.now(), 0); pintar(); }
   }
 
   // ===== animação =====
   const tmp = new T.Vector3(); let ultimo = performance.now(), ligado = true, raf = 0;
-  function tamanho() { const w = el.clientWidth || 800, h = el.clientHeight || 500; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  new ResizeObserver(tamanho).observe(el);
-  let nq = 0;
+  let tw = 0, th = 0, tp = 0, pronto = false;
+  function tamanho() { const w = el.clientWidth || 800, h = el.clientHeight || 500; if (w === tw && h === th && pr === tp) return; tw = w; th = h; tp = pr;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.clearViewOffset(); cam.updateProjectionMatrix(); desvio = 0; ajustarDesvio(); if (pronto) pintar(); }
+  new ResizeObserver(() => tamanho()).observe(el);
+  let nq = 0, algumTrab = false;
   function quadro(t) {
     raf = requestAnimationFrame(quadro);
     if (!el.isConnected || !visivelTela || document.hidden) { ultimo = t; return; }
-    if (t - ultimo < 32) return; // no máximo ~30 quadros por segundo
-    const dtr = (t - ultimo) / 1000; const dt = Math.min(0.05, dtr); ultimo = t; nq++;
-    if (dtr < 0.5) { ritmo.n++; ritmo.soma += dtr; if (ritmo.n >= 90) { const fps = ritmo.n / ritmo.soma; ritmo.n = 0; ritmo.soma = 0;
-      if (fps < 40 && ritmo.nivel === 0) { ritmo.nivel = 1; pr = 1; renderer.setPixelRatio(pr); tamanho(); }
-      else if (fps < 34 && ritmo.nivel === 1) { ritmo.nivel = 2; sol.castShadow = false; renderer.shadowMap.enabled = false; }
-      else if (fps < 28 && ritmo.nivel === 2) { ritmo.nivel = 3; pr = 0.75; renderer.setPixelRatio(pr); tamanho(); } } }
+    // ritmo do desenho: 30 quadros/s só quando algo anda ou a câmera se mexe; ~10 com robô trabalhando; ~4 com tudo parado (só as luzes piscam)
+    const rapido = t < ativoAte;
+    if (t - ultimo < (rapido ? 32 : algumTrab ? 100 : 260)) return;
+    const dtr = Math.min(1, (t - ultimo) / 1000); ultimo = t; nq++;
+    if (rapido && dtr < 0.2) { ritmo.n++; ritmo.soma += dtr; if (ritmo.n >= 60) { const fps = ritmo.n / ritmo.soma; ritmo.n = 0; ritmo.soma = 0; // computador lento: baixa a resolução
+      if (fps < 24 && ritmo.nivel === 0) { ritmo.nivel = 1; if (pr > 1) { pr = 1; renderer.setPixelRatio(pr); tamanho(); } }
+      else if (fps < 20 && ritmo.nivel === 1) { ritmo.nivel = 2; pr = 0.75; renderer.setPixelRatio(pr); tamanho(); } } }
     if (renderer.shadowMap.enabled && nq % 3 === 0) renderer.shadowMap.needsUpdate = true;
+    passo(t, dtr); pintar(); pronto = true;
+  }
+  function passo(t, dtr) { // dtr: segundos desde o último quadro (0 = só reposiciona, sem andar)
+    const dt = Math.min(t < ativoAte ? 0.05 : 0.12, dtr);
     const k = 1 - Math.pow(0.002, dt);
+    if (Math.abs(dest.th - orb.th) + Math.abs(dest.ph - orb.ph) + Math.abs(dest.r - orb.r) * 0.05 + orb.alvo.distanceTo(dest.alvo) > 0.002) acordar(200);
     orb.th += (dest.th - orb.th) * k; orb.ph += (dest.ph - orb.ph) * k; orb.r += (dest.r - orb.r) * k; orb.alvo.lerp(dest.alvo, k);
     cam.position.set(orb.alvo.x + orb.r * Math.sin(orb.ph) * Math.sin(orb.th), orb.alvo.y + orb.r * Math.cos(orb.ph), orb.alvo.z + orb.r * Math.sin(orb.ph) * Math.cos(orb.th));
     cam.lookAt(orb.alvo);
@@ -262,33 +337,46 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
     // leds do data center
     ORDEM.forEach(id => Object.values((andaresG[id] || {}).salas || {}).forEach(S => S.telas.forEach(l => { if (l.userData.pisca != null) l.material.emissiveIntensity = (Math.sin(t / 300 + l.userData.pisca) > 0.2) ? 1.2 : 0.1; })));
     // robôs
-    Object.values(robos).forEach(o => {
-      const r = o.r, y0 = 0, S = (andaresG[o.andar] || {}).salas[r.f], ox = OFF[o.andar] || 0;
-      const trab = r.est === 'viajando', falha = r.est === 'falha';
-      let alvo = o.alvo;
-      if ((trab || falha) && S) { const n = estado.robos.filter(x => x.f === r.f && (x.est === 'viajando' || x.est === 'falha')), i = Math.max(0, n.indexOf(r)); alvo = new T.Vector2(ox + S.x - 0.8 + i * 0.8, S.z + 0.55); o.alvo = null; }
-      else if (!alvo) { o.espera -= dt; if (o.espera <= 0) { o.alvo = sorteia(o); alvo = o.alvo; } }
-      const p = o.g.position; p.y = y0;
-      let anda = false;
-      if (alvo) { const dx = alvo.x - p.x, dz = alvo.y - p.z, dist = Math.hypot(dx, dz);
-        if (dist > 0.05) { const v = (trab ? 1.6 : 0.7) * dt, s = Math.min(1, v / dist); p.x += dx * s; p.z += dz * s; anda = true;
-          const ang = Math.atan2(dx, dz); let da = ang - o.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); o.g.rotation.y += da * Math.min(1, dt * 8); }
-        else if (!trab && !falha) { o.alvo = null; o.espera = 1 + Math.random() * 4; }
-        else { let da = Math.PI - o.g.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); o.g.rotation.y += da * Math.min(1, dt * 5); } }
-      o.fase += dt * (anda ? 9 : 2);
-      o.pernas[0].rotation.x = anda ? Math.sin(o.fase) * 0.6 : 0; o.pernas[1].rotation.x = anda ? -Math.sin(o.fase) * 0.6 : 0;
-      o.bracos[0].rotation.x = trab && !anda ? Math.sin(o.fase * 3) * 0.5 - 0.8 : anda ? -Math.sin(o.fase) * 0.5 : 0; o.bracos[1].rotation.x = trab && !anda ? -Math.sin(o.fase * 3) * 0.5 - 0.8 : anda ? Math.sin(o.fase) * 0.5 : 0;
-      o.cab.position.y = 0.86 + (trab && !anda ? Math.abs(Math.sin(o.fase * 2)) * 0.03 : 0);
-      const cor = falha ? new T.Color('#FF5A6E') : new T.Color(r.cor);
-      o.olhoM.emissive.copy(cor); o.olhoM.emissiveIntensity = falha ? (Math.sin(t / 150) > 0 ? 1.6 : 0.2) : trab ? 1.6 : 0.5; o.mCab.emissiveIntensity = trab ? 0.45 : 0.1;
-      // etiqueta
-      const mostra = estado.andar !== 'predio' || trab || falha;
-      const txt = `${r.nome}${falha ? ' · falhou' : trab ? ' · trabalhando' : ''}`;
-      if (o.lb.txt !== txt || o.lb.cor !== (falha ? 'f' : trab ? 't' : 'l')) { o.lb.txt = txt; o.lb.cor = falha ? 'f' : trab ? 't' : 'l';
-        const c = falha ? '#FF5A6E' : trab ? r.cor : '#8E8D96';
-        o.lb.d.innerHTML = `<span style="font:600 10px 'JetBrains Mono',ui-monospace,monospace;color:${c};background:#121115dd;border:1px solid ${c};border-radius:7px;padding:1px 6px">${falha ? '! ' : ''}${txt.replace(/[<>&]/g, '')}</span>`; }
-      const andV = andaresG[o.andar] && andaresG[o.andar].g.visible; o.g.visible = !!andV; o.lb.oculto = !mostra || !andV;
-    });
+    let mexe = false, trabN = 0;
+    for (const j in robos) { const o = robos[j], r = o.r, trab = r.est === 'viajando', falha = r.est === 'falha', p = o.g.position;
+      // destino: trabalhando entra na sala; parado ou com falha fica na base, na porta da sala; o Gerente vai até as salas com pendência
+      let d = o.vaga, rot = 0, chave = 'v', ronda = false;
+      if (j === GER && !falha && ger.alvos.length) { const ks = ger.alvos[ger.i % ger.alvos.length], pt = portaDe(ks); if (pt) { ronda = true; d = pt; rot = pt.rot; chave = 'p' + ks; ger.sala = ks; } }
+      else if (trab && o.posto) { d = o.posto; rot = Math.PI; chave = 't'; }
+      if (d && (o.chave !== chave || o.dx !== d.x || o.dz !== d.z)) { o.chave = chave; o.dx = d.x; o.dz = d.z; o.rota = j === GER ? caminho(p, d) : [new T.Vector2(d.x, d.z)]; if (j === GER) ger.naPorta = false; }
+      let anda = false; p.y = 0;
+      if (o.rota.length) { const a = o.rota[0], dx = a.x - p.x, dz = a.y - p.z, dist = Math.hypot(dx, dz);
+        if (dist > 0.04) { const sp = Math.min(1, (trab || ronda ? 1.6 : 1.2) * dt / dist); p.x += dx * sp; p.z += dz * sp; anda = true; gira(o, Math.atan2(dx, dz), dt * 8); }
+        else { o.rota.shift(); if (!o.rota.length && ronda) { ger.naPorta = true; ger.espera = 18; } else if (o.rota.length) anda = true; } }
+      let virando = false; if (!anda) virando = gira(o, rot, dt * 5);
+      if (ronda && ger.naPorta && ger.alvos.length > 1) { ger.espera -= dtr; if (ger.espera <= 0) { ger.i = (ger.i + 1) % ger.alvos.length; ger.naPorta = false; } }
+      if (anda || virando) mexe = true; if (trab) trabN++;
+      // parado usa o corpo de 5 peças; andando ou trabalhando usa o articulado (montado na primeira vez que precisa)
+      const animado = anda || trab;
+      if (animado && !o.art) { o.art = corpo(o.M); o.g.add(o.art.g); }
+      if (o.art) o.art.g.visible = animado; o.parado.visible = !animado;
+      if (animado) { const A = o.art; o.fase += dt * (anda ? 9 : 2);
+        A.pernas[0].rotation.x = anda ? Math.sin(o.fase) * 0.6 : 0; A.pernas[1].rotation.x = anda ? -Math.sin(o.fase) * 0.6 : 0;
+        A.bracos[0].rotation.x = trab && !anda ? Math.sin(o.fase * 3) * 0.5 - 0.8 : -Math.sin(o.fase) * 0.5; A.bracos[1].rotation.x = trab && !anda ? -Math.sin(o.fase * 3) * 0.5 - 0.8 : Math.sin(o.fase) * 0.5;
+        A.cab.position.y = 0.86 + (trab && !anda ? Math.abs(Math.sin(o.fase * 2)) * 0.03 : 0); }
+      // aceso só quem trabalha (e o Gerente de plantão); parado fica apagado; falha pisca em vermelho
+      const modo = falha ? 'f' : trab ? 't' : ronda ? 'r' : 'p';
+      if (o.modo !== modo) { o.modo = modo; o.M.casco.color.copy(modo === 't' || modo === 'r' ? CASCO_ON : CASCO_OFF); o.M.olho.color.copy(falha ? COR_FALHA : o.cor); o.M.olho.emissive.copy(falha ? COR_FALHA : o.cor);
+        o.M.olho.emissiveIntensity = modo === 't' ? 1.6 : modo === 'r' ? 1.1 : 0.12; o.M.cor.emissiveIntensity = modo === 't' ? 0.45 : modo === 'r' ? 0.3 : 0.04; }
+      if (falha) o.M.olho.emissiveIntensity = Math.sin(t / 150) > 0 ? 1.6 : 0.2;
+      // etiqueta: nome só de quem trabalha, falhou ou está de plantão; parado mostra só a hora da próxima saída (os 3 próximos; na ala aproximada, todos)
+      let txt = '', c = '#A9A9AD', mini = false;
+      if (falha) { txt = `! ${r.nome}`; c = '#FF5A6E'; }
+      else if (ronda) { const n = +pend[ger.sala] || 0, S = salaDe(ger.sala); txt = ger.naPorta ? `${r.nome} · ${n} pendência${n > 1 ? 's' : ''} aqui` : `${r.nome} · indo ver ${S ? S.S.nome : ''}`; c = '#F2B544'; }
+      else if (prox[j] && (estado.andar !== 'predio' || topo.has(j))) { txt = prox[j]; mini = true; }
+      const ch = txt + c;
+      if (o.lb.txt !== ch) { o.lb.txt = ch; o.lb.d.innerHTML = txt ? `<span title="${semTag(r.nome)}${mini ? ' · próxima saída ' + semTag(txt) : falha ? ' · falhou na última saída' : ''}" style="font:600 ${mini ? 9 : 10}px 'JetBrains Mono',ui-monospace,monospace;color:${c};background:#121115dd;border:1px solid ${mini ? '#34333B' : c};border-radius:7px;padding:${mini ? '0 4px' : '1px 6px'}">${semTag(txt)}</span>` : ''; }
+      const vi = o.vaga ? o.vaga.i : 0; o.lb.py = !txt ? 0 : mini ? (vi % 2 ? -13 : 0) : ronda ? -16 : -(vi % 3) * 15;
+      const andV = andaresG[o.andar] && andaresG[o.andar].g.visible; o.g.visible = !!andV; o.lb.oculto = !txt || !andV;
+    }
+    if (mexe) acordar(250); algumTrab = trabN > 0;
+  }
+  function pintar() {
     // rótulos
     const w = el.clientWidth, h = el.clientHeight;
     rotulos.forEach(L => {
@@ -297,7 +385,8 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
       tmp.project(cam);
       if (!vis || tmp.z > 1) { if (L.d.style.display !== 'none') L.d.style.display = 'none'; return; }
       if (L.d.style.display === 'none') L.d.style.display = '';
-      L.d.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * w}px,${(-tmp.y * 0.5 + 0.5) * h}px) translate(${L.pos ? '0,-50%' : '-50%,-100%'})`;
+      const tr = `translate(${((tmp.x * 0.5 + 0.5) * w).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * h + (L.py || 0)).toFixed(1)}px) translate(${L.pos ? '0,-50%' : '-50%,-100%'})`;
+      if (L.tr !== tr) { L.tr = tr; L.d.style.transform = tr; }
     });
     renderer.render(cena, cam);
   }
@@ -306,26 +395,28 @@ export async function criarEscritorio3D({ andares, salas, onSala, onAndar, onRob
   Object.values(andaresG).forEach(A => { Object.values(A.salas).forEach(S => S.telas.forEach(t => { t.userData.vivo = true; })); });
   clicaveis.forEach(m => { m.userData.vivo = true; });
   const chave = m => [m.type, m.color && m.color.getHex(), m.map ? m.map.uuid : '', m.metalness, m.roughness, m.transparent, m.opacity, m.emissive && m.emissive.getHex(), m.emissiveIntensity, m.side, m.visible].join('|');
+  function juntarGeo(lista, inv) { // várias peças viram uma geometria só, no espaço do grupo
+    const pos = [], nor = [], uv = [], idx = [], v = new T.Vector3(); let base = 0;
+    lista.forEach(m => { const geo = m.geometry, mt = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld), nm = new T.Matrix3().getNormalMatrix(mt);
+      const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mt); pos.push(v.x, v.y, v.z); if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); } else nor.push(0, 1, 0); if (U) uv.push(U.getX(i), U.getY(i)); else uv.push(0, 0); }
+      if (geo.index) for (let i = 0; i < geo.index.count; i++) idx.push(geo.index.getX(i) + base); else for (let i = 0; i < P.count; i++) idx.push(i + base);
+      base += P.count; });
+    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); bg.setIndex(idx); return bg;
+  }
   function fundir(g) {
     g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), grupos = new Map();
     g.traverse(m => { if (!m.isMesh || m.userData.vivo || Array.isArray(m.material) || !m.material.visible) return;
       const k = chave(m.material) + '|' + (m.userData.lum ? 1 : 0) + (m.castShadow ? 1 : 0) + (m.receiveShadow ? 1 : 0); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(m); });
     grupos.forEach(lista => { if (lista.length < 2) return;
-      const pos = [], nor = [], uv = [], idx = []; let base = 0;
-      lista.forEach(m => { const geo = m.geometry.index ? m.geometry : m.geometry; const mt = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld), nm = new T.Matrix3().getNormalMatrix(mt);
-        const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, v = new T.Vector3();
-        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mt); pos.push(v.x, v.y, v.z); if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); } else nor.push(0, 1, 0); if (U) uv.push(U.getX(i), U.getY(i)); else uv.push(0, 0); }
-        if (geo.index) for (let i = 0; i < geo.index.count; i++) idx.push(geo.index.getX(i) + base); else for (let i = 0; i < P.count; i++) idx.push(i + base);
-        base += P.count; });
-      const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
-      const nova = new T.Mesh(bg, lista[0].material); nova.castShadow = lista[0].castShadow; nova.receiveShadow = lista[0].receiveShadow; nova.userData = { lum: lista[0].userData.lum };
+      const nova = new T.Mesh(juntarGeo(lista, inv), lista[0].material); nova.castShadow = lista[0].castShadow; nova.receiveShadow = lista[0].receiveShadow; nova.userData = { lum: lista[0].userData.lum };
       lista.forEach(m => { m.parent.remove(m); m.geometry.dispose(); }); g.add(nova); });
   }
   Object.values(andaresG).forEach(A => fundir(A.g));
   luminarias.length = 0; Object.values(andaresG).forEach(A => A.g.children.forEach(c => { if (c.userData.lum) luminarias.push(c); }));
-  // mede o ritmo: se ficar lento, baixa a resolução e depois desliga as sombras
+  // mede o ritmo nos trechos a 30 quadros/s: se ficar lento, baixa a resolução
   const ritmo = { n: 0, soma: 0, nivel: 0 };
   let visivelTela = true; new IntersectionObserver(es => { visivelTela = es[0].isIntersecting; }).observe(el);
-  focar('predio'); tamanho(); raf = requestAnimationFrame(quadro);
+  focar('predio'); tamanho(); acordar(1500); raf = requestAnimationFrame(quadro);
   return { el, atualizar, focar, destruir() { cancelAnimationFrame(raf); renderer.dispose(); el.remove(); } };
 }

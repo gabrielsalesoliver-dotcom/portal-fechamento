@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1020';
+const VERSAO = '2026.12.22-1140';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -601,12 +601,28 @@ function desenharBadges() {
   document.querySelectorAll('[data-badge]').forEach(el => { const n = b[el.dataset.badge] || (el.dataset.badge === 'robos' ? b.torre : 0) || 0;
     el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = n ? `${n} ${BADGE_TIT[el.dataset.badge] || ''}${S.badgesMes ? ' · ' + S.badgesMes : ''}` : ''; });
 }
+// Leitura dos robôs dividida entre o selo do menu, a Torre e o Escritório: quem pede ao mesmo tempo recebe a mesma resposta
+// (antes cada um fazia a sua consulta, e abrir o Escritório disparava duas iguais em paralelo)
+const TORRE = { em: 0, dados: null, voo: null, seq: 0, ult: 0, erroEm: 0 };
+function torreRobos(idadeMax = 0, novo = false) {
+  if (!novo && TORRE.dados && Date.now() - TORRE.em <= idadeMax) return Promise.resolve(TORRE.dados);
+  if (novo || !TORRE.voo) { const n = ++TORRE.seq;
+    const p = q(sb.rpc('torre_robos')).then(d => { if (TORRE.voo === p) TORRE.voo = null; if (n < TORRE.ult) return TORRE.dados || d;
+      TORRE.ult = n; TORRE.dados = d; TORRE.em = Date.now(); TORRE.erroEm = 0;
+      S.badges = { ...(S.badges || {}), torre: (d.robos || []).filter(r => ['falha', 'atrasado'].includes(statusRobo(r)[0])).length }; desenharBadges(); return d; },
+    e => { if (TORRE.voo === p) TORRE.voo = null; TORRE.erroEm = Date.now(); throw e; });
+    TORRE.voo = p; }
+  return TORRE.voo;
+}
 async function atualizarBadges(forcar = false) {
   if (!forcar && S.badgesEm && Date.now() - S.badgesEm < 10000) return;
   S.badgesEm = Date.now();
-  (() => { const h = new Date(), a = new Date(h); a.setDate(a.getDate() - 6);
-    sb.rpc('umov_extras', { p_de: isoDia(a), p_ate: isoDia(h) }).then(({ data }) => { if (!data) return; S.badges = { ...(S.badges || {}), operacao: data.filter(r => !r.rev_situacao).length }; desenharBadges(); }); })();
-  sb.rpc('torre_robos').then(({ data }) => { if (!data) return; S.badges = { ...(S.badges || {}), torre: (data.robos || []).filter(r => ['falha', 'atrasado'].includes(statusRobo(r)[0])).length }; desenharBadges(); });
+  // selo "Operação": pede só a coluna que conta (antes vinha a lista inteira, ~540 KB, a cada troca de tela) e no máximo a cada 3 minutos, depois que a tela já abriu
+  if (forcar || !S.badgeOpEm || Date.now() - S.badgeOpEm > 180000) { S.badgeOpEm = Date.now();
+    setTimeout(() => { const h = new Date(), a = new Date(h); a.setDate(a.getDate() - 6);
+      sb.rpc('umov_extras', { p_de: isoDia(a), p_ate: isoDia(h) }).select('rev_situacao').then(({ data }) => { if (!data) { S.badgeOpEm = 0; return; } S.badges = { ...(S.badges || {}), operacao: data.filter(r => !r.rev_situacao).length }; desenharBadges(); }); }, forcar ? 0 : 2500); }
+  // selo "Robôs": aproveita a leitura que a Torre ou o Escritório acabaram de fazer (vale por 1 minuto)
+  if (Date.now() - TORRE.erroEm > 300000) torreRobos(60000).catch(() => {});
   try {
     const c = (S.comps || []).filter(x => x.status === 'aberta').sort((a, b) => b.mes.localeCompare(a.mes))[0]; if (!c) return;
     const [parcs, envs, divs, fech, nfr, adis, movs] = await Promise.all([
@@ -5352,18 +5368,18 @@ function statusRobo(r, agora = new Date()) {
 const durTxt = s => s == null ? '—' : s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1).replace('.', ',')} h`;
 const haTxt = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : `há ${Math.floor(m / 1440)} dia(s)`; };
 const emTxt = d => { if (!d) return '—'; const m = Math.round((d - Date.now()) / 60000); return m < 1 ? 'em instantes' : m < 60 ? `em ${m} min` : m < 1440 ? `em ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` : `em ${Math.floor(m / 1440)} dia(s)`; };
-async function vTorre() {
+async function vTorre(novo = false) {
   const m = $('#main'); clearInterval(S.torreTimer); robosAbasMontar(m, 'torre');
   if (!m.querySelector('#torre')) m.innerHTML = `<div class="topo"><div><h1>Torre de controle</h1><p>Os robôs que trabalham sozinhos no portal: o que está funcionando, o que rodou nas últimas 24 horas e o que vem a seguir.</p></div>
     <div class="linha"><button class="btn marca peq" id="tr-tv" style="min-height:44px">Modo TV · operação</button><button class="btn marca peq" id="tr-tvd" style="min-height:44px">Modo TV · diretoria</button><button class="btn marca peq" id="tr-tvg" style="min-height:44px">Modo TV · carrossel geral</button><button class="btn sec peq" id="tr-atu" style="min-height:44px">Atualizar agora</button></div></div><div id="torre"><div class="carregando">Carregando…</div></div>`;
   robosAbasMontar(m, 'torre');
-  $('#tr-atu').onclick = () => vTorre();
+  $('#tr-atu').onclick = () => vTorre(true);
   $('#tr-tv').onclick = () => { location.hash = '#tv'; };
   $('#tr-tvd').onclick = () => { location.hash = '#tvdir'; };
   $('#tr-tvg').onclick = () => { location.hash = '#tvgeral'; };
   sb.rpc('uso_banco').then(r => { if (!r.error) { S.mem = r.data; const z = $('#tr-mem'); if (z) z.innerHTML = memoriaHtml(S.mem, true); } });
-  let T; try { T = await q(sb.rpc('torre_robos')); } catch (e) { $('#torre').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
-  T.robos = (T.robos || []).filter(r => !/^acordar-/.test(r.jobname)); S.torre = T; desenharTorre();
+  let T; try { T = await torreRobos(5000, novo); } catch (e) { $('#torre').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
+  T = { ...T, robos: (T.robos || []).filter(r => !/^acordar-/.test(r.jobname)) }; S.torre = T; desenharTorre(); // cópia: a leitura é dividida com o Escritório
   S.torreTimer = setInterval(() => { if (S.view !== 'torre' || !document.body.contains($('#torre'))) { clearInterval(S.torreTimer); return; } vTorre(); }, 60000);
 }
 // ---------- Memória do banco: alerta antes de chegar no limite do plano ----------
@@ -5901,15 +5917,28 @@ function escAgendaHoje(expr) {
   while (L.length < 25) { const n = proximaCron(expr, t); if (!n || n >= fim) break; L.push(n); t = n; }
   return L;
 }
-async function escCarregar() {
+async function escCarregar(novo = false) {
+  // só o que o escritório inteiro mostra; os números de dentro das salas são buscados quando uma sala é aberta (escSalasCarregar)
   const ini = new Date(); ini.setHours(0, 0, 0, 0);
-  const [T, D, B, SL, PN] = await Promise.all([q(sb.rpc('torre_robos')), q(sb.rpc('escritorio_dia')).catch(() => null), q(sb.from('canhoto_busca').select('achados,subidos,ja_tinha').gte('inicio', ini.toISOString())).catch(() => null),
-    q(sb.rpc('escritorio_salas')).catch(() => null), q(sb.rpc('canhoto_panorama')).catch(() => null)]);
-  if (D) S.escDia = D; if (SL) S.escSalas = SL; if (PN) S.canhPan = PN;
+  const [T, D, B] = await Promise.all([torreRobos(5000, novo), q(sb.rpc('escritorio_dia')).catch(() => null), q(sb.from('canhoto_busca').select('achados,subidos,ja_tinha').gte('inicio', ini.toISOString())).catch(() => null)]);
+  if (D) S.escDia = D;
   const cn = ((T.robos || []).find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos;
   if (cn && Array.isArray(B)) { const sm = k => B.reduce((a, b) => a + (+b[k] || 0), 0); cn.hoje_achados = Math.max(+cn.hoje_achados || 0, sm('achados')); }
   // esperando subir = canhoto válido que o robô achou e gravou com status 'achado' (fora do padrão e ilegível não contam)
-  if (cn) cn.hoje_sem_subir = +((((S.escSalas || {}).whatsapp) || {}).esperando_n) || 0;
+  if (cn) cn.hoje_sem_subir = +cn.esperando_n || 0;
+  S.escEm = Date.now();
+  return T;
+}
+async function escSalasCarregar(idadeMax = 60000) {
+  if (S.escSalas && Date.now() - (S.escSalasEm || 0) <= idadeMax) return;
+  if (!S.escSalasVoo) S.escSalasVoo = Promise.all([q(sb.rpc('escritorio_salas')).catch(() => null), q(sb.rpc('canhoto_panorama')).catch(() => null)])
+    .then(([SL, PN]) => { S.escSalasVoo = null; if (SL) { S.escSalas = SL; S.escSalasEm = Date.now(); } if (PN) S.canhPan = PN; }, e => { S.escSalasVoo = null; throw e; });
+  return S.escSalasVoo;
+}
+// busca de novo e redesenha (se a tela ainda for a do escritório)
+async function escRecarregar(novo = false) {
+  const [T] = await Promise.all([escCarregar(novo), S.escSala ? escSalasCarregar().catch(() => {}) : null]);
+  if (S.view === 'escritorio' && $('#esc')) desenharEscritorio(T);
   return T;
 }
 const ESC_AGENDA_DESDE = +new Date('2026-12-08T14:52:00Z');
@@ -5998,7 +6027,7 @@ function escCard3d(robos, mob = false) {
     ${fechado && Q.prox ? `<div style="font-size:11px;color:#A9A9AD;margin-top:4px">próxima: <b style="color:${Q.prox.r.cor}">${esc(Q.prox.r.nome)}</b> às ${hm(Q.prox.t)}</div>` : ''}${corpo}</div>`;
 }
 async function vEscritorio(tv = false) {
-  if (!S.escDeleg) { S.escDeleg = true; document.addEventListener('click', ev => { const c = ev.target.closest && ev.target.closest('[data-card3d]'); if (!c) return; ev.stopPropagation(); S.escCardMin = !S.escCardMin; if (S.escT) desenharEscritorio(S.escT); }, true); document.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('[data-resolver]'); if (!b) return; ev.stopPropagation(); b.disabled = true; b.textContent = '…'; try { for (const id of String(b.dataset.resolver).split(',')) await q(sb.rpc('escritorio_resolver', { p_id: +id })); desenharEscritorio(await escCarregar()); } catch (e) { b.textContent = 'Erro'; } }, true); }
+  if (!S.escDeleg) { S.escDeleg = true; document.addEventListener('click', ev => { const c = ev.target.closest && ev.target.closest('[data-card3d]'); if (!c) return; ev.stopPropagation(); S.escCardMin = !S.escCardMin; if (S.escT) desenharEscritorio(S.escT); }, true); document.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('[data-resolver]'); if (!b) return; ev.stopPropagation(); b.disabled = true; b.textContent = '…'; try { for (const id of String(b.dataset.resolver).split(',')) await q(sb.rpc('escritorio_resolver', { p_id: +id })); await escRecarregar(true); } catch (e) { b.textContent = 'Erro'; } }, true); }
   clearInterval(S.escTimer); clearInterval(S.escRel); clearInterval(S.escFeed); clearInterval(S.escRot);
   if (!$('#esc-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-css">${ESC_CSS}</style>`);
   if (tv) {
@@ -6015,22 +6044,35 @@ async function vEscritorio(tv = false) {
   }
   const m = $('#main');
   if (!tv) robosAbasMontar(m, 'escritorio');
-  if (!tv && !m.querySelector('#esc')) m.innerHTML = `<div class="topo"><div><h1>Escritório dos robôs</h1><p>O portal no centro; cada robô sai, busca a informação na fonte e traz de volta. Atualiza sozinho a cada 20 segundos.</p></div>
+  if (!tv && !m.querySelector('#esc')) m.innerHTML = `<div class="topo"><div><h1>Escritório dos robôs</h1><p>O portal no centro; cada robô sai, busca a informação na fonte e traz de volta. Atualiza sozinho a cada 30 segundos.</p></div>
     <div class="linha"><button class="btn marca peq" id="esc-acordar" style="min-height:44px">Acordar todos os robôs</button><button class="btn marca peq" id="esc-tvbtn" style="min-height:44px">Modo TV</button><button class="btn sec peq" id="esc-num" style="min-height:44px">Números dos robôs</button><button class="btn sec peq" id="esc-torre" style="min-height:44px">Ver Torre de controle</button></div></div><div id="esc-msg"></div><div id="esc"><div class="carregando">Chamando os robôs…</div></div>`;
   if (!tv) robosAbasMontar(m, 'escritorio');
   if (!tv) { $('#esc-num').onclick = () => { location.hash = '#robonum'; }; $('#esc-torre').onclick = () => { location.hash = '#torre'; }; $('#esc-tvbtn').onclick = () => { location.hash = '#tvesc'; }; }
   if (!tv) $('#esc-acordar').onclick = async () => { const b = $('#esc-acordar'); b.disabled = true; b.textContent = 'Acordando…';
     try { const r = await q(sb.rpc('acordar_robos')); const nm = j => (ESC_R[j] || {}).nome || j; const hr = new Date(r.saem_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       $('#esc-msg').innerHTML = `<div class="msg ok" style="margin-bottom:12px">${r.acordados.length ? `<b>${r.acordados.map(nm).join(', ')}</b> acordado(s): saem juntos às <b>${hr}</b>.` : 'Nenhum robô precisou acordar.'}${r.ja_trabalhando.length ? ` Já estavam trabalhando: ${r.ja_trabalhando.map(nm).join(', ')}.` : ''} O Atendente já trabalha a cada minuto; Turno da noite, Zelador e Anonimizador ficam de fora (rodadas pesadas ou de limpeza).</div>`;
-      desenharEscritorio(await escCarregar());
+      await escRecarregar(true);
     } catch (e) { $('#esc-msg').innerHTML = `<div class="msg erro" style="margin-bottom:12px">${esc(e.message)}</div>`; }
     b.disabled = false; b.textContent = 'Acordar todos os robôs'; };
-  let T; try { T = await escCarregar(); } catch (e) { $('#esc').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; return; }
-  desenharEscritorio(T); escAtividade();
-  clearInterval(S.escFeed); S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } escAtividade(); }, 8000);
+  const vez = S.escVez = (S.escVez || 0) + 1;
+  // agenda sobre o 3D: em tela estreita, celular e Modo TV começa minimizada, para não cobrir as salas (o botão "abrir" mostra)
+  if (S.escCardMin == null) S.escCardMin = tv || window.innerWidth < 1750;
+  // o 3D começa a baixar junto com os dados (antes só começava depois que eles chegavam)
+  if (!S.escSala && esc3dSim()) esc3dGarantir().catch(() => {});
+  escAtividade();
+  // voltando para a tela, o último desenho aparece na hora e os dados novos entram em seguida
+  if (S.escT) { try { desenharEscritorio(S.escT); } catch (e) { /* desenha com os dados novos logo abaixo */ } }
+  try { await escRecarregar(); } catch (e) { const z = $('#esc'); if (z && !S.escT && vez === S.escVez) { z._html = null; z.innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(e.message)}</div>`; } }
+  if (vez !== S.escVez || S.view !== 'escritorio' || !$('#esc')) return;
+  clearInterval(S.escFeed); clearInterval(S.escRel); clearInterval(S.escTimer);
+  S.escFeed = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escFeed); return; } if (!document.hidden) escAtividade(); }, 10000);
   S.escRel = setInterval(() => { const z = $('#esc-hora'); if (!z || S.view !== 'escritorio') { clearInterval(S.escRel); return; } z.textContent = new Date().toLocaleTimeString('pt-BR'); const th = $('#esc-tvhora'); if (th) th.textContent = z.textContent; const r = $('#esc-relogio'); if (r) r.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
-  S.escTimer = setInterval(async () => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
-    try { desenharEscritorio(await escCarregar()); } catch (e) { /* tenta de novo no próximo ciclo */ } }, 20000);
+  S.escTimer = setInterval(() => { if (S.view !== 'escritorio' || !$('#esc')) { clearInterval(S.escTimer); return; }
+    if (!document.hidden) escRecarregar().catch(() => { /* tenta de novo no próximo ciclo */ }); }, 30000);
+  // aba escondida não consulta nada; quando a pessoa volta para ela, atualiza na hora se os dados já estão velhos
+  if (!S.escVis) { S.escVis = true; document.addEventListener('visibilitychange', () => { if (document.hidden || S.view !== 'escritorio' || !$('#esc') || Date.now() - (S.escEm || 0) < 30000) return; escRecarregar().catch(() => {}); escAtividade(); }); }
+  // deixa os números das salas prontos para abrir sem espera (depois que a tela já desenhou)
+  setTimeout(() => { if (S.view === 'escritorio' && $('#esc')) escSalasCarregar(300000).catch(() => {}); }, 2500);
   if (!tv) window.onresize = () => { if (S.view !== 'escritorio' || !S.escT) return; if (escMobAgora() !== !!S.escMob) desenharEscritorio(S.escT); else escMobAjustar(); };
 }
 
@@ -6041,10 +6083,12 @@ async function escAtividade() {
   const cor = e => e.tipo === 'falha' ? '#FF5A6E' : (ESC_R[e.robo] || {}).cor || '#7CE0A3';
   const quem = e => e.tipo === 'campo' ? 'Campo' : (ESC_R[e.robo] || {}).nome || e.robo;
   const txt = e => { const f = ESC_F[(ESC_R[e.robo] || {}).f]; return String(e.txt).replace(/^voltou em (\d+) s$/, (_, n) => `voltou${f ? ' de ' + f.nome : ''} em ${durTxt(+n)}`).replace(/^saiu para buscar$/, `saiu para buscar${f ? ' no ' + f.nome : ''}`); };
+  const feedAntes = S.escFeedHtml;
   S.escFeedList = L; S.escFeedHtml = L.slice(0, 40).map(e => { const nv = ult && new Date(e.t) > ult;
     return `<div class="${nv ? 'esc-novo' : ''}" style="display:flex;gap:8px;align-items:baseline;${nv ? 'background:#10301F;border-radius:6px;padding:0 6px;margin:0 -6px' : ''}"><span style="color:#8E8D96;flex:0 0 auto">${new Date(e.t).toLocaleTimeString('pt-BR')}</span><span style="color:${cor(e)};flex:0 0 auto">${esc(quem(e))}</span><span style="color:${e.tipo === 'campo' ? '#A9A9AD' : '#C9C9CC'}">${esc(txt(e))}</span>${nv ? '<b style="color:#7CE0A3;font-size:10px">NOVO</b>' : ''}</div>`; }).join('') || '<span style="color:#8E8D96">Sem atividade nas últimas 12 horas.</span>';
-  const f = $('#esc-feed'); if (f) { const st = f.scrollTop; f.innerHTML = S.escFeedHtml; f.scrollTop = st; }
-  const c = $('#esc-consulta'); if (c) c.textContent = `consulta nº ${S.escN} às ${new Date().toLocaleTimeString('pt-BR')} · ${ult ? novos : L.length} novidade(s)`;
+  const f = $('#esc-feed'); if (f && (feedAntes !== S.escFeedHtml || !f.childElementCount)) { const st = f.scrollTop; f.innerHTML = S.escFeedHtml; f.scrollTop = st; }
+  S.escConsulta = `consulta nº ${S.escN} às ${new Date().toLocaleTimeString('pt-BR')} · ${ult ? novos : L.length} novidade(s)`;
+  const c = $('#esc-consulta'); if (c) c.textContent = S.escConsulta;
 }
 
 // móveis de cada sala (vista de cima): mesas, telas, armários, racks; acendem na cor do robô quando ele está lá
@@ -6063,7 +6107,21 @@ const ESC_PLANTA = (x, y) => `<div aria-hidden="true" style="position:absolute;l
 
 function escAjustarTv() { const p = $('#esc-palco'), e = $('#esc-escala'); if (!p || !e) return;
   e.style.transform = 'none'; const k = Math.min(p.clientWidth / 1640, p.clientHeight / (e.scrollHeight + 44), 1.8); e.style.transform = `scale(${k.toFixed(3)})`; }
+// troca o desenho do escritório sem perder o que a pessoa estava vendo (rolagem das listas e blocos abertos); se o desenho novo é igual ao que já está na tela, não mexe
+function escPor(html) {
+  const e = $('#esc'); if (!e) return false;
+  if (e._html === html) return false;
+  const ctx = [S.escSala || '', S.escMob ? 'm' : 'd', S.escTv ? 'tv' : ''].join('|'), mesmo = e._ctx === ctx, sel = '.esc-rol,#esc-feed';
+  const chave = d => { const z = d.querySelector('summary'); return z ? z.textContent.replace(/\s+/g, ' ').trim().slice(0, 48) : ''; };
+  const rol = mesmo ? [...e.querySelectorAll(sel)].map(x => x.scrollTop) : [], det = new Map();
+  if (mesmo) e.querySelectorAll('details').forEach(d => { const k = chave(d); if (k && !det.has(k)) det.set(k, d.open); });
+  e.innerHTML = html; e._html = html; e._ctx = ctx;
+  if (mesmo) { [...e.querySelectorAll(sel)].forEach((x, i) => { if (rol[i]) x.scrollTop = rol[i]; });
+    e.querySelectorAll('details').forEach(d => { const k = chave(d); if (det.has(k)) d.open = det.get(k); }); }
+  return true;
+}
 function desenharEscritorio(T) {
+  S.escT = T;
   const acord = {}; (T.robos || []).forEach(r => { if (/^acordar-/.test(r.jobname)) acord[r.jobname.slice(8)] = (r.ultima || {}).status || 'agendado'; });
   const robos = (T.robos || []).filter(r => r.active && !/^acordar-/.test(r.jobname)).map(r => { const c = ESC_R[r.jobname] || { nome: r.titulo || r.jobname, f: 'banco', cor: '#8E8D96', corpo: '#2C2B33', ac: 'calc', cg: 'folha', dur: 6 };
     return { ...r, ...c, est: acord[r.jobname] && acord[r.jobname] !== 'failed' ? 'viajando' : escEstado(r) }; });
@@ -6141,7 +6199,7 @@ function desenharEscritorio(T) {
 `;
   const lado = `    <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
       <section class="mono" style="flex:${S.escTv ? '1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column' : '1 1 420px'};background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
-        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:11px;color:#8E8D96"></span></div>
+        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:11px;color:#8E8D96">${esc(S.escConsulta || '')}</span></div>
         <div id="esc-feed" style="overflow-y:auto;${S.escTv ? 'flex:1;min-height:0' : 'max-height:330px'};padding-right:6px">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
@@ -6153,11 +6211,11 @@ function desenharEscritorio(T) {
     const cm = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:10px;padding:6px 6px;text-align:center;min-width:0"><span class="mono" style="font-size:15px;font-weight:600;color:${c};white-space:nowrap">${v}</span><div style="font-size:9px;line-height:1.2;color:#A9A9AD">${t}</div></div>`;
     const cards = cm(viaj.length, 'na rua', '#7CE0A3') + cm(novosHoje.toLocaleString('pt-BR'), 'atend. hoje') + cm(falhas24, 'falhas 24h', falhas24 ? '#FF5A6E' : '#F2F2F3') + cm(`${cnh.hoje_subidos || 0}/${cnh.hoje_achados || 0}`, 'canhotos', '#25D366') + cm(ctes.hoje_qtd || 0, 'CT-e hoje', '#FF5C8A') + cm((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(cnh.valor_subido).replace(',00', ''), 'frete dos canhotos', '#25D366');
     const feed = `<section class="mono" style="margin-top:12px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:12px 14px;font-size:11px;line-height:1.8">
-        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:10px;color:#8E8D96"></span></div>
+        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:10px;color:#8E8D96">${esc(S.escConsulta || '')}</span></div>
         <div id="esc-feed" style="overflow-y:auto;max-height:55vh">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>`;
-    $('#esc').style.padding = '12px'; S.escT = T;
-    $('#esc').innerHTML = escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed;
-    S.escT = T; escMobAjustar();
+    $('#esc').style.padding = '12px';
+    if (!escPor(escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed)) { esc3dMontar(robos); return; }
+    escMobAjustar();
     const tp = $('#main .topo'); if (tp) { tp.classList.add('esc-topo-mob'); }
     $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = () => { escAbrirSala(b.dataset.sala).then(() => { const e = $('#esc'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }); });
     const vt = $('#esc-voltar'); if (vt) vt.onclick = () => { escFecharSala(); const e = $('#esc'); if (e) e.scrollIntoView(); };
@@ -6171,11 +6229,10 @@ function desenharEscritorio(T) {
   const abas = escAbasHtml(robos, viaj);
   const predio = escPredioHtml(robos);
   const mapaFinal = S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : abas + (esc3dSim() ? `<div style="position:relative"><div id="esc3d-slot" style="height:${S.escTv ? 716 : 720}px;border-radius:18px;overflow:hidden"><div class="carregando" style="padding:40px">Montando o escritório em 3D…</div></div>${escCard3d(robos)}</div>` : S.escAndar === 'predio' ? predio : mapa);
-  $('#esc').innerHTML = S.escTv
+  if (!escPor(S.escTv
     ? `<div style="display:flex;gap:16px;align-items:stretch"><div style="flex:0 0 1200px">${mapaFinal}</div>
        <aside style="flex:0 0 400px;height:770px;display:flex;flex-direction:column;gap:12px;min-width:0">${topo.replace('flex-wrap:wrap;gap:12px;margin-bottom:14px', 'flex-direction:column;align-items:stretch;gap:10px')}${lado.replace('class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px"', 'style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:0"')}</aside></div>`
-    : topo + mapaFinal + lado;
-  S.escT = T;
+    : topo + mapaFinal + lado)) { esc3dMontar(robos); return; }
   $('#esc').querySelectorAll('[data-sala]').forEach(b => b.onclick = ev => { ev.stopPropagation(); escAbrirSala(b.dataset.sala); });
   $('#esc').querySelectorAll('[data-andar]').forEach(b => b.onclick = () => { S.escAndar = b.dataset.andar; desenharEscritorio(S.escT); });
   const vt = $('#esc-voltar'); if (vt) vt.onclick = escFecharSala;
@@ -6197,9 +6254,29 @@ async function esc3dGarantir() {
     onSala: k => escAbrirSala(k), alta: esc3dAlta(), onRobo: j => escAbrirRobo(j), onAndar: a => { S.escAndar = a; if (S.escT) desenharEscritorio(S.escT); } })).then(api => (S.esc3d = api));
   return S.esc3dCarregando;
 }
+// o que o 3D precisa saber além dos robôs: pendências abertas por sala (o Gerente vai até elas) e a próxima saída de cada robô parado
+const PROX_CRON = {};
+function proxCron(expr) { const c = PROX_CRON[expr]; if (c && c > Date.now()) return c; const n = proximaCron(expr); return (PROX_CRON[expr] = n ? +n : 0) || null; }
+function esc3dOpts(robos) {
+  const pend = {}, prox = {}, nota = {}, fila = [], pausas = (S.escT || {}).pausas || {}, tz = { timeZone: 'America/Sao_Paulo' };
+  escQuadroDados(robos).pend.forEach(p => { const f = (ESC_R[p.robo] || {}).f; if (f) pend[f] = (pend[f] || 0) + 1; });
+  const dia = t => +new Date(new Date(t).toLocaleDateString('en-CA', tz)), hoje = dia(Date.now()); // meia-noite do dia, no horário de Brasília
+  robos.forEach(r => { if (r.est !== 'parado') return;
+    if ((pausas[r.jobname] || {}).pausado) { nota[r.jobname] = 'pausado'; return; }
+    if (!r.schedule) { nota[r.jobname] = 'sai quando é chamado'; return; }
+    const freq = /^\*(?:\/(\d+))?\s/.exec(r.schedule); if (freq && (+freq[1] || 1) <= 10) { nota[r.jobname] = +freq[1] > 1 ? `sai a cada ${freq[1]} minutos` : 'sai a cada minuto'; return; }
+    const t = proxCron(r.schedule); if (!t) return;
+    const hm = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', ...tz });
+    const dd = Math.round((dia(t) - hoje) / 864e5); // hoje: só a hora; esta semana: dia e hora; mais longe: a data
+    prox[r.jobname] = dd <= 0 ? hm : dd < 7 ? `${new Date(t).toLocaleDateString('pt-BR', { weekday: 'short', ...tz }).replace('.', '')} ${hm}` : new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', ...tz });
+    fila.push([t, r.jobname]); });
+  fila.sort((a, b) => a[0] - b[0]);
+  return { pend, prox, nota, proxTop: fila.slice(0, 3).map(x => x[1]), livreEsq: S.escMob || S.escCardMin ? 0 : 414 }; // 414 = largura da agenda aberta sobre o 3D
+}
 function esc3dMontar(robos) {
   const slot = $('#esc3d-slot'); if (!slot) return;
-  esc3dGarantir().then(api => { const sl = $('#esc3d-slot'); if (!sl) return; if (api.el.parentNode !== sl) { sl.innerHTML = ''; sl.appendChild(api.el); } api.atualizar(robos, S.escAndar || 'predio', { auto: !!S.escTv }); })
+  const opts = esc3dOpts(robos);
+  esc3dGarantir().then(api => { const sl = $('#esc3d-slot'); if (!sl) return; if (api.el.parentNode !== sl) { sl.innerHTML = ''; sl.appendChild(api.el); } api.atualizar(robos, S.escAndar || 'predio', opts); })
     .catch(e => { console.warn('3D indisponível', e); S.esc3dOk = false; S.esc3dCarregando = null; if (S.escT) desenharEscritorio(S.escT); });
 }
 const esc3dAlta = () => { try { return localStorage.getItem('esc3dQualidade') === 'alta'; } catch (e) { return false; } };
@@ -6355,16 +6432,19 @@ function escAbrirRobo(job) {
   const bp = $('#esc-robo-pausa');
   if (bp) bp.onclick = async () => {
     bp.disabled = true;
-    try { await q(sb.rpc('robo_pausar', { p_job: job, p_pausado: !pausado })); S.escT = await q(sb.rpc('torre_robos')); desenharEscritorio(S.escT); escAbrirRobo(job); }
+    try { await q(sb.rpc('robo_pausar', { p_job: job, p_pausado: !pausado })); desenharEscritorio(await torreRobos(0, true)); escAbrirRobo(job); }
     catch (e) { bp.disabled = false; alertaErro('Não foi possível ' + (pausado ? 'dar play' : 'pausar') + ': ' + e.message); }
   };
 }
 const ESC_PAUSAVEL = ['emissor-cte-renasoft', 'cobrador-whatsapp', 'canhoteiro-whatsapp', 'cancelador-cte-renasoft'];
 async function escAbrirSala(k) {
   if (!ESC_F[k] && k !== 'portaria') return; S.escSala = k;
+  // números da sala: na primeira vez espera chegar; depois abre na hora com o que tem e renova por trás se já passou de 1 minuto
+  if (!S.escSalas) { try { await escSalasCarregar(); } catch (e) { /* abre a sala mesmo sem os números */ } }
+  else if (Date.now() - (S.escSalasEm || 0) > 60000) escSalasCarregar().then(() => { if (S.escSala === k && S.escT && S.view === 'escritorio' && $('#esc')) desenharEscritorio(S.escT); }).catch(() => {});
   if (k === 'usuarios' && !S.escParcNomes) { try { S.escParcNomes = Object.fromEntries((await q(sb.from('parceiros').select('id,regiao'))).map(p => [p.id, p.regiao])); } catch (e) { S.escParcNomes = {}; } }
   if (k === 'banco' && !S.mem) { try { S.mem = await q(sb.rpc('uso_banco')); } catch (e) { /* sem espaço */ } }
-  if (S.escT) desenharEscritorio(S.escT);
+  if (S.escT && S.escSala === k && $('#esc')) desenharEscritorio(S.escT);
 }
 function escFecharSala() { S.escSala = null; if (S.escT) desenharEscritorio(S.escT); }
 const ESC_PESSOA = (cor, nome, sub, x, y, extra = '') => `<div style="position:absolute;left:${x}px;top:${y}px;width:150px;margin-left:-75px;display:flex;flex-direction:column;align-items:center;text-align:center">
