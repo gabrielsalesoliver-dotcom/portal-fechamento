@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-0930';
+const VERSAO = '2026.12.22-0935';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5697,7 +5697,7 @@ function vTvRobos() {
   mostrar();
 }
 // ================= Números dos robôs: o que os robôs do PC já entregaram desde que começaram =================
-const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', 'analista-melhorias': 'Analista de melhorias', agenda: 'Agenda' };
+const ROBO_NOMES = { 'emissor-cte-renasoft': 'Emissor de CT-e', 'cancelador-cte-renasoft': 'Cancelador de CT-e', 'canhoteiro-whatsapp': 'Caçador de canhotos', 'cobrador-whatsapp': 'Cobrador de canhotos', 'pacote-transcricao': 'Pacote de transcrição', 'coletas-umov': 'Inclusão de coletas no uMov', 'pagamento-combag-logim': 'Pagamento Combag', 'vigia-seguranca': 'Vigia de segurança', 'ronda-nf-parceiros': 'Ronda de NFs', 'cobranca-fechamento': 'Cobrança de base e NF', 'relatorio-robos': 'Relatório semanal', 'analista-melhorias': 'Analista de melhorias', 'gerente-robos': 'Gerente dos robôs', agenda: 'Agenda' };
 const RN_CSS = `
 .rn-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .rn-tile{position:relative;overflow:hidden;border-radius:16px;padding:18px 18px 16px;background:var(--surface);border:1px solid var(--rule);display:flex;flex-direction:column;gap:6px;min-width:0}
