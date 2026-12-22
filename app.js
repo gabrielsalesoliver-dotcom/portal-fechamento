@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1140';
+const VERSAO = '2026.12.22-1427';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -6531,7 +6531,7 @@ function escSalaPalco(k, robos, est) {
     const C = ((T.robos || []).find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos || {};
     const CB = ((T.robos || []).find(r => r.jobname === 'cobrador-whatsapp') || {}).cobranca || {};
     const W = SD.whatsapp || {}, P = S.canhPan || {}, A = P.aberto || null, PF = C.por_fatura || [], espN = +W.esperando_n || 0;
-    K = [kpi('Frete liberado hoje', R$(C.valor_hoje), `${N(C.hoje_subidos)} canhoto(s) subido(s) hoje<br>no mês ${R$(W.valor_mes)}`, '#25D366'),
+    K = [kpi('Frete liberado hoje', R$(C.valor_hoje), `${N(C.hoje_subidos)} canhoto(s) subido(s) hoje<br>total ${R$(W.valor_total ?? W.valor_mes)}`, '#25D366'),
       kpi('Falta canhoto na Massei', A ? R$(A.sem_v) : '—', A ? `${N(A.sem_n)} NFs em aberto sem canhoto<br>Portal de Cotações às ${hora(P.atualizado_em)}` : 'sem leitura do Portal de Cotações', '#FF9640'),
       kpi('Achados esperando subir', N(espN), espN ? `${R$(W.esperando_valor)} parados<br>o Gerente sobe na próxima passada` : pend.length ? 'há pendência aberta<br>veja o aviso abaixo' : 'nada parado', espN || pend.length ? '#F2B544' : '#4CD98A', espN > 0)];
     const sit = A ? painel('Em aberto na Massei', `${N(A.n)} NFs · ${R$(A.frete)} a faturar`,
