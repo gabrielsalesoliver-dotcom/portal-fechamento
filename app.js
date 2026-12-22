@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1445';
+const VERSAO = '2026.12.22-1800';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -270,15 +270,111 @@ async function carregarBase() {
 }
 
 // ---------- casca ----------
-const MENU = [
-  ['Visão geral', [['pendencias', 'Pendências e cobrança'], ['painel', 'Painel do mês']]],
-  ['Base do mês', [['umov', 'Base do Umov (API)'], ['carteira', 'Inclusão e cancelamento'], ['pontos', 'Carteira de pontos'], ['competencias', 'Liberar competência']]],
-  ['Parceiros', [['cadastro', 'Parceiros e rotas'], ['conferencia', 'Conferência e aprovação'], ['adiantamentos', 'Adiantamentos e antecipações'], ['notas', 'Notas fiscais'], ['verparceiro', 'Portal do parceiro (GSM)']]],
-  ['Financeiro', [['pacote', 'Pacote e pagamento']]],
-  ['Acompanhamento', [['operacao', 'Operação ao vivo (Umov)'], ['diretoria', 'Diretoria e financeiro'], ['historico', 'Histórico por cliente']]],
-  ['Configurações', [['robos', 'Robôs (escritório, números e torre)'], ['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
+// Menu em 7 seções; as telas de cada seção viram abas no topo do conteúdo
+const SECOES = [
+  ['hoje', 'Hoje', [['hoje', 'Hoje']]],
+  ['fechamento', 'Fechamento', [['pendencias', 'Pendências e cobrança'], ['painel', 'Painel do mês'], ['conferencia', 'Conferência e aprovação'], ['notas', 'Notas fiscais'], ['competencias', 'Liberar competência']]],
+  ['financeiro', 'Financeiro', [['pacote', 'Pacote e pagamento'], ['adiantamentos', 'Adiantamentos e antecipações'], ['diretoria', 'Diretoria e financeiro']]],
+  ['operacao', 'Operação', [['operacao', 'Ao vivo (Umov)'], ['umov', 'Base do Umov (API)'], ['carteira', 'Inclusão e cancelamento'], ['pontos', 'Carteira de pontos'], ['historico', 'Histórico por cliente']]],
+  ['robos', 'Robôs', [['escritorio', 'Escritório ao vivo'], ['robonum', 'Números'], ['torre', 'Torre de controle']]],
+  ['parceiros', 'Parceiros', [['cadastro', 'Parceiros e rotas'], ['verparceiro', 'Portal do parceiro (GSM)']]],
+  ['ajustes', 'Ajustes', [['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
 ];
-const VIEWS = { robos: () => { location.replace('#' + robosAbaAtual()); }, torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
+const MENU = SECOES.map(([, g, itens]) => [g, itens]);
+const VIEWS = { hoje: () => vHoje(), robos: () => { location.replace('#' + robosAbaAtual()); }, torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
+
+// ================= Hoje: o que precisa de decisão agora =================
+async function vHoje() {
+  const m = $('#main');
+  const dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+  m.innerHTML = `<div class="topo"><div><h1>Hoje</h1><p>O que precisa de decisão agora, com prazo e valor. Cada linha abre a tela onde se resolve.</p></div><span class="hj-quando">${esc(dia)} · <button type="button" class="btn sec peq" id="hj-atualizar">Atualizar</button></span></div><div id="hj"><p class="nota">Lendo o dia…</p></div>`;
+  $('#hj-atualizar').onclick = () => { S.hojeD = null; atualizarBadges(true); vHoje(); };
+  const idsAb = S.comps.filter(c => c.status === 'aberta').map(c => c.id);
+  const ok = p => Promise.resolve(p).catch(() => null);
+  const [T, D, PAN, divs, fech, lotes, mem] = await Promise.all([
+    ok(torreRobos(60000)), ok(q(sb.rpc('escritorio_dia'))), ok(q(sb.rpc('canhoto_panorama'))),
+    ok(todas(() => sb.from('divergencias').select('competencia_id,valor,criado_em').eq('situacao', 'em_analise').order('id'))),
+    idsAb.length ? ok(q(sb.from('fechamento_parceiro').select('competencia_id,valor_final,valor_aprovado,a_pagar,pago_em,lote_id').in('competencia_id', idsAb))) : [],
+    ok(q(sb.from('lotes_financeiro').select('id,rotulo,total,status,data_pagamento').in('status', ['gerado', 'enviado']).order('data_pagamento'))),
+    S.mem ? S.mem : ok(q(sb.rpc('uso_banco'))),
+  ]);
+  // lote aberto: o que ainda falta pagar dentro dele (o status do lote pode ficar para trás)
+  const idsL = (lotes || []).map(l => l.id); let dentro = {};
+  if (idsL.length) { const [fl, al] = await Promise.all([ok(q(sb.from('fechamento_parceiro').select('lote_id,pago_em').in('lote_id', idsL))), ok(q(sb.from('adiantamentos').select('lote_id,status').in('lote_id', idsL)))]);
+    (fl || []).forEach(x => { const d = dentro[x.lote_id] || (dentro[x.lote_id] = { n: 0, ab: 0 }); d.n++; if (!x.pago_em) d.ab++; });
+    (al || []).forEach(x => { const d = dentro[x.lote_id] || (dentro[x.lote_id] = { n: 0, ab: 0 }); d.n++; if (x.status !== 'pago') d.ab++; }); }
+  if (mem && !S.mem) { S.mem = mem; S.memEm = Date.now(); }
+  S.hojeD = { T, D, PAN, divs, fech, lotes, dentro, mem, em: new Date() };
+  hojeDesenhar();
+}
+function hojeDesenhar() {
+  const box = $('#hj'), H = S.hojeD; if (!box || !H || S.view !== 'hoje') return;
+  const { T, D, PAN, divs, fech, lotes, dentro, mem } = H, b = S.badges || {}, itens = [];
+  const add = (tom, tag, texto, valor, href, comp) => itens.push({ tom, tag, texto, valor, href, comp });
+  const dm = iso => { const [, mo, d] = String(iso).slice(0, 10).split('-'); return `${d}/${mo}`; };
+  const dmT = iso => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const curto = (t, n = 190) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+  const hojeIso = isoDia(new Date());
+  // robôs
+  const robos = (T && T.robos) || [];
+  const nomeR = j => String((robos.find(r => r.jobname === j) || {}).titulo || j || 'Robô').replace(/^Robô\s+/i, '');
+  let Q = { voce: [], ger: [] };
+  if (T && D) { S.escDia = D; try { Q = escQuadroDados(robos); } catch (e) { /* o quadro é só leitura */ } }
+  Q.voce.forEach(p => add('alerta', 'desde ' + dmT(p.desde), `<b>${esc(nomeR(p.robo))}:</b> ${esc(curto(p.texto))}`, null, '#escritorio'));
+  const st = robos.map(r => statusRobo(r)[0]);
+  const ruins = robos.filter((r, i) => ['falha', 'atrasado'].includes(st[i]));
+  if (ruins.length) add('erro', 'robôs', `<b>${ruins.length} robô(s) com falha ou sem rodar no prazo:</b> ${esc(ruins.slice(0, 4).map(r => nomeR(r.jobname)).join(', '))}${ruins.length > 4 ? '…' : ''}`, null, '#torre');
+  // financeiro
+  (lotes || []).forEach(l => { const d = dentro[l.id], quitado = d && d.n > 0 && !d.ab;
+    const dias = l.data_pagamento ? Math.round((new Date(l.data_pagamento + 'T12:00:00') - new Date(hojeIso + 'T12:00:00')) / 864e5) : null;
+    if (quitado) return add('neutro', 'lote ' + (l.data_pagamento ? dm(l.data_pagamento) : ''), `<b>${esc(l.rotulo || 'Lote')}:</b> tudo dentro dele já consta como pago; falta marcar o lote como pago`, l.total, '#pacote');
+    add(dias != null && dias < 0 ? 'erro' : dias != null && dias <= 3 ? 'alerta' : 'neutro', dias == null ? 'lote' : (dias < 0 ? 'venceu ' : 'vence ') + dm(l.data_pagamento),
+      `<b>${esc(l.rotulo || 'Lote')}:</b> ${l.status === 'gerado' ? 'lote gerado e ainda não enviado ao financeiro' : 'enviado ao financeiro, aguardando pagamento'}`, l.total, '#pacote'); });
+  const porComp = {}; (fech || []).forEach(f => { const x = porComp[f.competencia_id] || (porComp[f.competencia_id] = { n: 0, pagos: 0, vp: 0, ab: 0, va: 0 }); x.n++;
+    if (f.pago_em) { x.pagos++; x.vp += +f.valor_final || 0; } else if (f.valor_aprovado != null) { x.ab++; x.va += +(f.a_pagar ?? f.valor_final) || 0; } });
+  Object.entries(porComp).forEach(([id, x]) => { const c = S.comps.find(k => k.id === id); if (!c || !x.pagos || !x.ab) return;
+    add('alerta', nomeMes(c.mes).split('/')[0].toLowerCase(), `<b>${x.ab} fechamento(s) aprovado(s) de ${nomeMes(c.mes)}</b> ainda sem pagamento registrado`, x.va, '#pendencias', id); });
+  // fechamento do mês (mesmos contadores do menu)
+  const mesB = S.badgesMes ? S.badgesMes.split('/')[0].toLowerCase() : 'mês';
+  [['conferencia', 'alerta', 'envio(s) de parceiro aguardando a GSM conferir'], ['notas', 'alerta', 'NF(s) a conferir'], ['adiantamentos', 'alerta', 'pedido(s) de adiantamento ou antecipação aguardando decisão'],
+    ['pacote', 'alerta', 'parceiro(s) com NF conferida, prontos para montar lote'], ['pendencias', 'neutro', 'parceiro(s) para cobrar (base, resposta ou NF)']]
+    .forEach(([k, tom, t]) => { if (b[k]) add(tom, mesB, `<b>${b[k]}</b> ${t}`, null, '#' + k); });
+  if (b.operacao) add('neutro', '7 dias', `<b>${b.operacao}</b> atendimento(s) do Umov fora do previsto a revisar`, null, '#operacao');
+  // canhotos da Massei e divergências antigas
+  const A = PAN && PAN.aberto;
+  if (A && +A.sem_n) add('alerta', 'Massei', `<b>${fmtN(+A.sem_n)} notas da Massei</b> em aberto sem canhoto`, A.sem_v, '#escritorio');
+  if (divs && divs.length) { const v = divs.reduce((t, d) => t + (+d.valor || 0), 0), desde = divs.reduce((t, d) => !t || d.criado_em < t ? d.criado_em : t, null);
+    const pagas = new Set(S.comps.filter(c => c.status === 'fechada' || (porComp[c.id] && porComp[c.id].pagos)).map(c => c.id)), nP = divs.filter(d => pagas.has(d.competencia_id)).length;
+    add(nP ? 'alerta' : 'neutro', 'desde ' + dmT(desde), `<b>${fmtN(divs.length)} divergências em análise</b>${nP ? `, ${fmtN(nP)} delas de meses que já tiveram pagamento` : ''}`, v, '#conferencia'); }
+  if (mem && memNivel(mem) !== 'ok') add(memNivel(mem) === 'critico' ? 'erro' : 'alerta', 'banco', `<b>Banco de dados em ${Math.round(100 * mem.db_bytes / mem.db_limite)}% do limite</b>${mem.dias_ate_limite_db != null ? `: no ritmo atual enche em cerca de ${mem.dias_ate_limite_db} dias` : ''}`, null, '#torre');
+  const ORD = { erro: 0, alerta: 1, neutro: 2 }; itens.sort((x, y) => ORD[x.tom] - ORD[y.tom]);
+  const urg = itens.filter(x => x.tom !== 'neutro'), acomp = itens.filter(x => x.tom === 'neutro');
+  S.hojeN = urg.length;
+  // números do dia
+  const C = ((robos.find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos) || {};
+  const cAb = S.comps.filter(c => porComp[c.id]).sort((x, y) => y.mes.localeCompare(x.mes))[0], F = cAb ? porComp[cAb.id] : null;
+  const nSt = k => st.filter(x => x === k).length, bem = st.filter(x => ['ok', 'rodando', 'concluido', 'aguardando'].includes(x)).length;
+  const atenc = [[nSt('falha'), 'com falha'], [nSt('atrasado'), 'atrasado(s)'], [nSt('interrompido'), 'interrompido(s)'], [nSt('pausado'), 'desligado(s)']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
+  const kpi = (rot, num, sub, cls, href) => `<a class="hj-kpi ${cls || ''}" href="${href}"><small>${rot}</small><b>${num}</b><span>${sub}</span></a>`;
+  const kpis = [
+    kpi('Canhotos subidos hoje', C.hoje_subidos != null ? fmtN(+C.hoje_subidos) : '—', C.valor_hoje != null ? BRL(C.valor_hoje) + ' de frete liberado' : 'sem leitura do robô', +C.hoje_subidos ? 'bom' : '', '#escritorio'),
+    kpi(F ? 'Pagos em ' + nomeMes(cAb.mes).split('/')[0].toLowerCase() : 'Fechamento', F ? `${F.pagos} de ${F.n}` : '—', F ? BRL(F.vp) + ' pagos' : 'nenhum fechamento em competência aberta', F && F.pagos === F.n ? 'bom' : '', '#painel'),
+    kpi('Robôs funcionando', robos.length ? `${bem} de ${robos.length}` : '—', robos.length ? (atenc || 'todos em dia') : 'sem leitura da torre', ruins.length ? 'ruim' : atenc ? '' : 'bom', '#torre'),
+    kpi('Banco de dados', mem ? Math.round(100 * mem.db_bytes / mem.db_limite) + '%' : '—', mem ? `${MB(mem.db_bytes)} de ${MB(mem.db_limite)}${mem.dias_ate_limite_db != null ? ` · enche em ~${mem.dias_ate_limite_db} dias` : ''}` : 'sem leitura', mem && memNivel(mem) !== 'ok' ? 'ruim' : '', '#torre'),
+  ].join('');
+  const linha = x => `<a class="hj-item ${x.tom}" href="${x.href}"${x.comp ? ` data-comp="${x.comp}"` : ''}><span class="hj-tag">${esc(x.tag)}</span><span class="hj-txt">${x.texto}</span>${x.valor != null ? `<span class="hj-val num">${BRL(x.valor)}</span>` : ''}<span class="hj-ir" aria-hidden="true">›</span></a>`;
+  box.innerHTML = `
+    <section class="hj-sec"><h2>Precisa de você <span class="hj-cont">${urg.length}</span></h2>
+      ${urg.length ? `<div class="hj-lista">${urg.map(linha).join('')}</div>` : '<p class="msg ok">Nada esperando você agora.</p>'}</section>
+    <section class="hj-kpis">${kpis}</section>
+    ${acomp.length ? `<section class="hj-sec"><h2>Para acompanhar <span class="hj-cont">${acomp.length}</span></h2><div class="hj-lista">${acomp.map(linha).join('')}</div></section>` : ''}
+    ${Q.ger.length ? `<section class="hj-sec"><h2>Com o Gerente dos robôs <span class="hj-cont">${Q.ger.length}</span></h2><p class="nota" style="margin:-6px 0 0">Pendências que o Gerente está tratando sozinho. Só sobem para a lista acima se ele precisar de você.</p>
+      <div class="hj-lista">${Q.ger.slice(0, 6).map(p => `<a class="hj-item neutro" href="#escritorio"><span class="hj-tag">${esc(dmT(p.desde))}</span><span class="hj-txt"><b>${esc(nomeR(p.robo))}${p.n > 1 ? ` ×${p.n}` : ''}:</b> ${esc(curto(p.texto, 230))}${p.nota ? `<br><span class="nota">Gerente: ${esc(curto(p.nota, 200))}</span>` : ''}</span><span class="hj-ir" aria-hidden="true">›</span></a>`).join('')}</div>
+      ${Q.ger.length > 6 ? `<p class="nota">e mais ${Q.ger.length - 6} no Escritório dos robôs.</p>` : ''}</section>` : ''}
+    <p class="nota">Lido às ${H.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Valores de canhoto vêm do Portal de Cotações; os de fechamento, do mês aberto mais recente.</p>`;
+  box.querySelectorAll('[data-comp]').forEach(a => a.onclick = () => { S.compId = a.dataset.comp; });
+  S.hojeLock = true; desenharBadges(); S.hojeLock = false;
+}
 
 // Admin vê exatamente a tela do parceiro escolhido, só para consulta
 // ================= Pendências e cobrança =================
@@ -404,7 +500,7 @@ async function vPendencias() {
       <div class="linha"><button class="btn sec peq" id="pd-mail">Copiar e-mails da lista</button><button class="btn sec peq" id="pd-xls">Baixar Excel</button></div></div>
       <div class="tabela"><table><thead><tr><th>Parceiro</th><th>Etapa</th><th class="n">Há quantos dias</th><th class="n">Valor</th><th>Contato</th><th></th></tr></thead><tbody>
       ${vis.map((x, i) => { const cls = x.k === 'sem_envio' && x.mv ? (x.g === 'gsm' ? '' : 'alerta') : ETAPAS_PEND[x.k][2]; const t = x.t; const mm = msg(x);
-        return `<tr><td><b>${esc(x.p.regiao)}</b>${pillQ(x.p)}<br><span style="font-size:12px;color:var(--muted)">${esc(x.p.nome || '')} · ${esc(diaDe(x.p))}</span></td><td><span class="pill ${cls}">${esc(t)}</span>${x.atr ? ' <span class="pill marca">Prazo vencido</span>' : ''}${x.mv ? `<br><span class="nota" title="${esc(x.mv.observacao || '')}">${x.k === 'sem_envio' ? 'desde' : 'Últ. movimentação: ' + esc(x.mv.status) + ' ·'} ${fmtD(x.mv.criado_em.slice(0, 10))}${x.mv.observacao ? ' · ' + esc(x.mv.observacao.slice(0, 60)) : ''}</span>` : ''}</td>
+        return `<tr><td><b>${esc(x.p.regiao)}</b>${pillQ(x.p)}<br><span style="font-size:13px;color:var(--muted)">${esc(x.p.nome || '')} · ${esc(diaDe(x.p))}</span></td><td><span class="pill ${cls}">${esc(t)}</span>${x.atr ? ' <span class="pill marca">Prazo vencido</span>' : ''}${x.mv ? `<br><span class="nota" title="${esc(x.mv.observacao || '')}">${x.k === 'sem_envio' ? 'desde' : 'Últ. movimentação: ' + esc(x.mv.status) + ' ·'} ${fmtD(x.mv.criado_em.slice(0, 10))}${x.mv.observacao ? ' · ' + esc(x.mv.observacao.slice(0, 60)) : ''}</span>` : ''}</td>
         <td class="n" style="color:${(x.d ?? 0) > 5 && ETAPAS_PEND[x.k][1] === 'parceiro' ? 'var(--brand-deep)' : 'inherit'}">${x.d == null ? '—' : x.d}</td><td class="n">${x.valor != null ? BRL2(x.valor) : '—'}</td>
         <td style="font-size:13px">${x.p.email_contato ? `<a href="mailto:${esc(x.p.email_contato)}?subject=${encodeURIComponent('Fechamento ' + nomeMes(c.mes) + ' · GSM')}&body=${encodeURIComponent(mm)}">${esc(x.p.email_contato)}</a>` : '<span class="nota">sem e-mail no cadastro</span>'}</td>
         <td style="white-space:nowrap"><button class="btn sec peq" data-mov="${i}" title="Registrar o que foi feito (ex.: enviado para conferência do parceiro)">Movimentar</button> ${mm ? `<button class="btn sec peq" data-cp="${i}">Copiar mensagem</button> ` : ''}<button class="btn sec peq" data-ab="${i}">Abrir</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="nota">Ninguém nesta situação.</td></tr>'}
@@ -559,7 +655,7 @@ async function vVerParceiro() {
 }
 
 function rotear() {
-  const v = (location.hash || '#pendencias').slice(1);
+  const v = (location.hash || '#hoje').slice(1);
   S.previa = false; pararTv(); if (!/^(escritorio|tvesc)$/.test(v)) S.escSala = null;
   S.tvGeral = v === 'tvgeral';
   if (v === 'tv') { S.view = 'tv'; return vTv(); }
@@ -568,26 +664,31 @@ function rotear() {
   if (v === 'tvesc') { S.view = 'escritorio'; S.escTv = true; return vEscritorio(true); }
   if (v === 'tvrobos') { S.escTv = false; return vTvRobos(); }
   S.escTv = false;
-  S.view = VIEWS[v] ? v : 'pendencias';
+  S.view = VIEWS[v] ? v : 'hoje';
   casca();
   VIEWS[S.view]();
 }
 
 function casca() {
+  const achou = SECOES.find(x => x[2].some(v => v[0] === S.view)), sec = achou || SECOES[0];
+  S.secUlt = S.secUlt || {}; if (achou) S.secUlt[sec[0]] = S.view;
+  const destino = x => x[0] === 'robos' ? 'robos' : (S.secUlt[x[0]] || x[2][0][0]);
   app.innerHTML = `
-  <div class="sistema">
+  <div class="sistema adm">
     <aside class="menu">
-      <div class="m-barra"><img src="logo_escuro.png" alt="GSM Log"><b>${esc((MENU.flatMap(g => g[1]).find(x => x[0] === S.view) || (ROBOS_ABAS.some(a => a[0] === S.view) ? [0, 'Robôs'] : []))[1] || '')}</b>
+      <div class="m-barra"><img src="logo_escuro.png" alt="GSM Log"><b>${esc(sec[1])}</b>
         <button type="button" id="m-menu" aria-expanded="false" aria-label="Abrir o menu">☰ Menu <span class="badge" id="m-badge" hidden></span></button></div>
       <img src="logo_escuro.png" alt="GSM Log">
       <div class="tit"><small>Fechamento</small><strong>Administração</strong></div>
       <nav aria-label="Menu">
-        ${MENU.map(([g, itens]) => `<div class="grupo">${g}</div>` + itens.map(([id, nome]) =>
-          id ? `<a href="#${id}" class="${S.view === id || (id === 'robos' && ROBOS_ABAS.some(a => a[0] === S.view)) ? 'on' : ''}"><span>${nome}</span><span class="badge" data-badge="${id}" hidden></span></a>` : `<a class="off">${nome} <em>em construção</em></a>`).join('')).join('')}
+        ${SECOES.map(x => `<a href="#${destino(x)}" class="${x === sec ? 'on' : ''}"><span>${x[1]}</span><span class="badge" data-badge-sec="${x[0]}" hidden></span></a>`).join('')}
       </nav>
       <div class="rodape"><span>${esc(S.user.email)}<br><small style="opacity:.6">versão ${VERSAO}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap">${temaBtn()}<button id="sair">Sair</button></span></div>
     </aside>
-    <main id="main"></main>
+    <div class="conteudo">
+      ${sec[2].length > 1 && sec[0] !== 'robos' ? `<nav class="sec-abas" aria-label="Telas de ${esc(sec[1])}">${sec[2].map(([id, nome]) => `<a href="#${id}" class="${id === S.view ? 'on' : ''}"><span>${nome}</span><span class="badge" data-badge="${id}" hidden></span></a>`).join('')}</nav>` : ''}
+      <main id="main"></main>
+    </div>
   </div>`;
   $('#sair').onclick = sair;
   $('#m-menu').onclick = () => { const sis = app.querySelector('.sistema'); const ab = sis.classList.toggle('menu-aberto'); $('#m-menu').setAttribute('aria-expanded', ab); $('#m-menu').firstChild.textContent = ab ? '✕ Fechar ' : '☰ Menu '; };
@@ -598,6 +699,10 @@ function casca() {
 const BADGE_TIT = { pendencias: 'parceiros para cobrar', conferencia: 'envios aguardando a GSM', adiantamentos: 'pedidos aguardando decisão', notas: 'NF(s) a conferir', pacote: 'parceiros prontos para montar lote', torre: 'robô(s) com falha ou atrasado', operacao: 'atendimento(s) fora do previsto a revisar (7 dias)' };
 function desenharBadges() {
   const b = S.badges || {}; const mb = document.getElementById('m-badge'); if (mb) { const t = Object.values(b).reduce((a, n) => a + (Number(n) || 0), 0); mb.hidden = !t; mb.textContent = t > 99 ? '99+' : t; }
+  document.querySelectorAll('[data-badge-sec]').forEach(el => { const k = el.dataset.badgeSec, sc = SECOES.find(x => x[0] === k);
+    const n = k === 'hoje' ? (S.hojeN || 0) : k === 'robos' ? (b.torre || 0) : sc ? sc[2].reduce((t, v) => t + (Number(b[v[0]]) || 0), 0) : 0;
+    el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = n ? (k === 'hoje' ? `${n} item(ns) esperando você` : k === 'robos' ? `${n} ${BADGE_TIT.torre}` : `${n} pendência(s) nesta seção${S.badgesMes ? ' · ' + S.badgesMes : ''}`) : ''; });
+  if (S.view === 'hoje' && !S.hojeLock && S.hojeD) hojeDesenhar();
   document.querySelectorAll('[data-badge]').forEach(el => { const n = b[el.dataset.badge] || (el.dataset.badge === 'robos' ? b.torre : 0) || 0;
     el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = n ? `${n} ${BADGE_TIT[el.dataset.badge] || ''}${S.badgesMes ? ' · ' + S.badgesMes : ''}` : ''; });
 }
@@ -968,7 +1073,7 @@ async function rotasSemParceiro(ativa) {
     <p class="sub" style="margin:0">Pontos que o Umov atendeu e não estão no cadastro. Escolha o parceiro para cadastrar, ou "Base própria GSM" para pontos da rota própria (não entram no pagamento de parceiros). Os demais dados vêm do Umov e podem ser completados na Carteira de pontos.</p>
     ${barra('m', pendM.filter(r => r.sug).length)}
     <div class="tabela" style="max-height:560px;overflow:auto"><table><thead><tr><th></th><th>Código</th><th>Cliente no Umov</th><th>Cidade</th><th>Rota no Umov</th><th class="n">Atend.</th><th>Parceiro</th></tr></thead><tbody>
-    ${pendM.map((r, i) => `<tr data-mrow="${i}" data-txt="${esc(norm(`${r.cliente} ${esc(r.cidade)} ${r.rotas} ${r.cod_int}`))}"><td><input type="checkbox" class="mck" value="${i}" ${r.sug ? 'checked' : ''} ${r.cod_int ? '' : 'disabled'}></td><td class="num">${esc(r.cod_int || '(sem código)')}</td><td style="font-size:13px">${esc(r.cliente || '')}</td><td style="font-size:13px">${esc(r.cidade || '')}</td><td style="font-size:12px;color:var(--muted)">${esc(r.rotas || '')}</td><td class="n">${fmtN(r.atendimentos)}</td>
+    ${pendM.map((r, i) => `<tr data-mrow="${i}" data-txt="${esc(norm(`${r.cliente} ${esc(r.cidade)} ${r.rotas} ${r.cod_int}`))}"><td><input type="checkbox" class="mck" value="${i}" ${r.sug ? 'checked' : ''} ${r.cod_int ? '' : 'disabled'}></td><td class="num">${esc(r.cod_int || '(sem código)')}</td><td style="font-size:13px">${esc(r.cliente || '')}</td><td style="font-size:13px">${esc(r.cidade || '')}</td><td style="font-size:13px;color:var(--muted)">${esc(r.rotas || '')}</td><td class="n">${fmtN(r.atendimentos)}</td>
       <td><select class="peq" id="selm${i}" ${r.cod_int ? '' : 'disabled'}><option value="">Escolha…</option><option value="__bp" ${r.sug?.v === '__bp' ? 'selected' : ''}>Base própria GSM (rota própria)</option>${S.parceiros.filter(p => p.ativo).map(p => `<option value="${p.id}" ${r.sug?.v === p.id ? 'selected' : ''}>${esc(p.codigo + ' · ' + p.regiao + ' · ' + p.nome)}</option>`).join('')}</select>${r.sug ? `<br><span class="nota">sugestão ${r.sug.fonte}: ${r.sug.v === '__bp' ? 'base própria' : esc(nomeP(r.sug.v))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
     ${(() => { const rc = {}; pendM.forEach(r => (r.rotas || '').split(', ').filter(Boolean).forEach(x => rc[x] = (rc[x] || 0) + r.atendimentos));
       const lst = Object.entries(rc).sort((a, b) => b[1] - a[1]).slice(0, 30);
@@ -1492,7 +1597,7 @@ async function vAcessos() {
     <div class="tabela"><table id="actab"><thead><tr><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Situação</th><th>Convite gerado</th><th>Último acesso</th><th></th></tr></thead><tbody>
     ${vis.map(l => { const [rot, cls] = ST_AC[l.situacao] || [l.situacao, '']; const eu = l.user_id === S.user.id;
       return `<tr data-row="${l.user_id || esc(l.email)}"><td><b>${esc(l.email)}</b>${eu ? ' <span class="pill">você</span>' : ''}</td><td>${esc(l.nome || '')}</td>
-      <td>${esc(PAPEIS[l.papel] || l.papel)}${l.parceiro_id ? `<br><span style="font-size:12px;color:var(--muted)">${esc(pNome(l.parceiro_id))}</span>` : ''}</td>
+      <td>${esc(PAPEIS[l.papel] || l.papel)}${l.parceiro_id ? `<br><span style="font-size:13px;color:var(--muted)">${esc(pNome(l.parceiro_id))}</span>` : ''}</td>
       <td><span class="pill ${cls}">${rot}</span>${l.tentativas ? ` <span class="nota">${l.tentativas} tentativa(s) errada(s)</span>` : ''}</td>
       <td style="font-size:13px;white-space:nowrap">${l.convite_em ? `${fmtDH(l.convite_em)}${l.situacao === 'convite' ? `<br><span class="nota">${diasDesde(l.convite_em)}</span>` : l.convite_usado_em ? `<br><span class="nota">usado ${fmtDH(l.convite_usado_em)}</span>` : ''}` : '—'}</td>
       <td style="font-size:13px">${l.ultimo_acesso ? fmtDH(l.ultimo_acesso) : '—'}</td>
@@ -1508,7 +1613,7 @@ async function vAcessos() {
       <button class="btn" id="int-gerar">Gerar código</button>
     </div><div id="int-cod"></div>
     ${semAcesso.length ? `<details><summary style="cursor:pointer;font-size:14px">Parceiros ativos sem login (${semAcesso.length})</summary>
-      <div class="tabela"><table><tbody>${semAcesso.map(p => `<tr><td>${esc(p.regiao)}<br><span style="font-size:12px;color:var(--muted)">${esc(p.codigo)} · ${esc(p.nome)}</span></td><td>${comConvite.has(p.id) ? '<span class="pill alerta">Convite pendente</span>' : '<span class="pill">Sem convite</span>'}</td>
+      <div class="tabela"><table><tbody>${semAcesso.map(p => `<tr><td>${esc(p.regiao)}<br><span style="font-size:13px;color:var(--muted)">${esc(p.codigo)} · ${esc(p.nome)}</span></td><td>${comConvite.has(p.id) ? '<span class="pill alerta">Convite pendente</span>' : '<span class="pill">Sem convite</span>'}</td>
         <td><input type="email" class="peq" id="em-${p.id}" value="${esc(p.email_contato || '')}" placeholder="e-mail do parceiro" style="width:100%"></td><td><button class="btn peq" data-p="${p.id}">Gerar código</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}
   </section>
   ${logs.length ? `<section class="bloco"><h2>Histórico de alterações</h2><div class="tabela"><table><tbody>${logs.map(g => `<tr><td style="font-size:13px;white-space:nowrap">${fmtDH(g.feito_em)}</td><td>${esc(g.alvo_email || '')}</td><td>${esc(g.acao)}</td><td style="font-size:13px;color:var(--muted)">${esc(g.detalhe || '')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
@@ -2103,7 +2208,7 @@ function fiscalHtml(p) {
   const tt = esc([p.antt_rntrc ? 'RNTRC ' + p.antt_rntrc : '', p.antt_pef === true ? 'Pagamento Eletrônico de Frete obrigatório (art. 5-A)' : p.antt_pef === false ? 'Sem obrigação de Pagamento Eletrônico de Frete' : '', p.antt_obs || ''].filter(Boolean).join(' · '));
   const antt = (ANTT_ST[p.antt] ? `<span class="pill ${ANTT_ST[p.antt][1]}" title="${tt}">${ANTT_ST[p.antt][2]}</span>` : '<span class="pill">ANTT ?</span>') + (p.antt_pef ? ' <span class="pill alerta" title="Pagamento Eletrônico de Frete obrigatório (art. 5-A da Lei 11.442/2007)">PEF</span>' : '');
   const sai = /EXCLUS[ÃA]O (DO SIMPLES )?PREVISTA/i.test(p.regime_obs || '') ? ` <span class="pill alerta" title="${esc(p.regime_obs)}">sai do ${p.regime_tributario === 'MEI' ? 'MEI' : 'Simples'} em 31/12/26</span>` : '';
-  const reg = (p.regime_tributario === 'Fora do Simples' ? `<span style="font-size:12px" title="${esc(p.regime_obs || '')}">Fora do Simples</span> <span class="pill alerta" title="${esc(p.regime_obs || '')}">confirmar Presumido/Real</span>` : p.regime_tributario ? `<span style="font-size:12px" title="${esc(p.regime_obs || '')}">${esc(p.regime_tributario)}</span>` : `<span class="nota" title="${esc(p.regime_obs || '')}">regime ?</span>`) + sai;
+  const reg = (p.regime_tributario === 'Fora do Simples' ? `<span style="font-size:13px" title="${esc(p.regime_obs || '')}">Fora do Simples</span> <span class="pill alerta" title="${esc(p.regime_obs || '')}">confirmar Presumido/Real</span>` : p.regime_tributario ? `<span style="font-size:13px" title="${esc(p.regime_obs || '')}">${esc(p.regime_tributario)}</span>` : `<span class="nota" title="${esc(p.regime_obs || '')}">regime ?</span>`) + sai;
   const mud = p.mudanca_regime ? `<br><span class="pill ${(ST_MUD[p.mudanca_status] || [])[1] || ''}" title="${esc((p.mudanca_solicitada_em ? 'Pedido em ' + fmtD(p.mudanca_solicitada_em) : '') + (p.mudanca_obs ? ' · ' + p.mudanca_obs : ''))}">→ ${esc(p.mudanca_regime)} · ${(ST_MUD[p.mudanca_status] || [p.mudanca_status])[0]}</span>` : '';
   return `${antt} ${reg}${mud}`;
 }
@@ -2180,11 +2285,11 @@ function cadParceiros(parcs, contr) {
     <div id="novobox"></div>
     <div class="tabela"><table id="cadtab"><thead><tr><th>Parceiro</th><th>Contato</th><th>Operação</th><th>Contrato</th><th>Fiscal · ANTT</th><th>Pagamento</th><th></th></tr></thead><tbody>
     ${vis.map(p => { const fx = fixoAtual(p.id); const zap = waLink(p.telefone); return `<tr data-id="${p.id}" style="${p.ativo === false ? 'opacity:.55' : ''}">
-      <td style="min-width:220px"><b>${esc(p.regiao)}</b> <span class="num" style="font-size:11px;color:var(--muted)">${esc(p.codigo)}</span><br><span style="font-size:12.5px">${esc(p.nome)}</span><br><span style="font-size:11.5px;color:var(--muted)">${esc(p.razao_social || '—')} · <span class="num">${esc(fmtCNPJ(p.cnpj) || 'sem CNPJ')}</span></span></td>
-      <td style="font-size:12.5px;min-width:170px">${p.telefone ? (zap ? `<a href="${zap}" target="_blank" rel="noopener" title="Abrir no WhatsApp">📱 ${esc(p.telefone)}</a>` : `📱 ${esc(p.telefone)}`) : '<span class="pill alerta">sem telefone</span>'}${p.email_contato ? `<br><span style="color:var(--muted)">✉ ${esc(p.email_contato)}</span>` : ''}</td>
-      <td style="font-size:12.5px;min-width:160px">${p.frequencia_retirada ? `🗓 ${esc(p.frequencia_retirada)}` : '<span class="pill">frequência?</span>'}<br>${p.capacidade ? `🚚 ${esc(p.capacidade)}` : '<span class="pill">capacidade?</span>'}</td>
-      <td style="font-size:12.5px;white-space:nowrap">${esc(p.tipo || '—')}<br><span style="color:var(--muted)">Fixo ${fx != null ? BRL2(fx) : '—'}</span><br><span style="color:var(--muted)">Kit ${p.ticket_kit != null ? BRL2(p.ticket_kit) : '<span class="pill alerta">definir</span>'}</span></td>
-      <td style="min-width:170px">${fiscalHtml(p)}</td><td style="font-size:12.5px">${esc(p.dia_pagamento || '—')}${pillQ(p)}</td>
+      <td style="min-width:220px"><b>${esc(p.regiao)}</b> <span class="num" style="font-size:13px;color:var(--muted)">${esc(p.codigo)}</span><br><span style="font-size:13px">${esc(p.nome)}</span><br><span style="font-size:13px;color:var(--muted)">${esc(p.razao_social || '—')} · <span class="num">${esc(fmtCNPJ(p.cnpj) || 'sem CNPJ')}</span></span></td>
+      <td style="font-size:13px;min-width:170px">${p.telefone ? (zap ? `<a href="${zap}" target="_blank" rel="noopener" title="Abrir no WhatsApp">📱 ${esc(p.telefone)}</a>` : `📱 ${esc(p.telefone)}`) : '<span class="pill alerta">sem telefone</span>'}${p.email_contato ? `<br><span style="color:var(--muted)">✉ ${esc(p.email_contato)}</span>` : ''}</td>
+      <td style="font-size:13px;min-width:160px">${p.frequencia_retirada ? `🗓 ${esc(p.frequencia_retirada)}` : '<span class="pill">frequência?</span>'}<br>${p.capacidade ? `🚚 ${esc(p.capacidade)}` : '<span class="pill">capacidade?</span>'}</td>
+      <td style="font-size:13px;white-space:nowrap">${esc(p.tipo || '—')}<br><span style="color:var(--muted)">Fixo ${fx != null ? BRL2(fx) : '—'}</span><br><span style="color:var(--muted)">Kit ${p.ticket_kit != null ? BRL2(p.ticket_kit) : '<span class="pill alerta">definir</span>'}</span></td>
+      <td style="min-width:170px">${fiscalHtml(p)}</td><td style="font-size:13px">${esc(p.dia_pagamento || '—')}${pillQ(p)}</td>
       <td style="white-space:nowrap"><button class="btn sec peq" data-alt="${p.id}">Alterar</button> ${p.ativo === false ? `<button class="btn peq" data-at="${p.id}" data-v="1">Reativar</button>` : `<button class="btn sec peq" data-at="${p.id}" data-v="0">Inativar</button>`}</td></tr>`; }).join('') || '<tr><td colspan="7" class="nota">Nada encontrado.</td></tr>'}
     </tbody></table></div></section>`;
   box.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { S.cadSit = b.dataset.cs; cadParceiros(parcs, contr); });
@@ -2365,7 +2470,7 @@ async function vAdiantamentos() {
     ${antecs.length ? `<section class="bloco"><h2>Antecipações do fechamento</h2><p class="sub">Parceiros com o mês aprovado que pediram para receber antes. Ao liberar, a NF passa a ser pelo valor com o desconto e o parceiro entra no grupo "Antecipação" do Pacote do financeiro.</p>
       <div class="tabela"><table id="antab"><thead><tr><th>Parceiro</th><th>Pedido</th><th class="n">A receber sem desconto</th><th class="n">Desconto</th><th class="n">NF / pagamento</th><th>Situação</th><th></th></tr></thead><tbody>
       ${antecs.map(f => { const p = pm[f.parceiro_id] || {}; const base = Number(f.valor_aprovado) - Number(f.adiantado || 0); const [r, k] = ST_ANT[f.antec_status] || [f.antec_status, ''];
-        return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')} · ${esc(p.dia_pagamento || 'sem dia')}</span></td><td style="font-size:13px">${f.antec_solicitada_em ? fmtDH(f.antec_solicitada_em) : '—'}${f.antec_obs ? `<br><span class="nota">${esc(f.antec_obs)}</span>` : ''}</td>
+        return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:13px;color:var(--muted)">${esc(p.nome || '')} · ${esc(p.dia_pagamento || 'sem dia')}</span></td><td style="font-size:13px">${f.antec_solicitada_em ? fmtDH(f.antec_solicitada_em) : '—'}${f.antec_obs ? `<br><span class="nota">${esc(f.antec_obs)}</span>` : ''}</td>
           <td class="n">${BRL2(base)}</td><td class="n">${f.antec_status === 'liberada' ? `${BRL2(f.antec_desconto)}<br><span class="nota">${String(f.antec_taxa).replace('.', ',')}%</span>` : '—'}</td>
           <td class="n">${f.antec_status === 'liberada' ? `<b>${BRL2(f.a_pagar)}</b><br><span class="nota">pagar ${fmtD(f.antec_data)}</span>` : '—'}</td>
           <td><span class="pill ${k}">${r}</span>${f.antec_motivo ? `<div class="nota">${esc(f.antec_motivo)}</div>` : ''}</td>
@@ -2377,7 +2482,7 @@ async function vAdiantamentos() {
       .map(([k, n, qq]) => `<button class="btn ${S.adiFiltro === k ? '' : 'sec'} peq" data-af="${k}">${n} (${qq})</button>`).join('')}</div>
     <div class="tabela"><table id="aditab"><thead><tr><th>Parceiro</th><th>Pedido</th><th class="n">Solicitado</th><th class="n">Previsto do mês</th><th class="n">Já adiantado</th><th class="n">Liberado</th><th class="n">Desconto (save)</th><th>Situação</th><th>NF</th><th></th></tr></thead><tbody>
     ${vis.map(a => { const p = pm[a.parceiro_id] || {}; const [r, k] = ST_ADI[a.status] || [a.status, '']; const prv = pv[a.parceiro_id];
-      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')}</span></td><td style="font-size:13px">${fmtDH(a.solicitado_em)}${a.observacao ? `<br><span class="nota">${esc(a.observacao)}</span>` : ''}</td>
+      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:13px;color:var(--muted)">${esc(p.nome || '')}</span></td><td style="font-size:13px">${fmtDH(a.solicitado_em)}${a.observacao ? `<br><span class="nota">${esc(a.observacao)}</span>` : ''}</td>
         <td class="n">${a.valor_solicitado != null ? BRL2(a.valor_solicitado) : '—'}</td><td class="n">${prv ? BRL(prv) : '—'}</td><td class="n">${jaAd(a.parceiro_id) ? BRL(jaAd(a.parceiro_id)) : '—'}</td>
         <td class="n">${a.valor != null ? BRL2(a.valor) : '—'}${a.data_pagamento ? `<br><span class="nota">${a.pago_em ? 'pago ' + fmtD(a.pago_em) : 'pagar ' + fmtD(a.data_pagamento)}</span>` : ''}</td>
         <td class="n">${a.valor != null && Number(a.taxa_pct) ? `${BRL2(a.valor_desconto)}<br><span class="nota">${String(a.taxa_pct).replace('.', ',')}% · paga ${BRL2(a.valor_liquido)}</span>` : '—'}</td>
@@ -2627,7 +2732,7 @@ async function documentosFin(box, D, c, opt = {}) {
       r.innerHTML = '<div class="carregando">Buscando…</div>';
       try { const ls = await q(sb.rpc('buscar_nfs', { p_texto: t }));
         r.innerHTML = ls.length ? `<div class="tabela" style="max-height:560px;overflow:auto"><table><thead><tr><th>Competência</th><th>Praça</th><th>Documento</th><th>CNPJ emitente</th><th class="n">Valor</th><th>Emissão</th><th>Arquivos</th></tr></thead><tbody>
-          ${ls.map(x => `<tr><td>${nomeMes(x.mes)}</td><td><b>${esc(x.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(x.razao_social || '')}</span></td><td>${x.tipo === 'adiantamento' ? 'Adiantamento · ' : ''}NF ${esc(x.numero || 's/nº')}<br><span class="pill ${x.status === 'conferida' ? 'escuro' : x.status === 'recusada' ? 'alerta' : ''}" style="font-size:11px">${esc(x.status)}</span></td><td class="num">${esc(fmtCNPJ(x.cnpj_emitente) || '—')}</td><td class="n">${BRL2(x.valor)}</td><td>${fmtD(x.data_emissao)}</td>
+          ${ls.map(x => `<tr><td>${nomeMes(x.mes)}</td><td><b>${esc(x.regiao || '—')}</b><br><span style="font-size:13px;color:var(--muted)">${esc(x.razao_social || '')}</span></td><td>${x.tipo === 'adiantamento' ? 'Adiantamento · ' : ''}NF ${esc(x.numero || 's/nº')}<br><span class="pill ${x.status === 'conferida' ? 'escuro' : x.status === 'recusada' ? 'alerta' : ''}" style="font-size:13px">${esc(x.status)}</span></td><td class="num">${esc(fmtCNPJ(x.cnpj_emitente) || '—')}</td><td class="n">${BRL2(x.valor)}</td><td>${fmtD(x.data_emissao)}</td>
             <td>${x.arquivo_path ? chipArq(x.arquivo_path, tipoArq(x.arquivo_path)) : ''}${(x.anexos || []).map(a => chipArq(a.path, tipoArq(a.path, a.tipo))).join('')}</td></tr>`).join('')}</tbody></table></div><p class="nota">${ls.length} documento(s)${ls.length === 300 ? ' (mostrando os 300 mais recentes; refine a busca)' : ''}.</p>` : '<p class="nota">Nada encontrado.</p>';
         ligarArquivos(r); } catch (e) { r.innerHTML = `<div class="msg alerta">${esc(e.message)}</div>`; } };
     cx.querySelector('#docqb').onclick = busca; cx.querySelector('#docq').onkeydown = e => { if (e.key === 'Enter') busca(); }; if (D.docBusca) busca(); return;
@@ -2670,12 +2775,12 @@ async function documentosFin(box, D, c, opt = {}) {
       return `<section class="bloco"><div class="linha" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">Pagamento ${esc(d).replace(/^Dia /, "dia ")}${dataPagamento(d, c.mes) ? ' · ' + fmtD(dataPagamento(d, c.mes)) : ''}</h2><span class="nota">${ls.length} parceiro(s) · ${BRL2(ls.reduce((a, x) => a + (x.aprov || 0), 0))} aprovado · ${ls.filter(x => sit(x) === 'validado').length} validado(s)</span></div>
       <div class="tabela"><table><thead><tr><th>Parceiro</th><th>Documentos</th><th class="n">Aprovado</th><th class="n">NF</th><th>GSM</th><th>Financeiro</th></tr></thead><tbody>
       ${ls.map(x => { const st = sit(x); const [tS, cS] = SIT[st]; const g = x.r ? GSM[x.r.situacao] || [x.r.situacao, ''] : ['—', '']; const dif = x.aprov != null && x.ns.length && Math.abs(x.vNF - x.aprov) > 0.009;
-        return `<tr data-dp="${x.id}"><td><b>${esc(x.p.regiao || '—')}</b>${pillQ(x.p)}<br><span style="font-size:12px;color:var(--muted)">${esc(x.p.razao_social || x.p.nome || '')}<br><span class="num">${esc(fmtCNPJ(x.p.cnpj) || '')}</span></span></td>
-          <td style="min-width:220px">${x.ns.length ? x.ns.map(n => `<div style="margin-bottom:4px"><span style="font-size:12px;color:var(--muted)">${n.tipo === 'adiantamento' ? 'Adiantamento · ' : ''}NF ${esc(n.numero || 's/nº')}${n.status === 'recusada' ? ' <span class="pill alerta" style="font-size:11px">recusada</span>' : ''} · ${BRL2(n.valor)}${n.cnpj_emitente && x.p.cnpj && String(n.cnpj_emitente).replace(/\D/g, '') !== String(x.p.cnpj).replace(/\D/g, '') ? ' · <b style="color:var(--alert-ink2)">CNPJ diferente do cadastro</b>' : ''}</span><br>${n.arquivo_path ? chipArq(n.arquivo_path, tipoArq(n.arquivo_path)) : ''}${(n.anexos || []).map(a => chipArq(a.path, tipoArq(a.path, a.tipo))).join('')}</div>`).join('') : '<span class="nota">Nenhum documento enviado</span>'}</td>
-          <td class="n">${x.aprov != null ? BRL2(x.aprov) : '—'}${x.f?.pago_em ? `<br><span class="pill escuro" style="font-size:11px">Pago ${fmtD(x.f.pago_em)}</span>` : x.f?.lote_id && lm[x.f.lote_id] ? `<br><span class="pill" style="font-size:11px">${esc(lm[x.f.lote_id].rotulo || 'Lote')}</span>` : ''}</td>
-          <td class="n" style="${dif ? 'color:var(--alert-ink2);font-weight:600' : ''}">${x.ns.length ? BRL2(x.vNF) : '—'}${dif ? '<br><span style="font-size:11px">diferente do aprovado</span>' : ''}</td>
-          <td><span class="pill ${g[1]}" style="font-size:11px">${esc(g[0])}</span></td>
-          <td style="min-width:210px">${st === 'semnf' ? '<span class="nota">aguardando NF</span>' : `<span class="pill ${cS === 'eco' ? '' : cS}" style="font-size:11px;${cS === 'eco' ? 'background:var(--eco-bg);color:var(--eco)' : ''}">${tS}</span>${x.v ? `<br><span class="nota">${esc(x.v.por_nome || '')} · ${fmtDH(x.v.em)}</span>${x.v.obs ? `<br><span style="font-size:12px">${esc(x.v.obs)}</span>` : ''}` : ''}
+        return `<tr data-dp="${x.id}"><td><b>${esc(x.p.regiao || '—')}</b>${pillQ(x.p)}<br><span style="font-size:13px;color:var(--muted)">${esc(x.p.razao_social || x.p.nome || '')}<br><span class="num">${esc(fmtCNPJ(x.p.cnpj) || '')}</span></span></td>
+          <td style="min-width:220px">${x.ns.length ? x.ns.map(n => `<div style="margin-bottom:4px"><span style="font-size:13px;color:var(--muted)">${n.tipo === 'adiantamento' ? 'Adiantamento · ' : ''}NF ${esc(n.numero || 's/nº')}${n.status === 'recusada' ? ' <span class="pill alerta" style="font-size:13px">recusada</span>' : ''} · ${BRL2(n.valor)}${n.cnpj_emitente && x.p.cnpj && String(n.cnpj_emitente).replace(/\D/g, '') !== String(x.p.cnpj).replace(/\D/g, '') ? ' · <b style="color:var(--alert-ink2)">CNPJ diferente do cadastro</b>' : ''}</span><br>${n.arquivo_path ? chipArq(n.arquivo_path, tipoArq(n.arquivo_path)) : ''}${(n.anexos || []).map(a => chipArq(a.path, tipoArq(a.path, a.tipo))).join('')}</div>`).join('') : '<span class="nota">Nenhum documento enviado</span>'}</td>
+          <td class="n">${x.aprov != null ? BRL2(x.aprov) : '—'}${x.f?.pago_em ? `<br><span class="pill escuro" style="font-size:13px">Pago ${fmtD(x.f.pago_em)}</span>` : x.f?.lote_id && lm[x.f.lote_id] ? `<br><span class="pill" style="font-size:13px">${esc(lm[x.f.lote_id].rotulo || 'Lote')}</span>` : ''}</td>
+          <td class="n" style="${dif ? 'color:var(--alert-ink2);font-weight:600' : ''}">${x.ns.length ? BRL2(x.vNF) : '—'}${dif ? '<br><span style="font-size:13px">diferente do aprovado</span>' : ''}</td>
+          <td><span class="pill ${g[1]}" style="font-size:13px">${esc(g[0])}</span></td>
+          <td style="min-width:210px">${st === 'semnf' ? '<span class="nota">aguardando NF</span>' : `<span class="pill ${cS === 'eco' ? '' : cS}" style="font-size:13px;${cS === 'eco' ? 'background:var(--eco-bg);color:var(--eco)' : ''}">${tS}</span>${x.v ? `<br><span class="nota">${esc(x.v.por_nome || '')} · ${fmtDH(x.v.em)}</span>${x.v.obs ? `<br><span style="font-size:13px">${esc(x.v.obs)}</span>` : ''}` : ''}
             <div class="linha" style="gap:6px;margin-top:6px">${st !== 'validado' ? `<button class="btn sec peq" data-dv="${x.id}">Validar</button>` : ''}${st !== 'pendencia' ? `<button class="btn sec peq" data-dpe="${x.id}">Pendência</button>` : ''}${x.v ? `<button class="btn sec peq" data-dz="${x.id}" title="Voltar para falta validar">Desfazer</button>` : ''}</div><div data-dob="${x.id}"></div>`}</td></tr>`; }).join('')}
       </tbody></table></div></section>`; }).join('') || '<p class="nota">Nenhum parceiro neste filtro.</p>'}
     <p class="nota">Clique no documento para abrir (o link vale 10 minutos). "GSM" é a conferência da NF pela equipe de fechamento (valor e CNPJ). A pasta guarda todas as competências: use "Buscar em todas as NFs" para achar uma NF antiga por número, CNPJ, praça ou valor.</p>`;
@@ -2732,7 +2837,7 @@ async function compiladoNFs(box, lote) {
     const conta = () => docs.reduce((a, d) => a + (d.erro ? 0 : paginasDe(d.sel, d.pags).length), 0);
     box.innerHTML = `<div class="msg ${longos.length ? 'alerta' : 'ok'}" style="margin:0 0 10px">${docs.length} arquivo(s) de ${new Set(docs.map(d => d.p.id)).size} parceiros. <b>${longos.length} com mais de 2 páginas</b>${longos.length ? `: ${longos.map(d => `${esc(d.p.regiao || '—')} (${esc(d.rot)}, ${d.pags} pág.)`).join(' · ')}. Nesses, o compilado leva só a 1ª página; boletos vão inteiros.` : '.'} Ajuste a coluna "Imprimir" se precisar: "todas", "1", "1-2", "1,3" ou "0" para tirar.</div>
       <div class="tabela" style="max-height:480px;overflow:auto"><table><thead><tr><th>Parceiro</th><th>Documento</th><th class="n">Páginas</th><th>Imprimir</th></tr></thead><tbody>
-      ${docs.map((d, i) => `<tr style="${d.pags > 2 ? 'background:var(--hl-row)' : ''}"><td><b>${esc(d.p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(d.p.nome || '')}</span></td><td>${esc(d.rot)}${d.erro ? ` <span class="pill alerta">${d.erro}</span>` : ''}</td><td class="n">${d.pags ?? '—'}</td>
+      ${docs.map((d, i) => `<tr style="${d.pags > 2 ? 'background:var(--hl-row)' : ''}"><td><b>${esc(d.p.regiao || '—')}</b><br><span style="font-size:13px;color:var(--muted)">${esc(d.p.nome || '')}</span></td><td>${esc(d.rot)}${d.erro ? ` <span class="pill alerta">${d.erro}</span>` : ''}</td><td class="n">${d.pags ?? '—'}</td>
         <td><input class="peq" data-cpg="${i}" value="${esc(d.sel)}" style="width:90px" ${d.erro ? 'disabled' : ''}></td></tr>`).join('')}</tbody></table></div>
       <div class="linha" style="margin-top:10px;align-items:center"><button class="btn peq" id="cp-gerar">Gerar PDF para impressão</button><span class="nota" id="cp-tot">${conta()} página(s) no total</span></div>`;
     box.querySelectorAll('[data-cpg]').forEach(inp => inp.oninput = () => { docs[+inp.dataset.cpg].sel = inp.value; box.querySelector('#cp-tot').textContent = `${conta()} página(s) no total`; });
@@ -2772,10 +2877,10 @@ async function quadroPagamentos(box, c) {
   const cols = COLS_PAG.filter(([k]) => linhas.some(x => x.cel[k]));
   const tot = k => linhas.reduce((a, x) => a + (x.cel[k]?.v || 0), 0);
   const cel = (x, k) => { const c2 = x.cel[k]; if (!c2) return '<td class="n" style="color:var(--muted)">—</td>'; const s0 = c2.info[0];
-    return `<td class="n">${BRL2(c2.v)}<br><span class="pill ${c2.info.every(i => i.k === 'escuro') ? 'escuro' : s0.k}" style="font-size:11px">${esc(c2.info.length > 1 ? c2.info.map(i => i.t).join(' · ') : s0.t)}</span></td>`; };
+    return `<td class="n">${BRL2(c2.v)}<br><span class="pill ${c2.info.every(i => i.k === 'escuro') ? 'escuro' : s0.k}" style="font-size:13px">${esc(c2.info.length > 1 ? c2.info.map(i => i.t).join(' · ') : s0.t)}</span></td>`; };
   box.innerHTML = `<div class="kpis">${cols.map(([k, t]) => `<div class="kpi neutro"><small>${t}</small><b>${BRL(tot(k))}</b><span>${linhas.filter(x => x.cel[k]).length} parceiro(s) · ${BRL(linhas.filter(x => x.cel[k] && x.cel[k].info.every(i => i.k === 'escuro')).reduce((a, x) => a + x.cel[k].v, 0))} pago</span></div>`).join('')}</div>
     <div class="tabela" style="max-height:520px;overflow:auto"><table><thead><tr><th>Parceiro</th><th class="n">Valor final</th>${cols.map(([, t]) => `<th class="n">${t}</th>`).join('')}<th>Forma</th></tr></thead><tbody>
-      ${linhas.map(x => `<tr><td><b>${esc(x.p.regiao || '—')}</b>${pillQ(x.p)}<br><span style="font-size:12px;color:var(--muted)">${esc(x.p.nome || '')} · ${esc(x.p.dia_pagamento || 'sem dia')}</span></td><td class="n">${x.final != null ? BRL2(x.final) : '<span class="nota">em aberto</span>'}</td>${cols.map(([k]) => cel(x, k)).join('')}<td style="font-size:13px">${esc(x.p.forma_pagamento || '—')}</td></tr>`).join('')}
+      ${linhas.map(x => `<tr><td><b>${esc(x.p.regiao || '—')}</b>${pillQ(x.p)}<br><span style="font-size:13px;color:var(--muted)">${esc(x.p.nome || '')} · ${esc(x.p.dia_pagamento || 'sem dia')}</span></td><td class="n">${x.final != null ? BRL2(x.final) : '<span class="nota">em aberto</span>'}</td>${cols.map(([k]) => cel(x, k)).join('')}<td style="font-size:13px">${esc(x.p.forma_pagamento || '—')}</td></tr>`).join('')}
     </tbody><tfoot><tr><td><b>Total</b></td><td class="n"><b>${BRL(linhas.reduce((a, x) => a + (x.final || 0), 0))}</b></td>${cols.map(([k]) => `<td class="n"><b>${BRL(tot(k))}</b></td>`).join('')}<td></td></tr></tfoot></table></div>
     <p class="nota">Adiantamento: valor líquido pago antes do fechamento. Nas colunas de pagamento, o valor da NF do fechamento (aprovado − adiantado − antecipação), na coluna do dia de pagamento do parceiro. Antecipação: parceiros que anteciparam o fechamento.</p>`;
 }
@@ -2860,7 +2965,7 @@ async function vPacote() {
     ${soAdi ? '<p class="nota" style="margin:0">Nenhum parceiro aprovado fora de lote neste mês. Abaixo, os adiantamentos que podem ir para pagamento: marque, confira a data e gere o lote.</p>' : ''}
     <div class="linha">${gs.map(([d, ls]) => `<button class="btn ${d === S.pacGrupo ? '' : 'sec'} peq" data-grp="${esc(d)}">${esc(d)} (${ls.length})</button>`).join('')}</div>
     <div class="tabela" ${soAdi ? 'hidden' : ''}><table><thead><tr><th><input type="checkbox" id="tudo" checked></th><th>Parceiro</th><th>Pagamento</th><th class="n">A pagar (aprovado − adiantado − antecipação)</th><th>NF</th></tr></thead><tbody>
-      ${sel.map(f => { const p = pm[f.parceiro_id] || {}; const s = sit[f.parceiro_id]; return `<tr><td><input type="checkbox" class="pck" value="${f.parceiro_id}" checked></td><td><b>${esc(p.regiao)}</b>${pillQ(p)}<br><span style="font-size:12px;color:var(--muted)">${esc(p.nome)}</span></td><td style="font-size:13px">${esc(p.forma_pagamento || '—')}</td>
+      ${sel.map(f => { const p = pm[f.parceiro_id] || {}; const s = sit[f.parceiro_id]; return `<tr><td><input type="checkbox" class="pck" value="${f.parceiro_id}" checked></td><td><b>${esc(p.regiao)}</b>${pillQ(p)}<br><span style="font-size:13px;color:var(--muted)">${esc(p.nome)}</span></td><td style="font-size:13px">${esc(p.forma_pagamento || '—')}</td>
         <td class="n">${BRL2(f.a_pagar ?? (Number(f.valor_aprovado) - Number(f.adiantado || 0)))}${f.antec_status === 'liberada' ? `<br><span class="nota">antecipação: −${BRL2(f.antec_desconto)} (${String(f.antec_taxa).replace('.', ',')}%)</span>` : f.antec_status === 'solicitada' ? '<br><span class="nota">antecipação pedida, sem resposta</span>' : ''}</td><td><span class="pill ${s === 'conferida' ? 'escuro' : 'alerta'}">${(SIT_NF[s] || ['—'])[0]}</span></td></tr>`; }).join('')}
     </tbody></table></div>
     ${adisLib.length ? `<h3 style="margin:8px 0 0;font-size:15px">Adiantamentos liberados</h3><div class="tabela"><table><thead><tr><th></th><th>Parceiro</th><th>Pagar em</th><th class="n">Liberado</th><th class="n">Desconto</th><th class="n">A pagar</th><th>NF</th></tr></thead><tbody>
@@ -3225,7 +3330,7 @@ async function vNotas() {
       const [rot, cls] = n ? (SIT_NF[n.status === 'recebida' ? 'a_conferir' : n.status] || ST_NF[n.status] || [n.status, '']) : ['Aguardando NF', 'alerta'];
       const doc = n ? `<div style="font-size:13px">Nº <b>${esc(n.numero || 's/nº')}</b> · <b>${BRL2(n.valor)}</b>${n.arquivo_path ? ` · <a href="#" data-nfarq="${esc(n.arquivo_path)}">abrir</a>` : ''}${(n.anexos || []).map(x => ` · <a href="#" data-nfarq="${esc(x.path)}">${esc(x.tipo || 'Anexo')}</a>`).join('')}${n.status === 'recusada' && n.motivo_recusa ? `<br><span class="nota">Recusada: ${esc(n.motivo_recusa)}</span>` : ''}</div>` : '<span class="nota">—</span>';
       const ac = c.status === 'fechada' || a.status === 'pago' ? '' : n && n.status === 'recebida' ? `<button class="btn peq" data-ok="${n.id}">Conferir</button> <button class="btn sec peq" data-rec="${n.id}">Recusar</button>` : n && n.status === 'conferida' ? `<button class="btn sec peq" data-reab="${n.id}">Desfazer</button>` : botaoAnexo('adi', a.parceiro_id, Number(a.valor_liquido ?? a.valor), a.id, 'Anexar NF do adiantamento');
-      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))}</span></td><td class="n">${BRL2(a.valor)}</td><td class="n">${a.valor_liquido != null ? BRL2(a.valor_liquido) : '—'}</td><td>${fmtD(a.data_pagamento)}</td><td>${doc}</td><td><span class="pill ${cls}">${rot}</span><br><span class="nota">${ST_A[a.status] || a.status}</span></td><td style="white-space:nowrap">${ac}</td></tr>`; }).join('')}
+      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:13px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))}</span></td><td class="n">${BRL2(a.valor)}</td><td class="n">${a.valor_liquido != null ? BRL2(a.valor_liquido) : '—'}</td><td>${fmtD(a.data_pagamento)}</td><td>${doc}</td><td><span class="pill ${cls}">${rot}</span><br><span class="nota">${ST_A[a.status] || a.status}</span></td><td style="white-space:nowrap">${ac}</td></tr>`; }).join('')}
     </tbody></table></div></section>`; };
   $('#nfs').outerHTML = blocoAdiNF() + chipsDia + (res.length ? `
     <div class="kpis">
@@ -3251,7 +3356,7 @@ async function vNotas() {
           <br><span class="nota">emissão ${fmtD(n.data_emissao)} · enviada ${String(fmtDH(n.enviado_em)).replace(/\/\d{4},?/, '')}${n.arquivo_path ? ` · <a href="#" data-nfarq="${esc(n.arquivo_path)}">abrir PDF</a>` : ''}${(n.anexos || []).map(x => ` · <a href="#" data-nfarq="${esc(x.path)}" title="${esc(x.nome || '')}">${esc(x.tipo || 'Anexo')}</a>`).join('')}</span>
           ${alertas ? `<div style="margin-top:3px">${alertas}</div>` : ''}${n.motivo_recusa ? `<div class="nota">Recusa: ${esc(n.motivo_recusa)}</div>` : ''}</div>`; };
       const acoesNF = n => c.status === 'fechada' ? '' : `<div style="${minhas.length > 1 ? 'padding:4px 0' : ''}">${n.status === 'recebida' ? `<button class="btn peq" data-ok="${n.id}">Conferir</button> <button class="btn sec peq" data-rec="${n.id}">Recusar</button>` : `<button class="btn sec peq" data-reab="${n.id}">Desfazer</button>`}${minhas.length > 1 ? ` <span class="nota">NF ${esc(n.numero || '')}</span>` : ''}</div>`;
-      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))} · ${esc(grupoPag(r).k)}</span></td><td class="n">${BRL2(r.valor_aprovado)}</td><td class="n">${Number(r.adiantado) ? BRL2(r.adiantado) : '—'}</td><td class="n"><b>${BRL2(r.valor_esperado)}</b>${r.antec_status === 'liberada' && Number(r.antec_desconto) ? `<br><span class="nota">antecipação −${BRL2(r.antec_desconto)}</span>` : r.antec_status === 'solicitada' ? '<br><span class="nota">antecipação pedida</span>' : ''}</td>
+      return `<tr><td><b>${esc(p.regiao || '—')}</b><br><span style="font-size:13px;color:var(--muted)">${esc(p.nome || '')} · ${esc(fmtCNPJ(p.cnpj))} · ${esc(grupoPag(r).k)}</span></td><td class="n">${BRL2(r.valor_aprovado)}</td><td class="n">${Number(r.adiantado) ? BRL2(r.adiantado) : '—'}</td><td class="n"><b>${BRL2(r.valor_esperado)}</b>${r.antec_status === 'liberada' && Number(r.antec_desconto) ? `<br><span class="nota">antecipação −${BRL2(r.antec_desconto)}</span>` : r.antec_status === 'solicitada' ? '<br><span class="nota">antecipação pedida</span>' : ''}</td>
         <td>${r.sem_nf ? '<span class="nota">Parceiro não emite NF: pagamento pela confirmação do valor</span>' : minhas.length ? minhas.map(blocoNF).join('') + (minhas.length > 1 ? `<span class="nota">${minhas.length} NFs · soma ${BRL2(r.valor_nfs)}</span>` : '') : '<span class="nota">—</span>'}</td>
         <td class="n" style="color:${Math.abs(dif) > 0.009 && r.nfs ? 'var(--brand-deep)' : 'var(--ink)'}">${r.nfs ? (dif > 0 ? '+' : '') + BRL2(dif) : '—'}</td><td><span class="pill ${cls}">${rot}</span></td>
         <td style="white-space:nowrap">${minhas.map(acoesNF).join('')}${c.status !== 'fechada' && !r.sem_nf && r.situacao !== 'conferida' ? `<div style="margin-top:4px">${botaoAnexo('fech', r.parceiro_id, Math.max(0, Number(r.valor_esperado) - Number(r.valor_nfs || 0)))}</div>` : ''}</td></tr>`; }).join('')}
@@ -3373,7 +3478,7 @@ async function vConferencia() {
     <section class="bloco"><div class="linha">${filtros.map(([k, n, q]) => `<button class="btn ${S.confFiltro === k ? '' : 'sec'} peq" data-f="${k}">${n} (${q})</button>`).join('')}</div>
     <div class="tabela"><table><thead><tr><th>Parceiro</th><th>Envio</th><th>Situação</th><th class="n">Valor da NF</th><th class="n">Líquido a pagar</th><th class="n">Malote: parceiro x Umov</th><th class="n">Em aberto</th><th></th></tr></thead><tbody>
     ${vis.map(({ p, e, pd, f }) => { const t = e?.totais || {}; const mv = mvU[p.id]; const [rot, cls] = e ? ST_ENV[e.status] || [e.status, ''] : mv ? [mv.status, grupoMov(mv.status) === 'gsm' ? 'marca' : grupoMov(mv.status) === 'ok' ? '' : 'alerta'] : ['Sem envio', ''];
-      return `<tr><td><b>${esc(p.regiao)}</b><br><span style="font-size:12px;color:var(--muted)">${esc(p.codigo)} · ${esc(p.nome)}</span></td>
+      return `<tr><td><b>${esc(p.regiao)}</b><br><span style="font-size:13px;color:var(--muted)">${esc(p.codigo)} · ${esc(p.nome)}</span></td>
       <td style="font-size:13px">${e ? `Envio ${e.versao}<br>${fmtDH(e.enviado_em)}` : '—'}</td>
       <td><span class="pill ${cls}">${esc(rot)}</span>${!e && mv ? `<br><span class="nota">${fmtD(mv.criado_em.slice(0, 10))}${mv.observacao ? ' · ' + esc(mv.observacao.slice(0, 50)) : ''}</span>` : ''}${f?.valor_aprovado != null && e?.status === 'aprovado' ? `<br><span class="nota">${BRL2(f.valor_aprovado)}</span>` : ''}</td>
       <td class="n">${e ? BRL2(t.total) : '—'}</td>
