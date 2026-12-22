@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1810';
+const VERSAO = '2026.12.22-1830';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -274,14 +274,14 @@ async function carregarBase() {
 const SECOES = [
   ['hoje', 'Hoje', [['hoje', 'Hoje']]],
   ['fechamento', 'Fechamento', [['pendencias', 'Pendências e cobrança'], ['painel', 'Painel do mês'], ['conferencia', 'Conferência e aprovação'], ['notas', 'Notas fiscais'], ['competencias', 'Liberar competência']]],
-  ['financeiro', 'Financeiro', [['pacote', 'Pacote e pagamento'], ['adiantamentos', 'Adiantamentos e antecipações'], ['diretoria', 'Diretoria e financeiro']]],
+  ['financeiro', 'Financeiro', [['financeiro', 'Visão geral'], ['pacote', 'Pacote e pagamento'], ['adiantamentos', 'Adiantamentos e antecipações'], ['diretoria', 'Diretoria e financeiro']]],
   ['operacao', 'Operação', [['operacao', 'Ao vivo (Umov)'], ['umov', 'Base do Umov (API)'], ['carteira', 'Inclusão e cancelamento'], ['pontos', 'Carteira de pontos'], ['historico', 'Histórico por cliente']]],
-  ['robos', 'Robôs', [['escritorio', 'Escritório ao vivo'], ['robonum', 'Números'], ['torre', 'Torre de controle']]],
+  ['robos', 'Robôs', [['robos', 'Visão geral'], ['escritorio', 'Escritório 3D'], ['robonum', 'Números'], ['torre', 'Torre de controle']]],
   ['parceiros', 'Parceiros', [['cadastro', 'Parceiros e rotas'], ['verparceiro', 'Portal do parceiro (GSM)']]],
   ['ajustes', 'Ajustes', [['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
 ];
 const MENU = SECOES.map(([, g, itens]) => [g, itens]);
-const VIEWS = { hoje: () => vHoje(), robos: () => { location.replace('#' + robosAbaAtual()); }, torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
+const VIEWS = { hoje: () => vHoje(), robos: () => vRobos(), financeiro: () => vFinanceiro(), torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
 
 // ================= Hoje: o que precisa de decisão agora =================
 async function vHoje() {
@@ -320,10 +320,10 @@ function hojeDesenhar() {
   const nomeR = j => String((robos.find(r => r.jobname === j) || {}).titulo || j || 'Robô').replace(/^Robô\s+/i, '');
   let Q = { voce: [], ger: [] };
   if (T && D) { S.escDia = D; try { Q = escQuadroDados(robos); } catch (e) { /* o quadro é só leitura */ } }
-  Q.voce.forEach(p => add('alerta', 'desde ' + dmT(p.desde), `<b>${esc(nomeR(p.robo))}:</b> ${esc(curto(p.texto))}`, null, '#escritorio'));
+  Q.voce.forEach(p => add('alerta', 'desde ' + dmT(p.desde), `<b>${esc(nomeR(p.robo))}:</b> ${esc(curto(p.texto))}`, null, '#robos'));
   const st = robos.map(r => statusRobo(r)[0]);
   const ruins = robos.filter((r, i) => ['falha', 'atrasado'].includes(st[i]));
-  if (ruins.length) add('erro', 'robôs', `<b>${ruins.length} robô(s) com falha ou sem rodar no prazo:</b> ${esc(ruins.slice(0, 4).map(r => nomeR(r.jobname)).join(', '))}${ruins.length > 4 ? '…' : ''}`, null, '#torre');
+  if (ruins.length) add('erro', 'robôs', `<b>${ruins.length > 1 ? ruins.length + ' robôs' : '1 robô'} com falha ou sem rodar no prazo:</b> ${esc(ruins.slice(0, 4).map(r => nomeR(r.jobname)).join(', '))}${ruins.length > 4 ? '…' : ''}`, null, '#robos');
   // financeiro
   (lotes || []).forEach(l => { const d = dentro[l.id], quitado = d && d.n > 0 && !d.ab;
     const dias = l.data_pagamento ? Math.round((new Date(l.data_pagamento + 'T12:00:00') - new Date(hojeIso + 'T12:00:00')) / 864e5) : null;
@@ -355,12 +355,12 @@ function hojeDesenhar() {
   const C = ((robos.find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos) || {};
   const cAb = S.comps.filter(c => porComp[c.id]).sort((x, y) => y.mes.localeCompare(x.mes))[0], F = cAb ? porComp[cAb.id] : null;
   const nSt = k => st.filter(x => x === k).length, bem = st.filter(x => ['ok', 'rodando', 'concluido', 'aguardando'].includes(x)).length;
-  const atenc = [[nSt('falha'), 'com falha'], [nSt('atrasado'), 'atrasado(s)'], [nSt('interrompido'), 'interrompido(s)'], [nSt('pausado'), 'desligado(s)']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
+  const atenc = [[nSt('falha'), 'com falha'], [nSt('atrasado'), nSt('atrasado') > 1 ? 'atrasados' : 'atrasado'], [nSt('interrompido'), nSt('interrompido') > 1 ? 'interrompidos' : 'interrompido'], [nSt('pausado'), nSt('pausado') > 1 ? 'desligados' : 'desligado']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
   const kpi = (rot, num, sub, cls, href) => `<a class="hj-kpi ${cls || ''}" href="${href}"><small>${rot}</small><b>${num}</b><span>${sub}</span></a>`;
   const kpis = [
-    kpi('Canhotos subidos hoje', C.hoje_subidos != null ? fmtN(+C.hoje_subidos) : '—', C.valor_hoje != null ? BRL(C.valor_hoje) + ' de frete liberado' : 'sem leitura do robô', +C.hoje_subidos ? 'bom' : '', '#escritorio'),
+    kpi('Canhotos subidos hoje', C.hoje_subidos != null ? fmtN(+C.hoje_subidos) : '—', C.valor_hoje != null ? BRL(C.valor_hoje) + ' de frete liberado' : 'sem leitura do robô', +C.hoje_subidos ? 'bom' : '', '#robonum'),
     kpi(F ? 'Pagos em ' + nomeMes(cAb.mes).split('/')[0].toLowerCase() : 'Fechamento', F ? `${F.pagos} de ${F.n}` : '—', F ? BRL(F.vp) + ' pagos' : 'nenhum fechamento em competência aberta', F && F.pagos === F.n ? 'bom' : '', '#painel'),
-    kpi('Robôs funcionando', robos.length ? `${bem} de ${robos.length}` : '—', robos.length ? (atenc || 'todos em dia') : 'sem leitura da torre', ruins.length ? 'ruim' : atenc ? '' : 'bom', '#torre'),
+    kpi('Robôs funcionando', robos.length ? `${bem} de ${robos.length}` : '—', robos.length ? (atenc || 'todos em dia') : 'sem leitura da torre', ruins.length ? 'ruim' : atenc ? '' : 'bom', '#robos'),
     kpi('Banco de dados', mem ? Math.round(100 * mem.db_bytes / mem.db_limite) + '%' : '—', mem ? `${MB(mem.db_bytes)} de ${MB(mem.db_limite)}${mem.dias_ate_limite_db != null ? ` · enche em ~${mem.dias_ate_limite_db} dias` : ''}` : 'sem leitura', mem && memNivel(mem) !== 'ok' ? 'ruim' : '', '#torre'),
   ].join('');
   const linha = x => `<a class="hj-item ${x.tom}" href="${x.href}"${x.comp ? ` data-comp="${x.comp}"` : ''}><span class="hj-tag">${esc(x.tag)}</span><span class="hj-txt">${x.texto}</span>${x.valor != null ? `<span class="hj-val num">${BRL(x.valor)}</span>` : ''}<span class="hj-ir" aria-hidden="true">›</span></a>`;
@@ -370,11 +370,358 @@ function hojeDesenhar() {
     <section class="hj-kpis">${kpis}</section>
     ${acomp.length ? `<section class="hj-sec"><h2>Para acompanhar <span class="hj-cont">${acomp.length}</span></h2><div class="hj-lista">${acomp.map(linha).join('')}</div></section>` : ''}
     ${Q.ger.length ? `<section class="hj-sec"><h2>Com o Gerente dos robôs <span class="hj-cont">${Q.ger.length}</span></h2><p class="nota" style="margin:-6px 0 0">Pendências que o Gerente está tratando sozinho. Só sobem para a lista acima se ele precisar de você.</p>
-      <div class="hj-lista">${Q.ger.slice(0, 6).map(p => `<a class="hj-item neutro" href="#escritorio"><span class="hj-tag">${esc(dmT(p.desde))}</span><span class="hj-txt"><b>${esc(nomeR(p.robo))}${p.n > 1 ? ` ×${p.n}` : ''}:</b> ${esc(curto(p.texto, 230))}${p.nota ? `<br><span class="nota">Gerente: ${esc(curto(p.nota, 200))}</span>` : ''}</span><span class="hj-ir" aria-hidden="true">›</span></a>`).join('')}</div>
-      ${Q.ger.length > 6 ? `<p class="nota">e mais ${Q.ger.length - 6} no Escritório dos robôs.</p>` : ''}</section>` : ''}
+      <div class="hj-lista">${Q.ger.slice(0, 6).map(p => `<a class="hj-item neutro" href="#robos"><span class="hj-tag">${esc(dmT(p.desde))}</span><span class="hj-txt"><b>${esc(nomeR(p.robo))}${p.n > 1 ? ` ×${p.n}` : ''}:</b> ${esc(curto(p.texto, 230))}${p.nota ? `<br><span class="nota">Gerente: ${esc(curto(p.nota, 200))}</span>` : ''}</span><span class="hj-ir" aria-hidden="true">›</span></a>`).join('')}</div>
+      ${Q.ger.length > 6 ? `<p class="nota">e mais ${Q.ger.length - 6} na tela Robôs.</p>` : ''}</section>` : ''}
     <p class="nota">Lido às ${H.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Valores de canhoto vêm do Portal de Cotações; os de fechamento, do mês aberto mais recente.</p>`;
   box.querySelectorAll('[data-comp]').forEach(a => a.onclick = () => { S.compId = a.dataset.comp; });
   S.hojeLock = true; desenharBadges(); S.hojeLock = false;
+}
+
+// ================= Robôs: visão geral (tudo em uma tela) =================
+const RB_BEM = ['ok', 'rodando', 'concluido', 'aguardando'];
+const RB_EXEC = { ok: ['fez', 'eco'], nada: ['nada a fazer', ''], esperando: ['esperando você', 'alerta'], falhou: ['falhou', 'erro'], rodando: ['rodando agora', 'azul'], parado: ['não terminou', 'erro'], atrasado: ['não rodou', 'erro'] };
+const RB_PT = { ok: 'ok', nada: 'nada', esperando: 'esp', falhou: 'ruim', atrasado: 'ruim', parado: 'ruim', rodando: 'rod' };
+const rbNome = r => { const t = String((r && (r.titulo || (ESC_R[r.jobname] || {}).nome || ROBO_NOMES[r.jobname] || r.jobname)) || 'Robô').replace(/^Robô\s+(d[oa]s?\s+)?/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+const rbCurto = (t, n = 200) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+const rbHm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const rbLista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : (a[0] || '');
+const rbQuando = iso => { if (!iso) return '—'; const d = new Date(iso), h = new Date(), o = new Date(h); o.setDate(h.getDate() - 1);
+  return d.toDateString() === h.toDateString() ? 'hoje às ' + rbHm(d) : d.toDateString() === o.toDateString() ? 'ontem às ' + rbHm(d) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + rbHm(d); };
+const rbHa = iso => { if (!iso) return '—'; const m = Math.round((Date.now() - new Date(iso)) / 60000); if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; if (m < 1440) return `há ${Math.floor(m / 60)} h`; const d = Math.floor(m / 1440); return `há ${d} dia${d > 1 ? 's' : ''}`; };
+const rbEm = d => { if (!d) return '—'; const m = Math.round((d - Date.now()) / 60000), h = rbHm(d); if (m < 1) return 'em instantes'; if (m < 60) return `${h} · em ${m} min`;
+  if (new Date(d).toDateString() === new Date().toDateString()) return `${h} · em ${Math.floor(m / 60)} h`; const am = new Date(); am.setDate(am.getDate() + 1);
+  if (new Date(d).toDateString() === am.toDateString()) return 'amanhã às ' + h; return new Date(d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '').replace(',', '') + ' às ' + h; };
+
+async function vRobos(novo = false) {
+  const m = $('#main'); clearInterval(S.rbTimer); S.rbAberto = S.rbAberto || {};
+  if (!m.querySelector('#rb')) {
+    m.innerHTML = `<div class="topo"><div><h1>Robôs</h1><p>Quem está funcionando, o que rodou hoje e o que está esperando você. A tela se atualiza sozinha a cada minuto.</p></div>
+      <div class="linha rb-acoes">
+        <details class="rb-tv"><summary class="btn sec peq">Modo TV</summary><div class="rb-tv-menu">
+          <a href="#tvrobos"><b>Robôs</b><span>Escritório, números e torre em rodízio</span></a>
+          <a href="#tvesc"><b>Escritório 3D</b><span>Os robôs andando pelas salas</span></a>
+          <a href="#tv"><b>Operação</b><span>Atendimentos do Umov ao vivo</span></a>
+          <a href="#tvdir"><b>Diretoria</b><span>Lâminas do fechamento do mês</span></a>
+          <a href="#tvgeral"><b>Carrossel geral</b><span>Operação e diretoria em rodízio</span></a></div></details>
+        <button type="button" class="btn sec peq" id="rb-acordar">Acordar os robôs</button>
+        <button type="button" class="btn sec peq" id="rb-atu">Atualizar</button></div></div>
+      <div id="rb-msg"></div><div id="rb"><p class="nota">Lendo os robôs…</p></div>`;
+    $('#rb-atu').onclick = () => vRobos(true);
+    if (!S.rbTvFora) { S.rbTvFora = true; document.addEventListener('click', ev => { const d = document.querySelector('.rb-tv[open]'); if (d && !d.contains(ev.target)) d.open = false; }); }
+    $('#rb-acordar').onclick = async () => { const b = $('#rb-acordar'); b.disabled = true; b.textContent = 'Acordando…';
+      try { const r = await q(sb.rpc('acordar_robos')), nm = j => rbNome(((S.rbD || {}).T || { robos: [] }).robos.find(x => x.jobname === j) || { jobname: j });
+        $('#rb-msg').innerHTML = `<div class="msg ok">${r.acordados.length ? `<b>${esc(rbLista(r.acordados.map(nm)))}</b> ${r.acordados.length > 1 ? 'saem juntos' : 'sai'} às <b>${rbHm(r.saem_em)}</b>.` : 'Nenhum robô precisou acordar.'}${r.ja_trabalhando.length ? ` Já estavam trabalhando: ${esc(rbLista(r.ja_trabalhando.map(nm)))}.` : ''} Vale para os robôs automáticos do portal; as rotinas do Claude seguem a própria agenda.</div>`;
+        await vRobos(true);
+      } catch (e) { $('#rb-msg').innerHTML = `<div class="msg erro">${esc(e.message)}</div>`; }
+      const b2 = $('#rb-acordar'); if (b2) { b2.disabled = false; b2.textContent = 'Acordar os robôs'; } };
+  }
+  const ok = p => Promise.resolve(p).catch(() => null);
+  const numOk = S.rbNum && Date.now() - (S.rbNumEm || 0) < 300000;
+  const [T, D, N] = await Promise.all([torreRobos(5000, novo).catch(e => ({ erro: e })), ok(q(sb.rpc('escritorio_dia'))), numOk ? S.rbNum : ok(q(sb.rpc('robos_numeros')))]);
+  if (S.view !== 'robos' || !$('#rb')) return;
+  if (T.erro) { if (!S.rbD) $('#rb').innerHTML = `<div class="msg alerta">Não foi possível ler os robôs: ${esc(T.erro.message)}</div>`; }
+  else { if (D) S.escDia = D; if (N && !numOk) { S.rbNum = N; S.rbNumEm = Date.now(); }
+    S.rbD = { T, D: D || (S.rbD || {}).D, N: N || S.rbNum, em: new Date() }; robosDesenhar(); }
+  clearInterval(S.rbTimer);
+  S.rbTimer = setInterval(() => { if (S.view !== 'robos' || !$('#rb')) { clearInterval(S.rbTimer); return; } if (!document.hidden) vRobos(); }, 60000);
+}
+function robosDesenhar() {
+  const box = $('#rb'), H = S.rbD; if (!box || !H || S.view !== 'robos') return;
+  const { T, D, N } = H, agora = Date.now(); S.rbAberto = S.rbAberto || {};
+  const robos = (T.robos || []).filter(r => !/^acordar-/.test(r.jobname)), pausas = T.pausas || {};
+  const L = robos.map(r => { const s = statusRobo(r); return { r, s, k: s[0], nome: rbNome(r), cor: (ESC_R[r.jobname] || {}).cor || 'var(--muted)', pc: r.jobid == null, prox: r.active && r.schedule ? proximaCron(r.schedule) : null, pausado: !!(pausas[r.jobname] || {}).pausado }; });
+  const nomeJob = j => { const x = L.find(y => y.r.jobname === j); return x ? x.nome : rbNome({ jobname: j }); };
+  const corJob = j => (ESC_R[j] || {}).cor || 'var(--muted)';
+  let Q = { linhas: [], prevs: [], atrasados: [], prox: null, pend: [], voce: [], ger: [] };
+  try { Q = escQuadroDados(robos); } catch (e) { /* o quadro é só leitura */ }
+  const cont = k => L.filter(x => x.k === k).length, bem = L.filter(x => RB_BEM.includes(x.k)).length;
+  const prob = L.filter(x => x.k === 'falha' || x.k === 'atrasado'), jaProb = new Set(prob.map(x => x.r.jobname));
+
+  // ---- o que precisa de atenção ----
+  const itens = [];
+  prob.forEach(x => { const u = x.r.ultima || {}, falha = x.k === 'falha', sub = [];
+    const perd = Q.atrasados.filter(p => p.r.jobname === x.r.jobname && p.st === 'atrasado').map(p => rbHm(p.t));
+    const g = Q.ger.some(p => p.robo === x.r.jobname);
+    if (falha && u.msg) sub.push('Motivo: ' + rbCurto(u.msg, 260));
+    if (!falha && perd.length) sub.push(`Hoje não rodou às ${rbLista(perd)}.`);
+    if (x.r.frequencia) sub.push('Quando deveria rodar: ' + rbCurto(x.r.frequencia, 130));
+    if (g) sub.push('O Gerente dos robôs já está tratando; a nota dele está logo abaixo.');
+    itens.push({ tom: falha ? 'erro' : 'alerta', tag: falha ? 'falhou' : 'sem rodar', job: x.r.jobname, sub,
+      txt: `<b>${esc(x.nome)}</b> ${falha ? 'falhou ' + esc(rbQuando(u.inicio)) : 'não roda desde ' + (x.r.ultimo_ok ? esc(rbQuando(x.r.ultimo_ok)) : 'que foi criado')}${x.r.ultimo_ok ? ` <span class="rb-fraco">· ${falha ? 'último sucesso ' : ''}${rbHa(x.r.ultimo_ok)}</span>` : ''}` }); });
+  const porRobo = {}; Q.atrasados.filter(p => !jaProb.has(p.r.jobname)).forEach(p => (porRobo[p.r.jobname] = porRobo[p.r.jobname] || []).push(p));
+  Object.values(porRobo).forEach(ps => { const r = ps[0].r, de = t => ps.filter(p => p.st === t).map(p => rbHm(p.t)), partes = [];
+    if (de('atrasado').length) partes.push(`não rodou às ${rbLista(de('atrasado'))}`);
+    if (de('falhou').length) partes.push(`falhou às ${rbLista(de('falhou'))}`);
+    if (de('parado').length) partes.push(`começou às ${rbLista(de('parado'))} e não terminou`);
+    const res = ps.map(p => p.e && p.e.resumo).filter(Boolean)[0];
+    itens.push({ tom: 'alerta', tag: 'rodada de hoje', job: r.jobname, txt: `<b>${esc(rbNome(r))}</b> ${esc(partes.join('; '))}`, sub: res ? [rbCurto(res, 260)] : [] }); });
+  Q.voce.forEach(p => itens.push({ tom: 'alerta', tag: 'espera você', job: p.robo, resolver: p.id, sub: ['Desde ' + rbQuando(p.desde) + (p.n > 1 ? ` · repetida em ${p.n} rodadas` : '')],
+    txt: `<b>${esc(nomeJob(p.robo))}:</b> ${esc(rbCurto(p.nota || p.texto, 300))}` }));
+  const ORDT = { erro: 0, alerta: 1 }; itens.sort((a, b) => ORDT[a.tom] - ORDT[b.tom]);
+  const item = x => `<div class="hj-item ${x.tom}"><span class="hj-tag">${esc(x.tag)}</span><span class="hj-txt">${x.txt}${(x.sub || []).map(s => `<small>${esc(s)}</small>`).join('')}</span>
+      <span class="rb-item-acoes">${x.resolver ? `<button type="button" class="btn sec peq" data-rb-res="${esc(x.resolver)}">Resolvido</button>` : ''}${x.job && L.some(y => y.r.jobname === x.job) ? `<button type="button" class="btn sec peq" data-rb-ir="${esc(x.job)}">Ver rodadas</button>` : ''}</span></div>`;
+  const gerItens = Q.ger.map(p => ({ tom: 'neutro', tag: new Date(p.desde).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), job: p.robo, resolver: p.id,
+    txt: `<b>${esc(nomeJob(p.robo))}${p.n > 1 ? ` ×${p.n}` : ''}:</b> ${esc(rbCurto(p.texto, 260))}`, sub: p.nota ? ['Gerente: ' + rbCurto(p.nota, 260)] : [] }));
+
+  // ---- números do topo ----
+  const feitas = Q.prevs.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length, restam = Q.prevs.filter(p => !p.st && p.t > agora).length;
+  const atenc = [[cont('falha'), 'com falha'], [cont('atrasado'), cont('atrasado') > 1 ? 'atrasados' : 'atrasado'], [cont('interrompido'), cont('interrompido') > 1 ? 'interrompidos' : 'interrompido'], [cont('pausado'), cont('pausado') > 1 ? 'desligados' : 'desligado']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
+  const fila = Q.prox ? { t: Q.prox.t, r: Q.prox.r } : L.filter(x => x.prox && !/^\* \* \* \* \*$/.test(x.r.schedule || '')).map(x => ({ t: +x.prox, r: x.r })).sort((a, b) => a.t - b.t)[0];
+  const kpi = (rot, num, sub, cls) => `<div class="hj-kpi parado ${cls || ''}"><small>${rot}</small><b>${num}</b><span>${sub}</span></div>`;
+  const kpis = [
+    kpi('Funcionando', `${bem} de ${L.length}`, atenc || 'todos em dia', prob.length ? 'ruim' : atenc ? '' : 'bom'),
+    kpi('Rodadas de hoje', Q.prevs.length ? `${feitas} de ${Q.prevs.length}` : '—', Q.atrasados.length ? `${Q.atrasados.length} não ${Q.atrasados.length > 1 ? 'rodaram ou falharam' : 'rodou ou falhou'}${restam ? ` · ${restam} ainda hoje` : ''}` : restam ? `${restam} ainda hoje` : Q.prevs.length ? 'todas feitas' : 'nenhuma rotina prevista hoje', Q.atrasados.length ? 'ruim' : Q.prevs.length && !restam ? 'bom' : ''),
+    kpi('Esperando você', String(Q.voce.length), Q.ger.length ? `${Q.ger.length} com o Gerente dos robôs` : 'nada com o Gerente', Q.voce.length ? 'atencao' : 'bom'),
+    kpi('Próxima saída', fila ? rbHm(fila.t) : '—', fila ? `${esc(rbNome(fila.r))}${new Date(fila.t).toDateString() === new Date().toDateString() ? ' · em ' + durTxt(Math.max(0, Math.round((fila.t - agora) / 1000))) : ' · ' + new Date(fila.t).toLocaleDateString('pt-BR', { weekday: 'long' })}` : 'nada agendado', ''),
+  ].join('');
+
+  // ---- agenda de hoje (rotinas do Claude) ----
+  const ini = new Date(); ini.setHours(6, 0, 0, 0); const H0 = +ini, H1 = H0 + 13 * 36e5, pos = t => Math.max(0, Math.min(100, (t - H0) / (H1 - H0) * 100));
+  const grade = Array.from({ length: 14 }, (_, i) => `<i class="rb-ag-g" style="left:${(i / 13 * 100).toFixed(2)}%"></i>`).join('');
+  const dica = p => `${rbHm(p.t)} · ${p.st ? RB_EXEC[p.st][0] : 'agendado'}${p.e && p.e.resumo ? ' · ' + rbCurto(p.e.resumo, 220) : ''}`;
+  const lanes = Q.linhas.map(({ r, prev, extras }) => { const fe = prev.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length, ru = prev.filter(p => ['falhou', 'atrasado', 'parado'].includes(p.st)).length;
+    const res = !prev.length ? (extras.length ? `${extras.length} fora da agenda` : r.active === false ? 'desligado' : 'não roda hoje') : ru ? `<b class="ruim">${ru} com problema</b>` : `${fe} de ${prev.length}`;
+    return `<div class="rb-ag-linha"><button type="button" class="rb-ag-nome" data-rb-ir="${esc(r.jobname)}" title="Ver as rodadas de ${esc(rbNome(r))}"><i class="rb-cor" style="background:${corJob(r.jobname)}"></i><span>${esc(rbNome(r))}</span></button>
+      <div class="rb-ag-trilho">${grade}${extras.map(e => `<i class="rb-pt extra ${RB_PT[e.status] || 'ok'}" style="left:${pos(e.t).toFixed(2)}%" title="${esc(rbHm(e.t) + ' · fora da agenda · ' + ((RB_EXEC[e.status] || [e.status])[0]) + (e.resumo ? ' · ' + rbCurto(e.resumo, 220) : ''))}"></i>`).join('')}${prev.map(p => `<i class="rb-pt ${p.st ? RB_PT[p.st] || 'ok' : 'fut'}" style="left:${pos(p.t).toFixed(2)}%" title="${esc(dica(p))}"></i>`).join('')}</div>
+      <span class="rb-ag-res">${res}</span></div>`; }).join('');
+  const fAg = agora > H0 && agora < H1 ? pos(agora) / 100 : null;
+  const agenda = Q.linhas.length ? `<div class="rb-agenda"><div class="rb-ag">
+      <div class="rb-ag-linha regua"><span></span><div class="rb-ag-trilho">${Array.from({ length: 14 }, (_, i) => `<span class="rb-ag-h" style="left:${(i / 13 * 100).toFixed(2)}%">${i + 6}h</span>`).join('')}</div><span></span></div>
+      ${lanes}${fAg != null ? `<span class="rb-ag-agora" style="left:calc(var(--rb-nome) + 8px + (100% - var(--rb-nome) - var(--rb-fim) - 16px) * ${fAg.toFixed(4)})"><b>${rbHm(agora)}</b></span>` : ''}</div>
+      <div class="rb-leg">${[['ok', 'fez'], ['nada', 'rodou, nada a fazer'], ['esp', 'esperando você'], ['ruim', 'não rodou ou falhou'], ['rod', 'rodando agora'], ['fut', 'agendado'], ['extra ok', 'fora da agenda']].map(([c, t]) => `<span><i class="rb-pt ${c}"></i>${t}</span>`).join('')}</div></div>` : '<p class="nota">Nenhuma rotina do Claude na agenda de hoje.</p>';
+
+  // ---- o que as rotinas fizeram hoje ----
+  const hojeStr = new Date().toDateString();
+  const execs = ((D && D.execucoes) || []).filter(e => new Date(e.inicio).toDateString() === hojeStr).sort((a, b) => new Date(b.inicio) - new Date(a.inicio));
+  const nSt = k => execs.filter(e => e.status === k).length;
+  const logTxt = [[nSt('ok'), 'fizeram algo'], [nSt('nada'), 'sem nada a fazer'], [nSt('esperando'), 'esperando você'], [nSt('falhou'), nSt('falhou') > 1 ? 'falharam' : 'falhou'], [nSt('rodando'), 'rodando agora']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
+  const logLinha = e => { const [rot, cls] = RB_EXEC[e.status] || [e.status, ''];
+    return `<tr><td class="rb-hora">${rbHm(e.inicio)}</td><td class="rb-nq"><span class="rb-nome"><i class="rb-cor" style="background:${corJob(e.robo)}"></i>${esc(nomeJob(e.robo))}</span></td><td><span class="rb-res ${cls}">${esc(rot)}</span></td><td class="rb-resumo">${esc(rbCurto(e.pendencia || e.resumo, 280))}</td></tr>`; };
+  const logVis = S.rbLogTudo ? execs : execs.slice(0, 8);
+  const log = execs.length ? `<div class="tabela"><table class="rb-tab rb-log"><thead><tr><th>Hora</th><th>Robô</th><th>Resultado</th><th>O que fez</th></tr></thead><tbody>${logVis.map(logLinha).join('')}</tbody></table></div>
+      ${execs.length > 8 ? `<div><button type="button" class="btn sec peq" id="rb-log-mais">${S.rbLogTudo ? 'Mostrar só as 8 últimas' : `Ver as ${execs.length} rodadas de hoje`}</button></div>` : ''}` : '<p class="nota">Nenhuma rodada registrada hoje ainda.</p>';
+
+  // ---- todos os robôs ----
+  const ORD = { falha: 0, atrasado: 1, interrompido: 2, rodando: 3, ok: 4, aguardando: 5, concluido: 6, pausado: 7 };
+  const hRes = h => h.status === 'succeeded' ? ['ok', 'eco'] : h.status === 'failed' ? (RX_INTERROMPIDO.test(h.msg || '') ? ['interrompida', 'alerta'] : ['falhou', 'erro']) : ['rodando', 'azul'];
+  const detalhe = x => { const r = x.r, Hh = (r.historico || []).slice(0, 8), pg = r.jobid != null, pausavel = !pg && ESC_PAUSAVEL.includes(r.jobname);
+    return `<div class="rb-det-in">${r.descricao ? `<p>${esc(r.descricao)}</p>` : ''}
+      <dl class="rb-dl"><div><dt>Quando roda</dt><dd>${esc(r.frequencia || r.schedule || '—')}</dd></div><div><dt>Último sucesso</dt><dd>${r.ultimo_ok ? esc(rbQuando(r.ultimo_ok)) : 'ainda não teve'}</dd></div>
+        <div><dt>Duração média</dt><dd>${r.duracao_media_s ? durTxt(+r.duracao_media_s) : '—'}</dd></div><div><dt>Onde roda</dt><dd>${pg ? 'dentro do portal, sem depender de computador' : 'tarefa agendada do Claude'}</dd></div></dl>
+      ${Hh.length ? `<div class="tabela"><table class="rb-tab rb-log rb-hist"><thead><tr><th>Início</th><th class="n">Duração</th><th>Resultado</th><th>Mensagem</th></tr></thead><tbody>${Hh.map(h => { const [t, c] = hRes(h);
+        return `<tr><td class="rb-hora">${esc(rbQuando(h.inicio))}</td><td class="n">${h.fim ? durTxt((new Date(h.fim) - new Date(h.inicio)) / 1000) : '—'}</td><td><span class="rb-res ${c}">${t}</span></td><td class="rb-resumo">${pg && h.status === 'succeeded' ? '' : esc(rbCurto(h.msg, 320))}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="nota">Ainda não rodou.</p>'}
+      <div class="linha">${pg ? `<button type="button" class="btn sec peq" data-rb-ativar="${r.jobid}" data-on="${r.active ? 0 : 1}">${r.active ? 'Pausar este robô' : 'Ativar este robô'}</button>` : ''}${pausavel ? `<button type="button" class="btn sec peq" data-rb-pausa="${esc(r.jobname)}" data-on="${x.pausado ? 0 : 1}">${x.pausado ? 'Dar play neste robô' : 'Pausar este robô'}</button>` : ''}<a class="btn sec peq" href="#torre">Histórico completo na Torre</a></div></div>`; };
+  const linhaRobo = x => { const r = x.r, u = r.ultima || {}, ab = !!S.rbAberto[r.jobname];
+    const ult = u.inicio ? `${rbHa(u.inicio)}${u.status === 'failed' ? (RX_INTERROMPIDO.test(u.msg || '') ? ' · interrompida' : ' · falhou') : u.status === 'succeeded' ? '' : ' · rodando'}` : 'ainda não rodou';
+    const prox = !r.active ? '—' : /^\* \* \* \* \*$/.test(r.schedule || '') ? 'a cada minuto' : rbEm(x.prox);
+    return `<tr class="rb-robo${ab ? ' aberto' : ''}" data-rb-linha="${esc(r.jobname)}">
+      <td><span class="rb-nome"><i class="rb-cor" style="background:${x.cor}"></i><b>${esc(x.nome)}</b></span><small>${esc(rbCurto(r.frequencia || r.schedule, 80))}</small></td>
+      <td><span class="rb-st" style="--st:${x.s[2]}"><i></i>${esc(x.s[1])}</span></td>
+      <td class="rb-nq" data-rot="Última rodada: ">${esc(ult)}</td><td class="rb-nq" data-rot="Próxima: ">${esc(prox)}</td>
+      <td class="n rb-nq" data-rot="Em 24 horas: ">${fmtN(+r.ok_24h || 0)} ok${+r.falhas_24h ? ` · <b class="ruim">${fmtN(+r.falhas_24h)} falha${+r.falhas_24h > 1 ? 's' : ''}</b>` : ''}</td>
+      <td class="n rb-acao"><button type="button" class="btn sec peq" data-rb-ver="${esc(r.jobname)}" aria-expanded="${ab}">${ab ? 'Fechar' : 'Detalhes'}</button></td></tr>${ab ? `<tr class="rb-det"><td colspan="6">${detalhe(x)}</td></tr>` : ''}`; };
+  S.rbGrp = S.rbGrp || {};
+  const tabela = (id, tit, sub, lista) => { if (!lista.length) return ''; const ruins = lista.filter(x => x.k === 'falha' || x.k === 'atrasado').length, fora = lista.filter(x => !RB_BEM.includes(x.k) && x.k !== 'falha' && x.k !== 'atrasado').length;
+    const aberto = S.rbGrp[id] != null ? S.rbGrp[id] : (ruins > 0 || lista.some(x => S.rbAberto[x.r.jobname]));
+    const res = ruins ? `<b class="ruim">${ruins} com problema</b>` : fora ? `${lista.length - fora} funcionando · ${fora} parado${fora > 1 ? 's' : ''}` : 'todos funcionando';
+    return `<details class="rb-grupo" data-rb-grp="${id}"${aberto ? ' open' : ''}><summary><h3>${tit} <span class="hj-cont">${lista.length}</span></h3><span class="rb-grp-res">${res}</span><span class="hj-ir fn-seta" aria-hidden="true">›</span></summary><p class="nota">${sub}</p>
+      <div class="tabela"><table class="rb-tab rb-robos"><thead><tr><th>Robô</th><th>Situação</th><th>Última rodada</th><th>Próxima</th><th class="n">Em 24 horas</th><th></th></tr></thead><tbody>${lista.slice().sort((a, b) => (ORD[a.k] ?? 9) - (ORD[b.k] ?? 9)).map(linhaRobo).join('')}</tbody></table></div></details>`; };
+
+  // ---- o que já entregaram ----
+  const K = (N && N.kpis) || null, n_ = v => Number(v) || 0, C = ((robos.find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos) || {};
+  const tile = (rot, num, sub) => `<a class="hj-kpi" href="#robonum"><small>${rot}</small><b>${num}</b><span>${sub}</span></a>`;
+  const numeros = K ? `<section class="hj-sec"><h2>O que já entregaram <span class="rb-fraco">desde ${esc(K.desde || '—')}</span></h2>
+      <div class="hj-kpis">${tile('CT-es emitidos', fmtN(n_(K.ctes_emitidos)), BRL(K.ctes_frete) + ' de frete')}${tile('Canhotos subidos', fmtN(n_(K.canhotos_subidos)), `${BRL(K.frete_liberado)} de frete liberado${C.hoje_subidos != null ? ` · ${fmtN(+C.hoje_subidos)} hoje` : ''}`)}${tile('Cobranças no WhatsApp', fmtN(n_(K.cobrancas)), `${fmtN(n_(K.nfs_cobradas))} NFs cobradas`)}${tile('Atendimentos criados no uMov', fmtN(n_(K.atendimentos_umov)), `${fmtN(n_(K.coletas_umov))} coletas`)}</div>
+      <p class="nota">Cada cartão abre a tela Números, com os gráficos e a conta de horas poupadas.</p></section>` : '';
+
+  const y = window.scrollY;
+  box.innerHTML = `
+    <section class="hj-kpis">${kpis}</section>
+    <section class="hj-sec"><h2>Precisa de atenção <span class="hj-cont">${itens.length}</span></h2>
+      ${itens.length ? `<div class="hj-lista">${itens.map(item).join('')}</div>` : '<p class="msg ok">Nenhum robô com falha, atraso ou pendência esperando você.</p>'}</section>
+    ${gerItens.length ? `<section class="hj-sec"><h2>Com o Gerente dos robôs <span class="hj-cont">${gerItens.length}</span></h2><p class="nota" style="margin:-6px 0 0">Pendências que o Gerente está tratando sozinho, de hora em hora. Marque Resolvido se você já cuidou.</p><div class="hj-lista">${gerItens.map(item).join('')}</div></section>` : ''}
+    <section class="hj-sec"><h2>Agenda de hoje <span class="rb-fraco">rotinas do Claude, das 6h às 19h</span></h2>${agenda}</section>
+    <section class="hj-sec"><h2>O que as rotinas fizeram hoje <span class="hj-cont">${execs.length}</span></h2>${logTxt ? `<p class="nota" style="margin:-6px 0 0">${logTxt}.</p>` : ''}${log}</section>
+    <section class="hj-sec" id="rb-todos"><h2>Todos os robôs <span class="hj-cont">${L.length}</span></h2>
+      ${tabela('claude', 'Rotinas do Claude', 'Tarefas agendadas que usam WhatsApp, RenaSoft, uMov e os portais dos parceiros.', L.filter(x => x.pc))}
+      ${tabela('portal', 'Automáticos do portal', 'Rodam dentro do banco de dados, sem depender de computador ligado.', L.filter(x => !x.pc))}</section>
+    ${numeros}
+    <p class="nota">Lido às ${H.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. O Escritório 3D, os Números e a Torre de controle continuam nas abas acima.</p>`;
+  if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+
+  // ---- ações ----
+  const abrir = (j, rolar) => { S.rbAberto[j] = true; const xj = L.find(x => x.r.jobname === j); if (xj) S.rbGrp[xj.pc ? 'claude' : 'portal'] = true; robosDesenhar(); if (rolar) { const tr = [...box.querySelectorAll('[data-rb-linha]')].find(t => t.dataset.rbLinha === j); if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+  box.querySelectorAll('[data-rb-ir]').forEach(b => b.onclick = () => abrir(b.dataset.rbIr, true));
+  box.querySelectorAll('[data-rb-ver]').forEach(b => b.onclick = () => { const j = b.dataset.rbVer; if (S.rbAberto[j]) { S.rbAberto[j] = false; robosDesenhar(); } else abrir(j, false); });
+  box.querySelectorAll('[data-rb-grp]').forEach(d => d.addEventListener('toggle', () => { S.rbGrp[d.dataset.rbGrp] = d.open; }));
+  const lm = box.querySelector('#rb-log-mais'); if (lm) lm.onclick = () => { S.rbLogTudo = !S.rbLogTudo; robosDesenhar(); };
+  box.querySelectorAll('[data-rb-res]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = '…';
+    try { for (const id of String(b.dataset.rbRes).split(',')) await q(sb.rpc('escritorio_resolver', { p_id: +id })); await vRobos(true); atualizarBadges(true); }
+    catch (e) { b.disabled = false; b.textContent = 'Resolvido'; alertaTopo(e.message); } });
+  // pausar pede um segundo clique (sem janela de confirmação do navegador); ativar e dar play são diretos
+  const doisCliques = (b, texto, fazer) => { b.onclick = async () => { const pausar = b.dataset.on === '0';
+    if (pausar && b.dataset.conf !== '1') { b.dataset.conf = '1'; b.dataset.txt = b.textContent; b.textContent = texto; b.classList.add('marca'); b.classList.remove('sec');
+      setTimeout(() => { if (b.isConnected && b.dataset.conf === '1') { b.dataset.conf = ''; b.textContent = b.dataset.txt; b.classList.remove('marca'); b.classList.add('sec'); } }, 6000); return; }
+    b.disabled = true; try { await fazer(!pausar); await vRobos(true); atualizarBadges(true); } catch (e) { b.disabled = false; alertaTopo(e.message); } }; };
+  box.querySelectorAll('[data-rb-ativar]').forEach(b => doisCliques(b, 'Confirmar: pausar', on => q(sb.rpc('robo_ativar', { p_jobid: +b.dataset.rbAtivar, p_ativo: on }))));
+  box.querySelectorAll('[data-rb-pausa]').forEach(b => doisCliques(b, 'Confirmar: pausar', on => q(sb.rpc('robo_pausar', { p_job: b.dataset.rbPausa, p_pausado: !on }))));
+}
+
+// ================= Financeiro: visão geral (vencimentos e conferências depois do pagamento) =================
+async function vFinanceiro() {
+  const m = $('#main');
+  m.innerHTML = `<div class="topo"><div><h1>Financeiro</h1><p>O que vence, o que falta registrar e o que ficou em aberto depois do pagamento. Cada linha abre a tela onde se resolve.</p></div><span class="hj-quando"><button type="button" class="btn sec peq" id="fn-atu">Atualizar</button></span></div><div id="fn"><p class="nota">Lendo os pagamentos…</p></div>`;
+  $('#fn-atu').onclick = () => vFinanceiro();
+  let lotes;
+  try { lotes = (await q(sb.from('lotes_financeiro').select('id,competencia_id,data_pagamento,rotulo,descricao,total,status,pago_em,enviado_em,gerado_em').order('data_pagamento'))).filter(l => l.status !== 'desfeito'); }
+  catch (e) { const z = $('#fn'); if (z) z.innerHTML = `<div class="msg alerta">Não foi possível ler os lotes: ${esc(e.message)}</div>`; return; }
+  // competências que o portal controla: as abertas e as que já tiveram lote
+  const comLote = new Set(lotes.map(l => l.competencia_id)), ids = S.comps.filter(c => c.status === 'aberta' || comLote.has(c.id)).map(c => c.id);
+  const ok = p => Promise.resolve(p).catch(() => null);
+  const [fech, adis, divs, parcs, nfr, nfs, val] = ids.length ? await Promise.all([
+    ok(todas(() => sb.from('fechamento_parceiro').select('competencia_id,parceiro_id,valor_final,valor_aprovado,a_pagar,pago_em,lote_id,antec_status,antec_data').in('competencia_id', ids).order('competencia_id').order('parceiro_id'))),
+    ok(q(sb.from('adiantamentos').select('id,competencia_id,parceiro_id,valor,valor_liquido,data_pagamento,status,pago_em,lote_id,observacao').in('competencia_id', ids).order('data_pagamento'))),
+    ok(todas(() => sb.from('divergencias').select('competencia_id,valor,criado_em,situacao').in('situacao', ['em_analise', 'precisa_acao']).order('id'))),
+    ok(q(sb.from('parceiros').select('id,regiao,nome,dia_pagamento'))),
+    ok(todas(() => sb.from('nf_resumo').select('competencia_id,parceiro_id,situacao').in('competencia_id', ids).order('competencia_id').order('parceiro_id'))),
+    ok(todas(() => sb.from('notas_fiscais').select('id,competencia_id,parceiro_id,tipo,numero,valor,checagens,observacao').eq('status', 'conferida').in('competencia_id', ids).order('id'))),
+    ok(q(sb.from('validacao_financeiro').select('competencia_id,parceiro_id,situacao').in('competencia_id', ids))),
+  ]) : [[], [], [], [], [], [], []];
+  if (S.view !== 'financeiro' || !$('#fn')) return;
+  S.finD = { lotes, fech, adis, divs, parcs, nfr, nfs, val, em: new Date() };
+  finDesenhar();
+}
+function finDesenhar() {
+  const box = $('#fn'), H = S.finD; if (!box || !H || S.view !== 'financeiro') return;
+  const { lotes } = H, fech = H.fech || [], adis = H.adis || [], divs = H.divs || [], nfr = H.nfr || [], nfs = H.nfs || [], val = H.val || [];
+  const falhou = [['fechamentos', H.fech], ['adiantamentos', H.adis], ['divergências', H.divs], ['parceiros', H.parcs], ['situação das NFs', H.nfr], ['notas fiscais', H.nfs], ['validação do financeiro', H.val]].filter(x => x[1] == null).map(x => x[0]);
+  const cm = Object.fromEntries(S.comps.map(c => [c.id, c])), pm = Object.fromEntries((H.parcs || []).map(p => [p.id, p]));
+  const regiao = id => (pm[id] || {}).regiao || (S.parceiros.find(p => p.id === id) || {}).regiao || '—';
+  const mesDe = id => cm[id] ? nomeMes(cm[id].mes) : '—', mesCurto = id => mesDe(id).split('/')[0].toLowerCase();
+  const hoje = isoDia(new Date()), dm = iso => { const [, mo, d] = String(iso).slice(0, 10).split('-'); return `${d}/${mo}`; };
+  const difDias = (a, b) => Math.round((new Date(String(a).slice(0, 10) + 'T12:00:00') - new Date(String(b).slice(0, 10) + 'T12:00:00')) / 864e5);
+  const vF = f => +(f.a_pagar ?? f.valor_aprovado ?? f.valor_final) || 0, vA = a => +(a.valor_liquido ?? a.valor) || 0;
+  const adPago = a => !!a.pago_em || a.status === 'pago';
+  const soma = (xs, f) => xs.reduce((t, x) => t + (f(x) || 0), 0);
+  // conteúdo de cada lote
+  const cont = {}; lotes.forEach(l => { cont[l.id] = { fs: [], as: [] }; });
+  fech.forEach(f => { if (cont[f.lote_id]) cont[f.lote_id].fs.push(f); }); adis.forEach(a => { if (cont[a.lote_id]) cont[a.lote_id].as.push(a); });
+  const itensLote = l => cont[l.id].fs.length + cont[l.id].as.length;
+  const abertoLote = l => { const c = cont[l.id], fs = c.fs.filter(f => !f.pago_em), as = c.as.filter(a => !adPago(a)); return { n: fs.length + as.length, v: itensLote(l) ? soma(fs, vF) + soma(as, vA) : +l.total || 0 }; };
+  const conteudo = l => { const c = cont[l.id]; return [c.fs.length ? `${c.fs.length} fechamento${c.fs.length > 1 ? 's' : ''}` : '', c.as.length ? `${c.as.length} adiantamento${c.as.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ') || 'sem itens'; };
+  const abertos = lotes.filter(l => l.status !== 'pago'), pagos = lotes.filter(l => l.status === 'pago');
+  const quitado = l => itensLote(l) > 0 && abertoLote(l).n === 0;
+  const defasados = abertos.filter(quitado), aPagar = abertos.filter(l => !quitado(l));
+  const incompletos = pagos.filter(l => itensLote(l) > 0 && abertoLote(l).n > 0);
+
+  // ---- vencimentos: lotes em aberto, aprovados ainda sem lote e adiantamentos liberados sem lote ----
+  const venc = [];
+  aPagar.forEach(l => { const a = abertoLote(l), c = cont[l.id], tot = itensLote(l), pg = tot - a.n;
+    venc.push({ dt: l.data_pagamento, v: a.v, comp: l.competencia_id, txt: `<b>${esc(l.rotulo || l.descricao || 'Lote')}</b> · ${esc(mesDe(l.competencia_id))} · ${esc(conteudo(l))}`,
+      sub: l.status === 'gerado' ? 'Lote gerado; falta enviar ao financeiro.' : l.status === 'pago_parcial' || pg ? `Pago em parte: ${pg} de ${tot}.` : `Enviado ao financeiro${l.enviado_em ? ' em ' + dm(l.enviado_em) : ''}; aguardando pagamento.`, tipo: 'lote' }); });
+  const abertasIds = new Set(S.comps.filter(c => c.status === 'aberta').map(c => c.id));
+  const livres = fech.filter(f => abertasIds.has(f.competencia_id) && f.valor_aprovado != null && !f.pago_em && !f.lote_id);
+  const grp = {}; livres.forEach(f => { const c = cm[f.competencia_id], p = pm[f.parceiro_id] || {}, antec = f.antec_status === 'liberada' && f.antec_data;
+    const rot = antec ? 'Antecipação' : (p.dia_pagamento || 'Sem dia de pagamento no cadastro'), dt = antec ? f.antec_data : dataPagamento(p.dia_pagamento, c.mes);
+    const k = [f.competencia_id, rot, dt || ''].join('|'), g = grp[k] || (grp[k] = { comp: f.competencia_id, rot, dt, n: 0, v: 0 }); g.n++; g.v += vF(f); });
+  Object.values(grp).forEach(g => venc.push({ dt: g.dt, v: g.v, comp: g.comp, previsto: true, txt: `<b>${esc(g.rot)}</b> · ${esc(mesDe(g.comp))} · ${g.n} parceiro${g.n > 1 ? 's' : ''} aprovado${g.n > 1 ? 's' : ''}`, sub: 'Ainda sem lote: monte o lote em Pacote e pagamento.', tipo: 'previsto' }));
+  adis.filter(a => !a.lote_id && !adPago(a) && ['liberado', 'nf_recebida'].includes(a.status)).forEach(a => venc.push({ dt: a.data_pagamento, v: vA(a), comp: a.competencia_id, previsto: true,
+    txt: `<b>Adiantamento</b> · ${esc(regiao(a.parceiro_id))} · ${esc(mesDe(a.competencia_id))}`, sub: a.status === 'nf_recebida' ? 'Liberado, com NF recebida; ainda sem lote.' : 'Liberado; ainda sem lote.', tipo: 'adiantamento' }));
+  venc.sort((a, b) => String(a.dt || '9999').localeCompare(String(b.dt || '9999')));
+  venc.forEach(x => { const d = x.dt ? difDias(x.dt, hoje) : null; x.dias = d;
+    x.tom = d != null && d < 0 ? 'erro' : d != null && d <= 3 ? 'alerta' : 'neutro';
+    x.tag = d == null ? 'sem data' : (d < 0 ? 'venceu ' : x.previsto ? 'previsto ' : 'vence ') + dm(x.dt); });
+  const totalAberto = soma(venc, x => x.v), prox = venc.find(x => x.dias != null && x.dias >= 0), vencidos = venc.filter(x => x.dias != null && x.dias < 0);
+
+  // ---- conferências ----
+  const comPag = new Set(fech.filter(f => f.pago_em).map(f => f.competencia_id)); pagos.forEach(l => comPag.add(l.competencia_id));
+  const adFora = adis.filter(a => adPago(a) && !a.lote_id), feFora = fech.filter(f => f.pago_em && !f.lote_id);
+  const sitNF = {}; nfr.forEach(r => { sitNF[r.competencia_id + '|' + r.parceiro_id] = r.situacao; });
+  const fePagos = fech.filter(f => f.pago_em), semNF = H.nfr == null ? [] : fePagos.filter(f => sitNF[f.competencia_id + '|' + f.parceiro_id] !== 'conferida');
+  const nfAlerta = nfs.filter(n => n.checagens && (n.checagens.cnpj_confere === false || n.checagens.valor_confere_pdf === false) && !String(n.observacao || '').trim());
+  const divPag = divs.filter(d => comPag.has(d.competencia_id) && d.situacao === 'em_analise'), divPorComp = {};
+  const divParc = divs.filter(d => comPag.has(d.competencia_id) && d.situacao === 'precisa_acao');
+  divPag.forEach(d => { const g = divPorComp[d.competencia_id] || (divPorComp[d.competencia_id] = { n: 0, v: 0, desde: null }); g.n++; g.v += +d.valor || 0; if (!g.desde || d.criado_em < g.desde) g.desde = d.criado_em; });
+  const semEnvio = pagos.filter(l => !l.enviado_em);
+  const cVal = S.comps.filter(c => comPag.has(c.id)).sort((a, b) => b.mes.localeCompare(a.mes))[0];
+  const nVal = cVal ? val.filter(v => v.competencia_id === cVal.id).length : 0, nFechVal = cVal ? fech.filter(f => f.competencia_id === cVal.id && f.valor_aprovado != null).length : 0;
+
+  const tab = (cab, linhas) => `<div class="tabela"><table class="rb-tab"><thead><tr>${cab.map(c => `<th${/^n:/.test(c) ? ' class="n"' : ''}>${c.replace(/^n:/, '')}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
+  const checks = [];
+  const chk = (tom, tag, txt, valor, det, href, comp, rot) => checks.push({ tom, tag, txt, valor, det, href, comp, rot: rot == null ? 'Abrir a tela onde se resolve' : rot });
+  // 1. situação do lote desatualizada
+  if (defasados.length || incompletos.length) chk('alerta', `${defasados.length + incompletos.length} lote${defasados.length + incompletos.length > 1 ? 's' : ''}`,
+    `<b>Lote com situação desatualizada:</b> ${defasados.length ? `${defasados.length} com tudo pago e o lote ainda como "${defasados.length > 1 ? 'em aberto' : (ST_LOTE[defasados[0].status] || [defasados[0].status])[0].toLowerCase()}"` : ''}${defasados.length && incompletos.length ? '; ' : ''}${incompletos.length ? `${incompletos.length} marcado como pago com item ainda sem pagamento` : ''}`,
+    soma([...defasados, ...incompletos], l => +l.total),
+    tab(['Lote', 'Competência', 'Data', 'Conteúdo', 'n:Valor', 'Situação no portal'], [...defasados, ...incompletos].map(l => `<tr><td><b>${esc(l.rotulo || l.descricao || 'Lote')}</b></td><td>${esc(mesDe(l.competencia_id))}</td><td>${fmtD(l.data_pagamento)}</td><td>${esc(conteudo(l))}${quitado(l) ? ', tudo pago' : `, ${abertoLote(l).n} sem pagamento`}</td><td class="n">${BRL(l.total)}</td><td>${esc((ST_LOTE[l.status] || [l.status])[0])}</td></tr>`))
+      + '<p class="nota">O pagamento foi registrado por fora do lote (por exemplo, direto no adiantamento), e a situação do lote não acompanhou. Não há valor em aberto aqui. O portal ainda não tem botão para acertar a situação de um lote que já está todo pago.</p>', '#pacote', (defasados[0] || incompletos[0]).competencia_id, 'Abrir o lote em Pacote e pagamento');
+  else chk('bom', 'ok', '<b>Situação dos lotes confere</b> com o que está pago dentro de cada um', null, null, '#pacote');
+  // 2. pagamentos fora de lote
+  if (adFora.length || feFora.length) chk('alerta', `${adFora.length + feFora.length} pagamento${adFora.length + feFora.length > 1 ? 's' : ''}`, `<b>Pago fora de lote:</b> ${[adFora.length ? `${adFora.length} adiantamento${adFora.length > 1 ? 's' : ''}` : '', feFora.length ? `${feFora.length} fechamento${feFora.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ')} sem capa nem pacote para o financeiro`,
+    soma(adFora, vA) + soma(feFora, vF),
+    tab(['Parceiro', 'O quê', 'Competência', 'Pago em', 'n:Valor pago', 'Observação'], [...adFora.map(a => `<tr><td><b>${esc(regiao(a.parceiro_id))}</b></td><td>Adiantamento</td><td>${esc(mesDe(a.competencia_id))}</td><td>${fmtD(a.pago_em || a.data_pagamento)}</td><td class="n">${BRL(vA(a))}</td><td class="rb-resumo">${esc(rbCurto(a.observacao, 160))}</td></tr>`),
+      ...feFora.map(f => `<tr><td><b>${esc(regiao(f.parceiro_id))}</b></td><td>Fechamento</td><td>${esc(mesDe(f.competencia_id))}</td><td>${fmtD(f.pago_em)}</td><td class="n">${BRL(vF(f))}</td><td></td></tr>`)]), '#adiantamentos', (adFora[0] || feFora[0]).competencia_id);
+  else chk('bom', 'ok', '<b>Nenhum pagamento fora de lote</b>', null, null, '#pacote');
+  // 3. pago sem NF conferida
+  if (H.nfr != null) { if (semNF.length) chk('erro', `${semNF.length} pago${semNF.length > 1 ? 's' : ''}`, `<b>Fechamento pago sem NF conferida</b>`, soma(semNF, vF),
+      tab(['Parceiro', 'Competência', 'Pago em', 'n:Valor', 'Situação da NF'], semNF.map(f => `<tr><td><b>${esc(regiao(f.parceiro_id))}</b></td><td>${esc(mesDe(f.competencia_id))}</td><td>${fmtD(f.pago_em)}</td><td class="n">${BRL(vF(f))}</td><td>${esc((SIT_NF[sitNF[f.competencia_id + '|' + f.parceiro_id]] || ['sem NF'])[0])}</td></tr>`)), '#notas', semNF[0].competencia_id);
+    else if (fePagos.length) chk('bom', 'ok', `<b>${fmtN(fePagos.length)} fechamentos pagos, todos com NF conferida</b>`, null, null, '#notas'); }
+  // 4. NF conferida com alerta da leitura e sem observação
+  if (nfAlerta.length) chk('alerta', `${nfAlerta.length} NF${nfAlerta.length > 1 ? 's' : ''}`, `<b>NF conferida em que a leitura automática não bateu</b> (CNPJ ou valor) e ninguém anotou o motivo`, soma(nfAlerta, n => +n.valor),
+    tab(['Parceiro', 'Competência', 'NF', 'n:Valor registrado', 'O que não bateu'], nfAlerta.slice().sort((a, b) => (cm[b.competencia_id] || {}).mes > (cm[a.competencia_id] || {}).mes ? 1 : (cm[b.competencia_id] || {}).mes < (cm[a.competencia_id] || {}).mes ? -1 : (+b.valor || 0) - (+a.valor || 0)).map(n => { const k = n.checagens, oq = [];
+      if (k.cnpj_confere === false) oq.push('CNPJ da nota diferente do cadastro do parceiro');
+      if (k.valor_confere_pdf === false) oq.push(`valor registrado não aparece no PDF${k.valor_lido != null ? ` (lido: ${BRL(k.valor_lido)})` : ''}`);
+      return `<tr><td><b>${esc(regiao(n.parceiro_id))}</b></td><td>${esc(mesDe(n.competencia_id))}</td><td>${esc(n.numero || '—')}</td><td class="n">${BRL(n.valor)}</td><td class="rb-resumo">${esc(oq.join('; '))}</td></tr>`; }))
+      + '<p class="nota">Pode haver explicação (uma nota dividida entre praças, CNPJ de filial). O ponto é que a conferência passou sem registro do motivo.</p>', '#notas', nfAlerta[0].competencia_id);
+  else if (H.nfs != null && nfs.length) chk('bom', 'ok', '<b>Nenhuma NF conferida com alerta de leitura sem observação</b>', null, null, '#notas');
+  // 5. divergências de meses já pagos
+  const dc = Object.entries(divPorComp).sort((a, b) => (cm[a[0]] || {}).mes > (cm[b[0]] || {}).mes ? 1 : -1);
+  if (dc.length) chk('alerta', `${fmtN(divPag.length)} itens`, `<b>Divergências ainda em análise em ${dc.length > 1 ? 'meses que já foram pagos' : 'mês que já foi pago'}:</b> ${dc.map(([id, g]) => `${mesCurto(id)} ${fmtN(g.n)}`).join(' · ')}`, soma(divPag, d => +d.valor),
+    tab(['Competência', 'n:Itens em análise', 'n:Valor', 'Em aberto desde', ''], dc.map(([id, g]) => `<tr><td><b>${esc(mesDe(id))}</b>${cm[id] && cm[id].status === 'fechada' ? ' <span class="rb-fraco">(fechada)</span>' : ''}</td><td class="n">${fmtN(g.n)}</td><td class="n">${BRL(g.v)}</td><td>${g.desde ? fmtD(g.desde) : '—'}</td><td class="n"><a class="btn sec peq" href="#conferencia" data-comp="${id}">Abrir a conferência</a></td></tr>`))
+      + `<p class="nota">Cada item ficou sem decisão (aceitar ou glosar) e o parceiro foi pago pelo valor aprovado. Decidir agora define se há desconto a levar para o próximo mês.${divParc.length ? ` Fora dessa conta, ${fmtN(divParc.length)} ${divParc.length > 1 ? 'itens esperam' : 'item espera'} resposta do parceiro (${BRL(soma(divParc, d => +d.valor))}).` : ''}</p>`, '#conferencia', dc[dc.length - 1][0], '');
+  else if (H.divs != null) chk('bom', 'ok', '<b>Nenhuma divergência em análise em mês já pago</b>', null, null, '#conferencia');
+  // 6 e 7. informativos
+  if (pagos.length) chk('neutro', `${semEnvio.length} de ${pagos.length}`, `<b>Lotes pagos sem registro de envio ao financeiro:</b> o botão "Marcar enviado" não foi usado${semEnvio.length === pagos.length ? ' em nenhum deles' : ''}`, null,
+    semEnvio.length ? tab(['Lote', 'Competência', 'Data', 'n:Valor'], semEnvio.slice().reverse().map(l => `<tr><td><b>${esc(l.rotulo || l.descricao || 'Lote')}</b></td><td>${esc(mesDe(l.competencia_id))}</td><td>${fmtD(l.data_pagamento)}</td><td class="n">${BRL(l.total)}</td></tr>`)) + '<p class="nota">Sem essa marca, o portal não mostra quando o pacote saiu para o financeiro.</p>' : null, '#pacote', null, 'Abrir Pacote e pagamento');
+  if (cVal && nFechVal && H.val != null) chk('neutro', `${nVal} de ${nFechVal}`, `<b>Validação do financeiro em ${esc(mesCurto(cVal.id))}:</b> ${nVal ? `${nVal} parceiro${nVal > 1 ? 's' : ''} validado${nVal > 1 ? 's' : ''} no portal` : 'nenhum parceiro validado no portal'}`, null, null, '#notas', cVal.id);
+  const ORDC = { erro: 0, alerta: 1, neutro: 2, bom: 3 }; checks.sort((a, b) => ORDC[a.tom] - ORDC[b.tom]);
+  const pendentes = checks.filter(c => c.tom === 'erro' || c.tom === 'alerta').length;
+
+  // ---- pagamentos registrados ----
+  const mesAt = hoje.slice(0, 7), pagosMes = pagos.filter(l => String(l.pago_em || '').slice(0, 7) === mesAt), foraMes = adFora.filter(a => String(a.pago_em || '').slice(0, 7) === mesAt);
+  const vMes = soma(pagosMes, l => +l.total) + soma(foraMes, vA);
+  const hist = pagos.slice().sort((a, b) => String(b.pago_em || b.data_pagamento).localeCompare(String(a.pago_em || a.data_pagamento))).slice(0, 12);
+  const dif = l => l.pago_em && l.data_pagamento ? difDias(l.pago_em, l.data_pagamento) : null;
+  const difTxt = d => d == null ? '—' : d === 0 ? 'no dia' : d > 0 ? `<b class="${d > 3 ? 'ruim' : ''}">${d} dia${d > 1 ? 's' : ''} depois</b>` : `${-d} dia${d < -1 ? 's' : ''} antes`;
+  const atrasos = hist.map(dif).filter(d => d != null && d > 0);
+
+  // ---- números do topo ----
+  const cAb = S.comps.filter(c => c.status === 'aberta').sort((a, b) => a.mes.localeCompare(b.mes))[0];
+  const fAb = cAb ? fech.filter(f => f.competencia_id === cAb.id && f.valor_aprovado != null) : [], pgAb = fAb.filter(f => f.pago_em).length;
+  const kpi = (rot, num, sub, cls, href, comp) => `<a class="hj-kpi ${cls || ''}" href="${href}"${comp ? ` data-comp="${comp}"` : ''}><small>${rot}</small><b>${num}</b><span>${sub}</span></a>`;
+  const kpis = [
+    kpi('Em aberto para pagar', BRL(totalAberto), vencidos.length ? `${vencidos.length} vencido${vencidos.length > 1 ? 's' : ''} sem registro de pagamento` : prox ? `próximo: ${dm(prox.dt)}${prox.dias === 0 ? ' (hoje)' : prox.dias === 1 ? ' (amanhã)' : ` (em ${prox.dias} dias)`}` : venc.length ? 'sem data definida' : 'nada em aberto', vencidos.length ? 'ruim' : venc.length ? '' : 'bom', '#pacote', (venc[0] || {}).comp),
+    kpi(`Pago em ${MESES[+mesAt.slice(5) - 1].toLowerCase()}`, BRL(vMes), pagosMes.length || foraMes.length ? `${pagosMes.length} lote${pagosMes.length === 1 ? '' : 's'}${foraMes.length ? ` · ${foraMes.length} fora de lote` : ''}, pela data do pagamento` : 'nenhum pagamento registrado no mês', vMes ? 'bom' : '', '#pacote', (pagosMes[0] || {}).competencia_id),
+    kpi('Em análise depois de pago', BRL(soma(divPag, d => +d.valor)), divPag.length ? `${fmtN(divPag.length)} divergências sem decisão` : 'nenhuma divergência pendente', divPag.length ? 'atencao' : 'bom', '#conferencia', dc.length ? dc[dc.length - 1][0] : null),
+    kpi(cAb ? `${nomeMes(cAb.mes).split('/')[0]}, competência aberta` : 'Competência', cAb ? (fAb.length ? `${pgAb} de ${fAb.length}` : '—') : '—', !cAb ? 'nenhuma competência aberta' : !fAb.length ? 'ainda sem fechamento aprovado' : pgAb === fAb.length ? 'todos pagos: falta fechar a competência' : `${fAb.length - pgAb} sem pagamento registrado`, cAb && fAb.length && pgAb === fAb.length ? 'atencao' : '', '#pacote', cAb ? cAb.id : null),
+  ].join('');
+
+  const linhaV = x => `<a class="hj-item ${x.tom}" href="#pacote"${x.comp ? ` data-comp="${x.comp}"` : ''}><span class="hj-tag">${esc(x.tag)}</span><span class="hj-txt">${x.txt}<small>${esc(x.sub)}</small></span><span class="hj-val num">${BRL(x.v)}</span><span class="hj-ir" aria-hidden="true">›</span></a>`;
+  const linhaC = c => { const cab = `<span class="hj-tag">${esc(c.tag)}</span><span class="hj-txt">${c.txt}</span>${c.valor != null ? `<span class="hj-val num">${BRL(c.valor)}</span>` : ''}`;
+    return c.det ? `<details class="fn-det"><summary class="hj-item ${c.tom}">${cab}<span class="hj-ir fn-seta" aria-hidden="true">›</span></summary><div class="fn-det-in">${c.det}${c.href && c.rot ? `<div><a class="btn sec peq" href="${c.href}"${c.comp ? ` data-comp="${c.comp}"` : ''}>${c.rot}</a></div>` : ''}</div></details>`
+      : `<a class="hj-item ${c.tom}" href="${c.href || '#pacote'}"${c.comp ? ` data-comp="${c.comp}"` : ''}>${cab}<span class="hj-ir" aria-hidden="true">›</span></a>`; };
+  box.innerHTML = `
+    ${falhou.length ? `<div class="msg alerta">Não foi possível ler: ${esc(falhou.join(', '))}. Os itens que dependem disso ficaram de fora.</div>` : ''}
+    <section class="hj-kpis">${kpis}</section>
+    <section class="hj-sec"><h2>Vencimentos <span class="hj-cont">${venc.length}</span></h2>
+      ${venc.length ? `<div class="hj-lista">${venc.map(linhaV).join('')}</div>` : '<p class="msg ok">Nenhum pagamento em aberto: não há lote esperando pagamento nem parceiro aprovado fora de lote.</p>'}</section>
+    <section class="hj-sec"><h2>Conferência depois do pagamento <span class="hj-cont">${pendentes} para ver</span></h2><p class="nota" style="margin:-6px 0 0">O portal confere sozinho o que já foi pago. Clique numa linha para ver os itens.</p>
+      <div class="hj-lista">${checks.map(linhaC).join('')}</div></section>
+    <section class="hj-sec"><h2>Pagamentos registrados <span class="rb-fraco">últimos ${hist.length} lotes</span></h2>
+      ${hist.length ? tab(['Lote', 'Competência', 'Conteúdo', 'n:Valor', 'Previsto para', 'Pago em', 'Registro × previsto'], hist.map(l => `<tr><td><b>${esc(l.rotulo || l.descricao || 'Lote')}</b></td><td>${esc(mesDe(l.competencia_id))}</td><td>${esc(conteudo(l))}</td><td class="n">${BRL(l.total)}</td><td>${fmtD(l.data_pagamento)}</td><td>${fmtD(l.pago_em)}</td><td>${difTxt(dif(l))}</td></tr>`))
+        + `<p class="nota">"Pago em" é a data informada ao registrar o pagamento do lote.${atrasos.length ? ` Em ${atrasos.length} de ${hist.length} lotes ela ficou depois da data prevista (média de ${(atrasos.reduce((a, b) => a + b, 0) / atrasos.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias): ou o pagamento atrasou, ou o registro foi feito depois.` : ''}</p>` : '<p class="nota">Nenhum lote pago ainda.</p>'}</section>
+    <p class="nota">Lido às ${H.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Entram as competências abertas e as que já tiveram lote no portal; os meses anteriores foram importados sem o controle de pagamento.</p>`;
+  box.querySelectorAll('[data-comp]').forEach(a => a.addEventListener('click', () => { S.compId = a.dataset.comp; S.umovPrev = null; }));
 }
 
 // Admin vê exatamente a tela do parceiro escolhido, só para consulta
@@ -673,7 +1020,7 @@ function rotear() {
 function casca() {
   const achou = SECOES.find(x => x[2].some(v => v[0] === S.view)), sec = achou || SECOES[0];
   S.secUlt = S.secUlt || {}; if (achou) S.secUlt[sec[0]] = S.view;
-  const destino = x => x[0] === 'robos' ? 'robos' : (S.secUlt[x[0]] || x[2][0][0]);
+  const destino = x => S.secUlt[x[0]] || x[2][0][0];
   app.innerHTML = `
   <div class="sistema adm">
     <aside class="menu">
@@ -687,7 +1034,7 @@ function casca() {
       <div class="rodape"><span>${esc(S.user.email)}<br><small style="opacity:.6">versão ${VERSAO}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap">${temaBtn()}<button id="sair">Sair</button></span></div>
     </aside>
     <div class="conteudo">
-      ${sec[2].length > 1 && sec[0] !== 'robos' ? `<nav class="sec-abas" aria-label="Telas de ${esc(sec[1])}">${sec[2].map(([id, nome]) => `<a href="#${id}" class="${id === S.view ? 'on' : ''}"><span>${nome}</span><span class="badge" data-badge="${id}" hidden></span></a>`).join('')}</nav>` : ''}
+      ${sec[2].length > 1 ? `<nav class="sec-abas" aria-label="Telas de ${esc(sec[1])}">${sec[2].map(([id, nome]) => `<a href="#${id}" class="${id === S.view ? 'on' : ''}"><span>${nome}</span>${id === 'torre' ? '' : `<span class="badge" data-badge="${id}" hidden></span>`}</a>`).join('')}</nav>` : ''}
       <main id="main"></main>
     </div>
   </div>`;
@@ -5460,6 +5807,16 @@ function proximaCron(expr, de = new Date()) {
 }
 // execução cancelada por nós (ex.: para aplicar uma mudança) não é falha do robô
 const RX_INTERROMPIDO = /due to user request|^job canceled/i;
+// "Sem rodar no prazo" exige uma saída perdida: a primeira prevista na agenda depois da última rodada boa já passou (com folga).
+// Sem isso, robô que só roda em dia útil aparecia atrasado toda madrugada e todo fim de semana.
+const ROBO_SAIDA = {};
+function roboPerdeuSaida(r, okEm, agora) {
+  if (!r.schedule) return true;
+  const k = r.jobname + '|' + r.schedule + '|' + Math.floor(okEm / 60000);
+  if (!(k in ROBO_SAIDA)) { const d = proximaCron(r.schedule, new Date(okEm)); ROBO_SAIDA[k] = d ? +d : null; }
+  const prox = ROBO_SAIDA[k], folga = r.jobid != null ? Math.min(60, Math.max(5, (+r.tolerancia_min || 90) * 0.15)) : 90;
+  return prox == null || prox + folga * 60000 < agora;
+}
 function statusRobo(r, agora = new Date()) {
   const u = r.ultima || {};
   if (!r.active && /^umov-(backfill|outubro)/.test(r.jobname || '') && (r.ultima || {}).status === 'succeeded') return ['concluido', 'Concluído · carga terminada', 'var(--eco)'];
@@ -5467,7 +5824,8 @@ function statusRobo(r, agora = new Date()) {
   if (u.status === 'running' || u.status === 'starting') return ['rodando', 'Rodando agora', 'var(--off2)'];
   if (u.status === 'failed' && RX_INTERROMPIDO.test(u.msg || '')) return ['interrompido', 'Interrompido manualmente', 'var(--alert)'];
   if (u.status === 'failed') return ['falha', 'Falhou na última execução', 'var(--brand)'];
-  if (r.ultimo_ok && (agora - new Date(r.ultimo_ok)) / 60000 > r.tolerancia_min) return ['atrasado', 'Sem rodar no prazo', 'var(--alert)'];
+  const okEm = Math.max(r.ultimo_ok ? +new Date(r.ultimo_ok) : 0, r.ultimo_rodou ? +new Date(r.ultimo_rodou) : 0);
+  if (okEm && (agora - okEm) / 60000 > r.tolerancia_min && roboPerdeuSaida(r, okEm, +agora)) return ['atrasado', 'Sem rodar no prazo', 'var(--alert)'];
   if (!u.status) return ['aguardando', 'Aguardando a 1ª execução', 'var(--muted)'];
   return ['ok', 'Funcionando', 'var(--eco)'];
 }
@@ -5530,7 +5888,7 @@ function anelTorre(ok, total, cor) {
     <circle cx="65" cy="65" r="${r}" fill="none" stroke="var(--rule)" stroke-width="12"/>
     <circle cx="65" cy="65" r="${r}" fill="none" stroke="${cor}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 65 65)"/>
     <text x="65" y="64" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ink)">${ok}/${total}</text>
-    <text x="65" y="86" text-anchor="middle" font-size="12" fill="var(--muted)">robôs ok</text></svg>`;
+    <text x="65" y="86" text-anchor="middle" font-size="13" fill="var(--muted)">robôs ok</text></svg>`;
 }
 // linha do tempo: 24 h para trás + 6 h para frente, uma faixa por robô ativo
 function linhaTempoTorre(lista, agora) {
@@ -5783,6 +6141,7 @@ const RB_CSS = `#rb-abas{display:flex;flex-wrap:wrap;align-items:center;justify-
 function robosAbasMontar(m, atual) {
   if (!$('#rb-css')) document.head.insertAdjacentHTML('beforeend', `<style id="rb-css">${RB_CSS}</style>`);
   try { localStorage.setItem('robosAba', atual); } catch (e) {}
+  return; // as abas agora são as da seção (casca); o Modo TV fica na Visão geral
   if (!m || m.closest('#rtv') || m.querySelector('#rb-abas')) { const b = m && m.querySelector('#rb-abas'); if (b) b.querySelectorAll('.seg a').forEach(a => a.classList.toggle('on', a.dataset.aba === atual)); return; }
   m.insertAdjacentHTML('afterbegin', `<div id="rb-abas"><nav class="seg" aria-label="Visões dos robôs">${ROBOS_ABAS.map(([id, t]) => `<a href="#${id}" data-aba="${id}" class="${id === atual ? 'on' : ''}">${t}</a>`).join('')}</nav>
     <button type="button" class="btn marca" id="rb-tv" style="min-height:44px">Modo TV geral</button></div>`);
@@ -5800,7 +6159,7 @@ function vTvRobos() {
     <div class="barra"><i id="rtv-barra"></i></div><main id="main"></main></div>`;
   const hora = () => { const z = $('#rtv-hora'); if (z) z.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
   hora(); S.rtvRelogio = setInterval(hora, 15000);
-  $('#rtv-sair').onclick = () => { pararTv(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = '#' + robosAbaAtual(); };
+  $('#rtv-sair').onclick = () => { pararTv(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); location.hash = '#robos'; };
   $('#rtv-full').onclick = () => { const t = $('#rtv'); document.fullscreenElement ? document.exitFullscreen() : (t.requestFullscreen && t.requestFullscreen().catch(() => {})); };
   document.onkeydown = ev => { if ($('#rtv') && ev.key === 'Escape' && !document.fullscreenElement) $('#rtv-sair').click(); };
   let i = 0;
@@ -5831,12 +6190,12 @@ const RN_CSS = `
 .rn-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .rn-card{border-radius:16px;padding:16px 18px;background:var(--surface);border:1px solid var(--rule);display:flex;flex-direction:column;gap:12px;min-width:0}
 .rn-card h3{margin:0;font-size:15px;font-weight:600}
-.rn-card .sub{margin:-8px 0 0;font-size:12px;color:var(--muted)}
+.rn-card .sub{margin:-8px 0 0;font-size:13px;color:var(--muted)}
 .rn-bar{height:12px;border-radius:6px;background:var(--rule-soft);overflow:hidden;display:flex}
 .rn-bar i{display:block;height:100%}
 .rn-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;font-size:13px}
 .rn-row b{font-variant-numeric:tabular-nums}
-.rn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.rn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
 .rn-leg span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .rn-funil{display:flex;flex-direction:column;gap:8px}
 .rn-funil div{border-radius:10px;padding:9px 14px;color:#fff;display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:0 auto;min-width:220px}
@@ -5861,12 +6220,12 @@ async function vRoboNumeros() {
   const IC = { cte: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>', canh: '<path d="M4 7h16v10H4z"/><path d="M8 13l2.5 2.5L16 10"/>', zap: '<path d="M21 12a9 9 0 01-13.5 7.8L3 21l1.3-4.4A9 9 0 1121 12z"/>', umov: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', $: '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>' };
   const tile = (c, i, v, t, x) => `<div class="rn-tile" style="--c:${c}"><span class="ic">${ic(i)}</span><span class="v">${v}</span><span class="t">${t}</span>${x ? `<span class="x">${x}</span>` : ''}</div>`;
   // canhotos por dia: barras (subidos) + linha (frete liberado)
-  const dia = D.canhotos_dia || [], W = 1100, H = 250, mL = 34, mR = 58, mT = 26, mB = 30, iw = W - mL - mR, ih = H - mT - mB;
+  const dia = D.canhotos_dia || [], W = 1100, H = 250, mL = 38, mR = 84, mT = 28, mB = 32, iw = W - mL - mR, ih = H - mT - mB;
   const maxS = Math.max(1, ...dia.map(d => n(d.subidos))), maxF = Math.max(1, ...dia.map(d => n(d.frete_liberado))), bw = dia.length ? iw / dia.length : iw;
   const xs = i => mL + bw * i + bw / 2, yS = v => mT + ih - ih * v / maxS, yF = v => mT + ih - ih * v / maxF;
-  const grade = [0, .5, 1].map(f => `<line x1="${mL}" x2="${W - mR}" y1="${mT + ih - ih * f}" y2="${mT + ih - ih * f}" stroke="var(--rule)" stroke-dasharray="3 4"/><text x="${mL - 6}" y="${mT + ih - ih * f + 4}" font-size="10" text-anchor="end" fill="var(--muted)">${Math.round(maxS * f)}</text><text x="${W - mR + 6}" y="${mT + ih - ih * f + 4}" font-size="10" fill="#1E9E6A">${Rk(maxF * f).replace('R$ ', '')}</text>`).join('');
+  const grade = [0, .5, 1].map(f => `<line x1="${mL}" x2="${W - mR}" y1="${mT + ih - ih * f}" y2="${mT + ih - ih * f}" stroke="var(--rule)" stroke-dasharray="3 4"/><text x="${mL - 6}" y="${mT + ih - ih * f + 4}" font-size="13" text-anchor="end" fill="var(--muted)">${Math.round(maxS * f)}</text><text x="${W - mR + 6}" y="${mT + ih - ih * f + 4}" font-size="13" fill="#1E9E6A">${Rk(maxF * f).replace('R$ ', '')}</text>`).join('');
   const barras = dia.map((d, i) => { const h = ih * n(d.subidos) / maxS, x = xs(i) - Math.min(28, bw * .55) / 2, w = Math.min(28, bw * .55);
-    return `<g><title>${fmtD(d.dia)}: ${N(d.subidos)} canhotos subidos · ${BRL2(d.frete_liberado)} de frete liberado · ${N(d.ja_tinha)} o portal já tinha</title><rect x="${x}" y="${mT + ih - h}" width="${w}" height="${Math.max(h, 1)}" rx="5" fill="var(--brand)"/>${n(d.subidos) ? `<text x="${xs(i)}" y="${mT + ih - h - 6}" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink)">${N(d.subidos)}</text>` : ''}<text x="${xs(i)}" y="${H - 10}" font-size="10" text-anchor="middle" fill="var(--muted)">${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}</text></g>`; }).join('');
+    return `<g><title>${fmtD(d.dia)}: ${N(d.subidos)} canhotos subidos · ${BRL2(d.frete_liberado)} de frete liberado · ${N(d.ja_tinha)} o portal já tinha</title><rect x="${x}" y="${mT + ih - h}" width="${w}" height="${Math.max(h, 1)}" rx="5" fill="var(--brand)"/>${n(d.subidos) ? `<text x="${xs(i)}" y="${mT + ih - h - 6}" font-size="13" font-weight="600" text-anchor="middle" fill="var(--ink)">${N(d.subidos)}</text>` : ''}<text x="${xs(i)}" y="${H - 10}" font-size="13" text-anchor="middle" fill="var(--muted)">${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}</text></g>`; }).join('');
   const linha = dia.length > 1 ? `<polyline points="${dia.map((d, i) => `${xs(i)},${yF(n(d.frete_liberado))}`).join(' ')}" fill="none" stroke="#1E9E6A" stroke-width="2.5" stroke-linejoin="round"/>${dia.map((d, i) => `<circle cx="${xs(i)}" cy="${yF(n(d.frete_liberado))}" r="3.5" fill="#1E9E6A"><title>${fmtD(d.dia)}: ${BRL2(d.frete_liberado)} liberado</title></circle>`).join('')}` : '';
   const grafico = dia.length ? `<svg class="rn-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Canhotos subidos por dia e frete liberado">${grade}${barras}${linha}</svg>` : '<p class="nota">Sem dados ainda.</p>';
   // funil dos canhotos
@@ -5882,7 +6241,7 @@ async function vRoboNumeros() {
   const porCli = {}; (D.ctes || []).forEach(c => { const k = c.cliente || '—'; porCli[k] = porCli[k] || { q: 0, v: 0, col: 0 }; porCli[k].q += n(c.qtd); porCli[k].v += n(c.valor); porCli[k].col++; });
   const CLI_COR = { Massei: '#DB2242', COMBAG: '#F2B544', 'Ideia e Costura': '#7C5CFF' };
   const cl = Object.entries(porCli).sort((a, b) => b[1].v - a[1].v), maxV = Math.max(1, ...cl.map(([, x]) => x.v));
-  const clientes = cl.map(([k, x]) => `<div class="rn-row"><span><b style="font-weight:600">${esc(k)}</b><br><span class="nota" style="font-size:11px">${N(x.q)} CT-es · ${N(x.col)} coleta(s)</span></span><div class="rn-bar"><i style="width:${100 * x.v / maxV}%;background:${CLI_COR[k] || 'var(--brand)'}"></i></div><b>${BRL2(x.v)}</b></div>`).join('');
+  const clientes = cl.map(([k, x]) => `<div class="rn-row"><span><b style="font-weight:600">${esc(k)}</b><br><span class="nota" style="font-size:13px">${N(x.q)} CT-es · ${N(x.col)} coleta(s)</span></span><div class="rn-bar"><i style="width:${100 * x.v / maxV}%;background:${CLI_COR[k] || 'var(--brand)'}"></i></div><b>${BRL2(x.v)}</b></div>`).join('');
   // dinheiro
   const din = [['Frete dos CT-es emitidos', n(K.ctes_frete), '#DB2242'], ['Frete liberado pelos canhotos', n(K.frete_liberado), '#1E9E6A'], ['Fatura Massei montada', n(K.fatura_valor), '#7C5CFF']], maxD = Math.max(1, ...din.map(d => d[1]));
   const dinheiro = din.map(([t, v, c]) => `<div class="rn-row" style="grid-template-columns:minmax(150px,210px) 1fr auto"><span>${t}</span><div class="rn-bar" style="height:16px"><i style="width:${100 * v / maxD}%;background:${c}"></i></div><b>${BRL2(v)}</b></div>`).join('');
@@ -5894,9 +6253,9 @@ async function vRoboNumeros() {
   const H1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   const pessoasHtml = `<div class="rn-card" style="border-top:4px solid var(--brand)"><div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">
       <div style="flex:0 0 auto;display:flex;align-items:center;gap:14px"><span style="display:flex;gap:2px;color:var(--brand)">${Array.from({ length: Math.max(1, Math.ceil(pessoas)) }, (_, i) => `<svg aria-hidden="true" width="34" height="46" viewBox="0 0 24 32" ><circle cx="12" cy="7" r="5.5" fill="currentColor"/><path d="M2 31c0-7 4.5-12 10-12s10 5 10 12z" fill="currentColor"/></svg>`).join('')}</span>
-        <div><div style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-1px">${N(pessoas)}</div><div style="font-size:14px;font-weight:600">${pessoas === 1 ? 'pessoa' : 'pessoas'} em tempo integral</div><div class="nota" style="font-size:11px">conta exata: ${pessoasEx.toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</div><div class="nota" style="font-size:12px">fariam à mão o que os robôs fizeram</div></div></div>
+        <div><div style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-1px">${N(pessoas)}</div><div style="font-size:14px;font-weight:600">${pessoas === 1 ? 'pessoa' : 'pessoas'} em tempo integral</div><div class="nota" style="font-size:13px">conta exata: ${pessoasEx.toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</div><div class="nota" style="font-size:13px">fariam à mão o que os robôs fizeram</div></div></div>
       <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:9px;min-width:0">
-        ${tarefas.map(x => `<div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto"><span>${x.t}<br><span class="nota" style="font-size:11px">${N(x.q)} × ${N(x.mi)} min</span></span><div class="rn-bar" style="height:14px"><i style="width:${100 * x.h / maxH}%;background:${x.c}"></i></div><b>${H1(x.h)} h</b></div>`).join('')}
+        ${tarefas.map(x => `<div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto"><span>${x.t}<br><span class="nota" style="font-size:13px">${N(x.q)} × ${N(x.mi)} min</span></span><div class="rn-bar" style="height:14px"><i style="width:${100 * x.h / maxH}%;background:${x.c}"></i></div><b>${H1(x.h)} h</b></div>`).join('')}
         <div class="rn-row" style="grid-template-columns:minmax(150px,200px) 1fr auto;border-top:1px solid var(--rule);padding-top:8px"><b>Total</b><span></span><b>${H1(hTot)} h</b></div></div></div>
     <p class="nota" style="margin:0">Critério: quantidade feita pelos robôs × minutos que uma pessoa leva em cada tarefa (informados por você), dividido por ${N(du)} dias úteis × ${H1(hd)} h por dia (${esc(TM.jornada || 'jornada de ' + H1(hd) + ' h')}). Não entram cancelamentos de CT-e, a fatura Massei nem as ${N(K.fotos_vistas)} fotos olhadas sem canhoto.</p></div>`;
   const ctesTab = (D.ctes || []).map(c => `<tr><td>${esc(c.data)}</td><td>${esc(c.cliente)}</td><td>${esc(c.coleta)}</td><td>${esc(c.numeracao)}</td><td class="num">${N(c.qtd)}</td><td class="num">${BRL2(c.valor)}</td></tr>`).join('');
@@ -6118,22 +6477,22 @@ function escCard3d(robos, mob = false) {
   const linhas = itens.map(x => { const s = ESC_ST[x.st], ehProx = x.t === proxT && !x.st, fut = !x.st;
     const ic = x.st === 'ok' ? '✓' : x.st === 'nada' ? '–' : x.st === 'esperando' ? '✋' : x.st === 'rodando' ? '●' : (x.st === 'atrasado' || x.st === 'falhou' || x.st === 'parado') ? '!' : '○';
     return `<div ${ehProx ? 'data-prox="1"' : ''} title="${esc(x.r.nome + ' · ' + hm(x.t) + (x.e && x.e.resumo ? ' · ' + x.e.resumo : ''))}" style="display:grid;grid-template-columns:44px 18px 1fr auto;gap:6px;align-items:center;padding:${mob ? 3 : 4}px 8px;border-radius:7px;${ehProx ? `background:${x.r.cor}26;outline:1px solid ${x.r.cor};` : x.st === 'atrasado' || x.st === 'falhou' || x.st === 'parado' ? 'background:#3A111888;' : x.st === 'esperando' ? 'background:#3A2A0E88;' : ''}${fut && !ehProx ? 'opacity:.75;' : ''}">
-      <span class="mono" style="font-size:${mob ? 11 : 12}px;color:${fut ? '#C9C9CC' : '#8E8D96'}">${hm(x.t)}</span>
-      <b class="${x.st === 'rodando' ? 'pisca' : ''}" style="text-align:center;font-size:12px;color:${s ? s[0] : x.r.cor}">${ic}</b>
-      <span style="font-size:${mob ? 11 : 12}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#F2F2F3"><span style="color:${x.r.cor}">●</span> ${esc(x.r.nome)}${x.fora ? ' <span style="color:#8E8D96">(extra)</span>' : ''}</span>
-      <span style="font-size:10px;color:${s ? s[0] : ehProx ? x.r.cor : '#8E8D96'};white-space:nowrap">${ehProx ? 'próxima · ' + durTxt(Math.round((x.t - agora) / 1000)) : s ? rot[x.st] : 'agendado'}</span></div>`; }).join('');
+      <span class="mono" style="font-size:13px;color:${fut ? '#C9C9CC' : '#8E8D96'}">${hm(x.t)}</span>
+      <b class="${x.st === 'rodando' ? 'pisca' : ''}" style="text-align:center;font-size:13px;color:${s ? s[0] : x.r.cor}">${ic}</b>
+      <span style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#F2F2F3"><span style="color:${x.r.cor}">●</span> ${esc(x.r.nome)}${x.fora ? ' <span style="color:#8E8D96">(extra)</span>' : ''}</span>
+      <span style="font-size:13px;color:${s ? s[0] : ehProx ? x.r.cor : '#8E8D96'};white-space:nowrap">${ehProx ? 'próxima · ' + durTxt(Math.round((x.t - agora) / 1000)) : s ? rot[x.st] : 'agendado'}</span></div>`; }).join('');
   const nPend = Q.pend.length + Q.atrasados.length;
   const feitas = Q.prevs.filter(p => ['ok', 'nada', 'esperando'].includes(p.st)).length;
-  const corpo = fechado ? '' : `<div id="esc3d-card-lista" style="max-height:${mob ? 200 : 400}px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px">${linhas || '<span style="font-size:12px;color:#8E8D96">Nenhuma rotina hoje.</span>'}</div>
-    ${Q.atrasados.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A1118;color:#FF8A99;font-size:12px"><b>${Q.atrasados.length}</b> rodada(s) com problema${Q.atrasados.map(p => `<div style="font-size:11px;margin-top:4px">! ${esc(p.r.nome)} das ${hm(p.t)} ${p.st === 'falhou' ? 'falhou' : p.st === 'parado' ? 'parou (sem fim)' : 'não rodou'}</div>`).join('')}</div>` : ''}
-    ${Q.voce.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A2A0E;color:#F2B544;font-size:12px"><b>${Q.voce.length}</b> pendência(s) esperando você
-      ${Q.voce.map(p => `<div style="display:flex;gap:6px;align-items:center;color:#E6D3A8;font-size:11px;margin-top:4px"><span style="flex:1">${esc(p.nota || p.texto || '')}${p.n > 1 ? ` <b style="color:#F2B544">×${p.n}</b>` : ''}</span><button type="button" data-resolver="${p.id}" style="cursor:pointer;background:#2A2830;border:1px solid #5A4312;color:#F2B544;border-radius:6px;font-size:10px;padding:1px 7px;min-height:24px">resolvido</button></div>`).join('')}</div>` : '<div style="margin-top:8px;font-size:11px;color:#7CE0A3">Nada pendente com você.</div>'}
-    ${Q.ger.length ? `<div style="margin-top:6px;font-size:11px;color:#8FB8E8">${Q.ger.length} com o Gerente, que passa de hora em hora</div>` : ''}`;
+  const corpo = fechado ? '' : `<div id="esc3d-card-lista" style="max-height:${mob ? 200 : 400}px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px">${linhas || '<span style="font-size:13px;color:#8E8D96">Nenhuma rotina hoje.</span>'}</div>
+    ${Q.atrasados.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A1118;color:#FF8A99;font-size:13px"><b>${Q.atrasados.length}</b> rodada(s) com problema${Q.atrasados.map(p => `<div style="font-size:13px;margin-top:4px">! ${esc(p.r.nome)} das ${hm(p.t)} ${p.st === 'falhou' ? 'falhou' : p.st === 'parado' ? 'parou (sem fim)' : 'não rodou'}</div>`).join('')}</div>` : ''}
+    ${Q.voce.length ? `<div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#3A2A0E;color:#F2B544;font-size:13px"><b>${Q.voce.length}</b> pendência(s) esperando você
+      ${Q.voce.map(p => `<div style="display:flex;gap:6px;align-items:center;color:#E6D3A8;font-size:13px;margin-top:4px"><span style="flex:1">${esc(p.nota || p.texto || '')}${p.n > 1 ? ` <b style="color:#F2B544">×${p.n}</b>` : ''}</span><button type="button" data-resolver="${p.id}" style="cursor:pointer;background:#2A2830;border:1px solid #5A4312;color:#F2B544;border-radius:6px;font-size:13px;padding:1px 7px;min-height:24px">resolvido</button></div>`).join('')}</div>` : '<div style="margin-top:8px;font-size:13px;color:#7CE0A3">Nada pendente com você.</div>'}
+    ${Q.ger.length ? `<div style="margin-top:6px;font-size:13px;color:#8FB8E8">${Q.ger.length} com o Gerente, que passa de hora em hora</div>` : ''}`;
   return `<div id="esc3d-card" style="position:absolute;${mob ? 'left:8px;right:8px;bottom:8px' : 'left:14px;top:14px;width:400px'};z-index:5;background:rgba(14,13,14,.86);border:1px solid #3E3C46;border-radius:14px;padding:10px 10px 10px;backdrop-filter:blur(4px);box-shadow:0 8px 24px #0008;font-family:Poppins,system-ui,sans-serif;color:#F2F2F3">
-    <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;flex:1">Agenda de hoje <span class="mono" style="font-size:11px;color:#7CE0A3">· ${feitas}/${Q.prevs.length} feitas</span></b>
-      ${Q.atrasados.length ? `<span class="pisca" style="font-size:11px;color:#FF5A6E;font-weight:700">${Q.atrasados.length} atrasada(s)</span>` : ''}
-      <button type="button" data-card3d="1" aria-label="${fechado ? 'Abrir' : 'Minimizar'} agenda" style="cursor:pointer;background:#2A2830;border:1px solid #3E3C46;color:#C9C9CC;border-radius:6px;font-size:11px;padding:2px 8px;min-height:26px">${fechado ? 'abrir' : '—'}</button></div>
-    ${fechado && Q.prox ? `<div style="font-size:11px;color:#A9A9AD;margin-top:4px">próxima: <b style="color:${Q.prox.r.cor}">${esc(Q.prox.r.nome)}</b> às ${hm(Q.prox.t)}</div>` : ''}${corpo}</div>`;
+    <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;flex:1">Agenda de hoje <span class="mono" style="font-size:13px;color:#7CE0A3">· ${feitas}/${Q.prevs.length} feitas</span></b>
+      ${Q.atrasados.length ? `<span class="pisca" style="font-size:13px;color:#FF5A6E;font-weight:700">${Q.atrasados.length} atrasada(s)</span>` : ''}
+      <button type="button" data-card3d="1" aria-label="${fechado ? 'Abrir' : 'Minimizar'} agenda" style="cursor:pointer;background:#2A2830;border:1px solid #3E3C46;color:#C9C9CC;border-radius:6px;font-size:13px;padding:2px 8px;min-height:26px">${fechado ? 'abrir' : '—'}</button></div>
+    ${fechado && Q.prox ? `<div style="font-size:13px;color:#A9A9AD;margin-top:4px">próxima: <b style="color:${Q.prox.r.cor}">${esc(Q.prox.r.nome)}</b> às ${hm(Q.prox.t)}</div>` : ''}${corpo}</div>`;
 }
 async function vEscritorio(tv = false) {
   if (!S.escDeleg) { S.escDeleg = true; document.addEventListener('click', ev => { const c = ev.target.closest && ev.target.closest('[data-card3d]'); if (!c) return; ev.stopPropagation(); S.escCardMin = !S.escCardMin; if (S.escT) desenharEscritorio(S.escT); }, true); document.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('[data-resolver]'); if (!b) return; ev.stopPropagation(); b.disabled = true; b.textContent = '…'; try { for (const id of String(b.dataset.resolver).split(',')) await q(sb.rpc('escritorio_resolver', { p_id: +id })); await escRecarregar(true); } catch (e) { b.textContent = 'Erro'; } }, true); }
@@ -6194,7 +6553,7 @@ async function escAtividade() {
   const txt = e => { const f = ESC_F[(ESC_R[e.robo] || {}).f]; return String(e.txt).replace(/^voltou em (\d+) s$/, (_, n) => `voltou${f ? ' de ' + f.nome : ''} em ${durTxt(+n)}`).replace(/^saiu para buscar$/, `saiu para buscar${f ? ' no ' + f.nome : ''}`); };
   const feedAntes = S.escFeedHtml;
   S.escFeedList = L; S.escFeedHtml = L.slice(0, 40).map(e => { const nv = ult && new Date(e.t) > ult;
-    return `<div class="${nv ? 'esc-novo' : ''}" style="display:flex;gap:8px;align-items:baseline;${nv ? 'background:#10301F;border-radius:6px;padding:0 6px;margin:0 -6px' : ''}"><span style="color:#8E8D96;flex:0 0 auto">${new Date(e.t).toLocaleTimeString('pt-BR')}</span><span style="color:${cor(e)};flex:0 0 auto">${esc(quem(e))}</span><span style="color:${e.tipo === 'campo' ? '#A9A9AD' : '#C9C9CC'}">${esc(txt(e))}</span>${nv ? '<b style="color:#7CE0A3;font-size:10px">NOVO</b>' : ''}</div>`; }).join('') || '<span style="color:#8E8D96">Sem atividade nas últimas 12 horas.</span>';
+    return `<div class="${nv ? 'esc-novo' : ''}" style="display:flex;gap:8px;align-items:baseline;${nv ? 'background:#10301F;border-radius:6px;padding:0 6px;margin:0 -6px' : ''}"><span style="color:#8E8D96;flex:0 0 auto">${new Date(e.t).toLocaleTimeString('pt-BR')}</span><span style="color:${cor(e)};flex:0 0 auto">${esc(quem(e))}</span><span style="color:${e.tipo === 'campo' ? '#A9A9AD' : '#C9C9CC'}">${esc(txt(e))}</span>${nv ? '<b style="color:#7CE0A3;font-size:13px">NOVO</b>' : ''}</div>`; }).join('') || '<span style="color:#8E8D96">Sem atividade nas últimas 12 horas.</span>';
   const f = $('#esc-feed'); if (f && (feedAntes !== S.escFeedHtml || !f.childElementCount)) { const st = f.scrollTop; f.innerHTML = S.escFeedHtml; f.scrollTop = st; }
   S.escConsulta = `consulta nº ${S.escN} às ${new Date().toLocaleTimeString('pt-BR')} · ${ult ? novos : L.length} novidade(s)`;
   const c = $('#esc-consulta'); if (c) c.textContent = S.escConsulta;
@@ -6279,7 +6638,7 @@ function desenharEscritorio(T) {
       <span class="mono" style="font-size:10px;background:#1F2A44;border:1px solid #4D9FFF;color:#BFD7FF;padding:1px 8px;border-radius:7px">Segurança LGPD</span>
       <span class="mono" style="font-size:9px;color:#8E8D96;margin-top:2px">próxima ronda ${gProx ? gProx.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '—'}</span>${escSegTxt(T)}</div>` : '';
 
-  const card = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column"><span class="mono" style="font-size:20px;font-weight:600;color:${c}">${v}</span><span style="font-size:11px;color:#A9A9AD">${t}</span></div>`;
+  const card = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column"><span class="mono" style="font-size:20px;font-weight:600;color:${c}">${v}</span><span style="font-size:13px;color:#A9A9AD">${t}</span></div>`;
   const topo = `<div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
       <span class="mono" style="font-size:13px;color:#A9A9AD"><span class="pisca" style="color:#FF5A6E">●</span> AO VIVO · <span id="esc-hora">${new Date().toLocaleTimeString('pt-BR')}</span></span>
       <div class="linha" style="gap:10px;flex-wrap:wrap">${card(viaj.length, 'em viagem agora', '#7CE0A3')}${card(novosHoje.toLocaleString('pt-BR'), 'atendimentos trazidos hoje')}${card(falhas24, 'falhas em 24h', falhas24 ? '#FF5A6E' : '#F2F2F3')}${card(((T.umov || {}).fila || 0).toLocaleString('pt-BR'), 'detalhes na fila')}${card(`${cnh.hoje_subidos || 0}<span style="font-size:12px;color:#A9A9AD"> / ${cnh.hoje_achados || 0}</span>`, cnh.hoje_sem_subir ? `canhotos subidos / achados hoje · <b style="color:#F2B544">${cnh.hoje_sem_subir} achados esperando subir</b>` : 'canhotos subidos / achados hoje', '#25D366')}${card(ctes.hoje_qtd || 0, 'CT-e emitidos hoje', '#FF5C8A')}${card((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(cnh.valor_subido), `frete liberado pelos canhotos${cnh.valor_hoje ? ' · hoje ' + (v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(cnh.valor_hoje) : ''}`, '#25D366')}</div></div>
@@ -6307,20 +6666,20 @@ function desenharEscritorio(T) {
     </div></div>
 `;
   const lado = `    <div class="linha" style="gap:14px;flex-wrap:wrap;align-items:stretch;margin-top:14px">
-      <section class="mono" style="flex:${S.escTv ? '1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column' : '1 1 420px'};background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:12px;line-height:1.85">
-        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:11px;color:#8E8D96">${esc(S.escConsulta || '')}</span></div>
+      <section class="mono" style="flex:${S.escTv ? '1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column' : '1 1 420px'};background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:14px 18px;font-size:13px;line-height:1.85">
+        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:13px;color:#8E8D96">${esc(S.escConsulta || '')}</span></div>
         <div id="esc-feed" style="overflow-y:auto;${S.escTv ? 'flex:1;min-height:0' : 'max-height:330px'};padding-right:6px">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>
       <section style="flex:${S.escTv ? '0 0 auto' : '1 1 300px'};background:#141317;border:1px solid #24232A;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:7px">
         <b style="font-size:15px">Quem busca o quê</b>
-        ${ESC_ANDARES.map(a => { const rs = robos.filter(r => a.salas.includes(r.f)); return rs.length ? `<div style="margin-top:4px;padding:3px 0 3px 8px;border-left:4px solid ${a.cor}"><b style="font-size:12px;color:${a.cor}">${a.nome}</b> <span style="font-size:11px;color:#8E8D96">· ${a.sub.split(' · ')[0]}, ${rs.length}</span></div>` + rs.map(r => `<div class="linha" data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="Ver as skills" style="justify-content:space-between;font-size:12px;cursor:pointer"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${(ESC_F[r.f] || {}).sala || ''}</span></div>`).join('') : ''; }).join('')}</section>
+        ${ESC_ANDARES.map(a => { const rs = robos.filter(r => a.salas.includes(r.f)); return rs.length ? `<div style="margin-top:4px;padding:3px 0 3px 8px;border-left:4px solid ${a.cor}"><b style="font-size:13px;color:${a.cor}">${a.nome}</b> <span style="font-size:13px;color:#8E8D96">· ${a.sub.split(' · ')[0]}, ${rs.length}</span></div>` + rs.map(r => `<div class="linha" data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="Ver as skills" style="justify-content:space-between;font-size:13px;cursor:pointer"><span><span style="color:${r.est === 'falha' ? '#FF5A6E' : r.cor}">●</span> ${esc(r.nome)}</span><span class="mono" style="color:#A9A9AD">${(ESC_F[r.f] || {}).sala || ''}</span></div>`).join('') : ''; }).join('')}</section>
     </div>`;
   S.escMob = !S.escTv && escMobAgora();
   if (S.escMob) {
     if (!$('#esc-mob-css')) document.head.insertAdjacentHTML('beforeend', `<style id="esc-mob-css">${ESC_MOB_CSS}</style>`);
     const cm = (v, t, c = '#F2F2F3') => `<div style="background:#17161A;border:1px solid #2A2930;border-radius:10px;padding:6px 6px;text-align:center;min-width:0"><span class="mono" style="font-size:15px;font-weight:600;color:${c};white-space:nowrap">${v}</span><div style="font-size:9px;line-height:1.2;color:#A9A9AD">${t}</div></div>`;
     const cards = cm(viaj.length, 'na rua', '#7CE0A3') + cm(novosHoje.toLocaleString('pt-BR'), 'atend. hoje') + cm(falhas24, 'falhas 24h', falhas24 ? '#FF5A6E' : '#F2F2F3') + cm(`${cnh.hoje_subidos || 0}/${cnh.hoje_achados || 0}`, 'canhotos', '#25D366') + cm(ctes.hoje_qtd || 0, 'CT-e hoje', '#FF5C8A') + cm((v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))(cnh.valor_subido).replace(',00', ''), 'frete dos canhotos', '#25D366');
-    const feed = `<section class="mono" style="margin-top:12px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:12px 14px;font-size:11px;line-height:1.8">
-        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:10px;color:#8E8D96">${esc(S.escConsulta || '')}</span></div>
+    const feed = `<section class="mono" style="margin-top:12px;background:#0B0B0D;border:1px solid #24232A;border-radius:16px;padding:12px 14px;font-size:13px;line-height:1.8">
+        <div class="linha" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:6px"><b style="font-family:Poppins,sans-serif;font-size:15px">Atividade ao vivo</b><span id="esc-consulta" style="font-size:13px;color:#8E8D96">${esc(S.escConsulta || '')}</span></div>
         <div id="esc-feed" style="overflow-y:auto;max-height:55vh">${S.escFeedHtml || '<span style="color:#8E8D96">Consultando…</span>'}</div></section>`;
     $('#esc').style.padding = '12px';
     if (!escPor(escMobilHtml(robos, cards, viaj.length, ult.novos || 0) + (S.escSala ? escSalaPalco(S.escSala, robos.filter(r => r.f === S.escSala), null) : '') + feed)) { esc3dMontar(robos); return; }
@@ -6354,7 +6713,7 @@ function desenharEscritorio(T) {
 // ===== Escritório no celular: salas em lista, robôs indo e voltando numa trilha, toque na sala para entrar =====
 function escAbasHtml(robos, viaj) {
   return `<div role="tablist" aria-label="Alas do escritório" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[{ id: 'predio', nome: 'Escritório inteiro', cor: '#F2F2F3' }, ...ESC_ANDARES].map(a => { const n = a.id === 'predio' ? viaj.length : robos.filter(r => (a.salas || []).includes(r.f) && r.est === 'viajando').length, fa = a.salas && robos.some(r => a.salas.includes(r.f) && r.est === 'falha'), on = S.escAndar === a.id;
-    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:11px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}${esc3dSim() ? `<button type="button" id="esc3d-qual" title="Trocar a qualidade do 3D" style="margin-left:auto;min-height:40px;cursor:pointer;font:inherit;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid #2A2930;background:#17161A;color:#C9C9CC">${esc3dAlta() ? '✨ Qualidade alta' : '⚡ Modo leve'}</button>` : ''}</div>`;
+    return `<button type="button" role="tab" aria-selected="${on}" data-andar="${a.id}" style="min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 14px;border-radius:10px;border:1px solid ${on ? a.cor : '#2A2930'};background:${on ? a.cor + '22' : '#17161A'};color:${on ? a.cor : '#C9C9CC'};display:flex;gap:8px;align-items:center">${a.nome}${n ? `<span class="mono" style="font-size:13px;background:#10301F;color:#7CE0A3;border-radius:8px;padding:0 6px">${n} ativo</span>` : ''}${fa ? '<span style="color:#FF5A6E">●</span>' : ''}</button>`; }).join('')}${esc3dSim() ? `<button type="button" id="esc3d-qual" title="Trocar a qualidade do 3D" style="margin-left:auto;min-height:40px;cursor:pointer;font:inherit;font-size:13px;padding:6px 12px;border-radius:10px;border:1px solid #2A2930;background:#17161A;color:#C9C9CC">${esc3dAlta() ? '✨ Qualidade alta' : '⚡ Modo leve'}</button>` : ''}</div>`;
 }
 // 3D: carrega o Three.js uma vez e reaproveita a mesma cena entre as atualizações
 async function esc3dGarantir() {
@@ -6511,25 +6870,25 @@ function escAbrirRobo(job) {
   const u = r.ultima || {}, est = escEstado(r), prox = r.schedule ? proximaCron(r.schedule) : null, pausado = !!(((S.escT || {}).pausas || {})[job] || {}).pausado;
   const dh = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—';
   const stc = { succeeded: ['ok', '#4CD98A'], failed: ['falhou', '#FF5A6E'], running: ['trabalhando', '#4D9FFF'], starting: ['saindo', '#4D9FFF'] };
-  const hist = (r.historico || []).slice(0, 8).map(h => { const [t, cc] = stc[h.status] || [h.status, '#C9C9CC']; return `<div style="display:flex;gap:10px;font-size:12px;padding:3px 0;border-bottom:1px solid #24232A"><span class="mono" style="color:#8E8D96;flex:0 0 auto">${dh(h.inicio)}</span><span style="color:${cc};flex:0 0 auto">${t}</span><span style="color:#A9A9AD;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.msg || '')}">${esc((h.msg || '').slice(0, 120))}</span></div>`; }).join('') || '<span style="color:#8E8D96;font-size:12px">Sem rodadas ainda.</span>';
+  const hist = (r.historico || []).slice(0, 8).map(h => { const [t, cc] = stc[h.status] || [h.status, '#C9C9CC']; return `<div style="display:flex;gap:10px;font-size:13px;padding:3px 0;border-bottom:1px solid #24232A"><span class="mono" style="color:#8E8D96;flex:0 0 auto">${dh(h.inicio)}</span><span style="color:${cc};flex:0 0 auto">${t}</span><span style="color:#A9A9AD;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.msg || '')}">${esc((h.msg || '').slice(0, 120))}</span></div>`; }).join('') || '<span style="color:#8E8D96;font-size:13px">Sem rodadas ainda.</span>';
   const skills = (ESC_SKILLS[job] || []).map(t => `<li style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><span style="color:${c.cor};flex:0 0 auto">✔</span><span>${esc(t)}</span></li>`).join('');
-  const treino = (ESC_TREINO[job] || []).map(t => `<li style="display:flex;gap:8px;padding:4px 0;color:#A9A9AD"><span style="color:#F2B544">◐</span><span>${esc(t)} <i style="font-size:11px">(em treino)</i></span></li>`).join('');
+  const treino = (ESC_TREINO[job] || []).map(t => `<li style="display:flex;gap:8px;padding:4px 0;color:#A9A9AD"><span style="color:#F2B544">◐</span><span>${esc(t)} <i style="font-size:13px">(em treino)</i></span></li>`).join('');
   const estTxt = est === 'viajando' ? ['trabalhando agora', '#4D9FFF'] : est === 'falha' ? ['última rodada falhou', '#FF5A6E'] : ['livre, andando pelo andar', '#4CD98A'];
   $('#esc-robo') && $('#esc-robo').remove();
   document.body.insertAdjacentHTML('beforeend', `<div id="esc-robo" role="dialog" aria-modal="true" aria-label="Ficha do robô ${esc(c.nome)}" style="position:fixed;inset:0;z-index:9999;background:#000000AA;display:flex;align-items:center;justify-content:center;padding:16px">
     <div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#141317;color:#F2F2F3;border:1px solid ${c.cor};border-radius:18px;box-shadow:0 0 40px ${c.cor}44;font-family:Poppins,system-ui,sans-serif">
       <div style="display:flex;gap:14px;align-items:center;padding:18px 20px;border-bottom:1px solid #24232A">
         <div style="flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:#1D1B21;border:2px solid ${c.cor};display:flex;align-items:center;justify-content:center">${escMiniRobo({ ...c, est: est === 'viajando' ? 'viajando' : 'parado', corpo: c.corpo || '#2C2B33' }, 46)}</div>
-        <div style="flex:1;min-width:0"><b style="font-size:19px;color:${c.cor}">${esc(c.nome)}</b><div style="font-size:12px;color:#A9A9AD">${esc(r.titulo || '')}</div>
-          <div style="font-size:12px;margin-top:4px"><span style="color:${estTxt[1]}">●</span> ${estTxt[0]} · <span style="color:#A9A9AD">${esc(an.nome || '')} · ${esc(f.sala || '')}</span></div></div>
+        <div style="flex:1;min-width:0"><b style="font-size:19px;color:${c.cor}">${esc(c.nome)}</b><div style="font-size:13px;color:#A9A9AD">${esc(r.titulo || '')}</div>
+          <div style="font-size:13px;margin-top:4px"><span style="color:${estTxt[1]}">●</span> ${estTxt[0]} · <span style="color:#A9A9AD">${esc(an.nome || '')} · ${esc(f.sala || '')}</span></div></div>
         <button type="button" id="esc-robo-x" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:12px;border:1px solid #2A2930;background:#1D1B21;color:#F2F2F3;font-size:18px;cursor:pointer">✕</button></div>
       <div style="padding:16px 20px;display:flex;flex-direction:column;gap:16px">
         ${r.descricao ? `<p style="margin:0;font-size:13px;color:#C9C9CC;line-height:1.5">${esc(r.descricao)}</p>` : ''}
-        <section><b style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Skills</b><ul style="list-style:none;margin:6px 0 0;padding:0;font-size:13px">${skills}${treino}</ul></section>
+        <section><b style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Skills</b><ul style="list-style:none;margin:6px 0 0;padding:0;font-size:13px">${skills}${treino}</ul></section>
         <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-          ${[['Quando sai', esc(r.frequencia || '—')], ['Próxima saída', prox ? dh(prox) : r.schedule ? '—' : 'sob demanda'], ['Última rodada', dh(u.inicio)], ['Rodadas ok 24h', String(r.ok_24h ?? 0)], ['Falhas 24h', String(r.falhas_24h ?? 0)], ['Duração média', r.duracao_media_s ? durTxt(+r.duracao_media_s) : '—']].map(([a, b]) => `<div style="background:#1B1A20;border:1px solid #2A2930;border-radius:10px;padding:8px 10px"><div style="font-size:10px;color:#8E8D96;text-transform:uppercase;letter-spacing:.06em">${a}</div><div style="font-size:13px;margin-top:2px">${b}</div></div>`).join('')}</section>
-        <section><b style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Últimas rodadas</b><div style="margin-top:6px">${hist}</div></section>
-        ${ESC_PAUSAVEL.includes(job) ? `<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid ${pausado ? '#F2B544' : '#2A2930'};background:${pausado ? '#2A2210' : '#1D1B21'}"><span style="flex:1;font-size:12px;color:${pausado ? '#F2B544' : '#A9A9AD'}">${pausado ? '⏸ Pausado: as próximas saídas não fazem nada até você dar play.' : '▶ Ligado: sai sozinho no horário.'}</span><button type="button" id="esc-robo-pausa" class="btn ${pausado ? '' : 'sec'} peq" style="min-height:44px">${pausado ? '▶ Dar play' : '⏸ Pausar'}</button></div>` : ''}
+          ${[['Quando sai', esc(r.frequencia || '—')], ['Próxima saída', prox ? dh(prox) : r.schedule ? '—' : 'sob demanda'], ['Última rodada', dh(u.inicio)], ['Rodadas ok 24h', String(r.ok_24h ?? 0)], ['Falhas 24h', String(r.falhas_24h ?? 0)], ['Duração média', r.duracao_media_s ? durTxt(+r.duracao_media_s) : '—']].map(([a, b]) => `<div style="background:#1B1A20;border:1px solid #2A2930;border-radius:10px;padding:8px 10px"><div style="font-size:13px;color:#8E8D96;text-transform:uppercase;letter-spacing:.06em">${a}</div><div style="font-size:13px;margin-top:2px">${b}</div></div>`).join('')}</section>
+        <section><b style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#A9A9AD">Últimas rodadas</b><div style="margin-top:6px">${hist}</div></section>
+        ${ESC_PAUSAVEL.includes(job) ? `<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid ${pausado ? '#F2B544' : '#2A2930'};background:${pausado ? '#2A2210' : '#1D1B21'}"><span style="flex:1;font-size:13px;color:${pausado ? '#F2B544' : '#A9A9AD'}">${pausado ? '⏸ Pausado: as próximas saídas não fazem nada até você dar play.' : '▶ Ligado: sai sozinho no horário.'}</span><button type="button" id="esc-robo-pausa" class="btn ${pausado ? '' : 'sec'} peq" style="min-height:44px">${pausado ? '▶ Dar play' : '⏸ Pausar'}</button></div>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sec peq" id="esc-robo-sala" style="min-height:44px">Ver a sala</button></div>
       </div></div></div>`);
   const fechar = () => { const m = $('#esc-robo'); if (m) m.remove(); document.removeEventListener('keydown', tecla); };
@@ -6752,7 +7111,7 @@ function tvGeralOp() {
   S.tvTroca = setTimeout(() => { if (S.tvGeral && S.view === 'tv') { S.tvSl = 0; vTvDir(); } }, TV_GERAL_OP_SEG * 1000);
 }
 function tvSair() { pararTv(); S.tvGeral = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  if (S.perfil.papel === 'admin') location.hash = '#torre'; else location.reload(); }
+  if (S.perfil.papel === 'admin') location.hash = '#robos'; else location.reload(); }
 async function vTv() {
   pararTv();
   app.innerHTML = `<div class="tv" id="tv">
