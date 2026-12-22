@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1830';
+const VERSAO = '2026.12.22-1900';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -134,47 +134,48 @@ function popAviso(html, abrir) {
 }
 
 function telaLogin(aba = 'entrar', msg = '') {
+  const T = { entrar: ['Entrar', 'Use o e-mail e a senha do portal.'], primeiro: ['Primeiro acesso', 'Digite o e-mail e o código que a GSM enviou e crie a sua senha.'],
+    senha: ['Nova senha', 'Digite o código de nova senha que a GSM enviou (vale 2 dias) e escolha a nova senha.'] }[aba] || ['Entrar', ''];
+  const campo = (id, rot, attrs, extra = '') => `<div class="lg-campo"><label for="${id}">${rot}</label><input id="${id}" ${attrs} required>${extra}</div>`;
+  const campoSenha = (id, rot, auto, extra = '') => `<div class="lg-campo"><label for="${id}">${rot}</label><span class="lg-senha"><input id="${id}" type="password" autocomplete="${auto}" required><button type="button" class="lg-ver" data-ver="${id}" aria-pressed="false">Mostrar</button></span>${extra}</div>`;
+  const abaBtn = (k, t) => `<button type="button" role="tab" aria-selected="${aba === k}" data-aba="${k}" class="${aba === k ? 'on' : ''}">${t}</button>`;
   app.innerHTML = `
-  <div class="login">
+  <div class="login lg">
     <section class="login-lado" aria-label="Sobre o portal">
       <img src="logo_escuro.png" alt="GSM Log">
-      <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="lg-fala">
         <div class="eyebrow">Portal de Fechamento</div>
-        <h1>Fechamento mensal<br>de última milha</h1>
+        <h1>Fechamento mensal <br>de última milha</h1>
         <p>Relatórios dos parceiros conferidos com o Umov, aprovação, notas fiscais e pagamento num só lugar.</p>
+        <ol class="passos">
+          <li><b>1</b><div><strong>Base do mês</strong><span>Umov e carteira importados pela GSM</span></div></li>
+          <li><b>2</b><div><strong>Relatório do parceiro</strong><span>Conferido automaticamente</span></div></li>
+          <li><b>3</b><div><strong>Aprovação e NF</strong><span>Valor congelado, NF em PDF</span></div></li>
+        </ol>
       </div>
-      <ol class="passos">
-        <li><b>1</b><strong>Base do mês</strong><span>Umov e carteira importados pela GSM</span></li>
-        <li><b>2</b><strong>Relatório do parceiro</strong><span>Conferido automaticamente</span></li>
-        <li><b>3</b><strong>Aprovação e NF</strong><span>Valor congelado, NF em PDF</span></li>
-      </ol>
     </section>
-    <section class="login-form" aria-label="Entrar">
-      <form id="f" novalidate>
-        <div class="abas" role="tablist">
-          <button type="button" data-aba="entrar" class="${aba === 'entrar' ? 'on' : ''}">Entrar</button>
-          <button type="button" data-aba="primeiro" class="${aba === 'primeiro' ? 'on' : ''}">Primeiro acesso</button>
-          <button type="button" data-aba="senha" class="${aba === 'senha' ? 'on' : ''}">Nova senha</button>
-        </div>
-        ${aba === 'entrar' ? `
-          <label class="campo">E-mail<input id="email" type="email" autocomplete="username" required></label>
-          <label class="campo">Senha<input id="senha" type="password" autocomplete="current-password" required></label>
-          <button class="btn" type="submit">Entrar</button>
-          <p class="nota">Esqueceu a senha? Peça à GSM um código e use a aba "Nova senha".</p>
-        ` : `
-          <p style="margin:0;font-size:14px;color:var(--muted)">${aba === 'senha' ? 'Use o código de nova senha que a GSM enviou (vale 2 dias) e escolha a nova senha' : 'Use o código que a GSM enviou para você e escolha sua senha'} (mínimo de 8 caracteres).</p>
-          <label class="campo">E-mail<input id="email" type="email" autocomplete="username" required></label>
-          <label class="campo">Código do convite<input id="codigo" type="text" autocomplete="one-time-code" required style="text-transform:uppercase;letter-spacing:.12em"></label>
-          <label class="campo">Nova senha<input id="senha" type="password" autocomplete="new-password" required></label>
-          <label class="campo">Repita a senha<input id="senha2" type="password" autocomplete="new-password" required></label>
-          <button class="btn marca" type="submit">${aba === 'senha' ? 'Salvar nova senha' : 'Criar meu acesso'}</button>
-        `}
-        <div id="msg">${msg}</div>
-        <p class="nota">Cada parceiro vê apenas os próprios relatórios, divergências e valores.</p>
+    <section class="login-form" aria-label="${T[0]}">
+      <div class="lg-topo"><button type="button" class="btn sec peq" data-tema>${temaRot()}</button></div>
+      <form id="f" class="lg-cartao" novalidate>
+        <div><h2>${T[0]}</h2><p class="lg-sub">${T[1]}</p></div>
+        <div class="lg-abas" role="tablist" aria-label="Como entrar">${abaBtn('entrar', 'Entrar')}${abaBtn('primeiro', 'Primeiro acesso')}${abaBtn('senha', 'Nova senha')}</div>
+        ${campo('email', 'E-mail', 'type="email" autocomplete="username" inputmode="email"')}
+        ${aba === 'entrar' ? campoSenha('senha', 'Senha', 'current-password') : `
+          ${campo('codigo', aba === 'senha' ? 'Código de nova senha' : 'Código do convite', 'type="text" autocomplete="one-time-code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.12em"')}
+          ${campoSenha('senha', 'Nova senha', 'new-password', '<small>8 caracteres ou mais, com letra minúscula, letra maiúscula, número e símbolo (ex.: ! @ # $).</small>')}
+          ${campoSenha('senha2', 'Repita a senha', 'new-password')}`}
+        <div id="msg" aria-live="polite">${msg}</div>
+        <button class="btn marca lg-entrar" type="submit">${aba === 'entrar' ? 'Entrar' : aba === 'senha' ? 'Salvar nova senha' : 'Criar meu acesso'}</button>
+        ${aba === 'entrar' ? `<p class="lg-ajuda">É a primeira vez? Use <button type="button" data-aba="primeiro">Primeiro acesso</button>. Esqueceu a senha? Peça um código à GSM e use <button type="button" data-aba="senha">Nova senha</button>.</p>`
+          : `<p class="lg-ajuda">Já tem senha? <button type="button" data-aba="entrar">Entrar</button>.</p>`}
+        <p class="lg-ajuda lg-nota">Cada parceiro vê apenas os próprios relatórios, divergências e valores.</p>
       </form>
     </section>
   </div>`;
-  app.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => telaLogin(b.dataset.aba));
+  // trocar de aba mantém o e-mail já digitado
+  app.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { const e = $('#email') ? $('#email').value : ''; telaLogin(b.dataset.aba); if (e && $('#email')) $('#email').value = e; });
+  app.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.ver); if (!i) return; const mostrar = i.type === 'password';
+    i.type = mostrar ? 'text' : 'password'; b.textContent = mostrar ? 'Ocultar' : 'Mostrar'; b.setAttribute('aria-pressed', mostrar); });
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     const btn = $('#f button[type=submit]'); btn.disabled = true;

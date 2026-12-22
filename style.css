@@ -632,3 +632,55 @@ b.ruim{color:var(--brand-deep)}
 
 /* ===== Leitura nas telas de robôs (Torre e Números): nada abaixo de 13px ===== */
 .adm main :is(.tr-hero-umov small,.tr-hero-umov span,.tr-leg,.tr-hora,.tr-agora-txt,.tr-st,.tr-prox small,.tr-meta,.tr-freq,.tr-mini.vazio,.tr-nums small,.tr-umov-graf small,.tr-lane-nome,.rn-card .sub,.rn-leg,.rn-tile .t,.rn-tile .x,.rn-row){font-size:13px}
+
+/* ===== Login: painel da marca e cartão de entrada ===== */
+.lg .login-lado{flex:5 1 460px;gap:28px;padding:48px 64px 56px;background:radial-gradient(900px 560px at -10% 112%,color-mix(in srgb,var(--brand) 30%,transparent),transparent 62%),var(--panel)}
+.lg .login-lado img{height:56px;width:168px}
+.lg-fala{display:flex;flex-direction:column;gap:18px;max-width:640px;margin:auto 0}
+.lg .eyebrow{font-size:13px;letter-spacing:.2em}
+.lg .login-lado h1{font-size:clamp(36px,3vw,52px);line-height:1.08}
+.lg .login-lado p{font-size:18px;line-height:1.5;max-width:520px}
+.lg .passos{grid-template-columns:1fr;gap:0;max-width:520px;margin-top:14px}
+.lg .passos li{flex-direction:row;align-items:center;gap:16px;border-top:1px solid var(--panel-line);padding:16px 0}
+.lg .passos li:last-child{border-bottom:1px solid var(--panel-line)}
+.lg .passos b{flex:0 0 40px;height:40px;border-radius:50%;border:2px solid var(--brand);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#fff;line-height:1}
+.lg .passos div{display:flex;flex-direction:column;gap:2px}
+.lg .passos strong{font-size:17px;font-weight:600}
+.lg .passos span{font-size:15px;color:var(--on-dark)}
+.lg .login-form{flex:6 1 480px;flex-direction:column;gap:16px;padding:76px 32px 44px;background:var(--paper);position:relative}
+.lg-topo{position:absolute;top:20px;right:24px}
+.lg-cartao{width:100%;max-width:460px;background:var(--surface);border:1px solid var(--rule);border-radius:14px;padding:36px;display:flex;flex-direction:column;gap:20px;box-shadow:0 18px 50px rgba(0,0,0,.12)}
+.login-form form.lg-cartao{max-width:460px;gap:20px}
+.lg-cartao h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.4px}
+.lg-sub{margin:6px 0 0;font-size:15px;color:var(--muted);line-height:1.5}
+.lg-abas{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--ok-bg)}
+.lg-abas button{font:inherit;font-size:14px;font-weight:500;min-height:44px;border:0;border-radius:7px;background:none;color:var(--muted);cursor:pointer;padding:6px 10px;line-height:1.2;flex:1 1 auto;white-space:nowrap}
+.lg-abas button:hover{color:var(--ink)}
+.lg-abas button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.lg-campo{display:flex;flex-direction:column;gap:7px}
+.lg-campo label{font-size:14px;font-weight:600;color:var(--ink)}
+.lg-campo input{width:100%;min-height:52px;font-size:16px;border-radius:8px}
+.lg-campo input:focus-visible,.lg-abas button:focus-visible,.lg-ver:focus-visible,.lg-ajuda button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.lg-campo small{font-size:14px;color:var(--muted);line-height:1.45}
+.lg-campo input:-webkit-autofill,.lg-campo input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px var(--field) inset;-webkit-text-fill-color:var(--ink);caret-color:var(--ink)}
+.lg-senha{position:relative;display:block}
+.lg-senha input{padding-right:98px}
+.lg-ver{position:absolute;right:6px;top:50%;transform:translateY(-50%);font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--brand-deep);cursor:pointer}
+.lg-ver:hover{background:var(--ok-bg)}
+.lg-entrar{width:100%;min-height:54px;font-size:16px;border-radius:8px}
+.lg-cartao #msg:empty{display:none}
+.lg-ajuda{margin:0;font-size:14px;color:var(--muted);line-height:1.6}
+.lg-ajuda button{font:inherit;font-weight:600;color:var(--brand-deep);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.lg-nota{border-top:1px solid var(--rule-soft);padding-top:16px}
+@media (max-width:900px){
+  .lg .login-lado{flex-basis:100%;padding:22px 20px;gap:12px;border-left-width:6px}
+  .lg .login-lado img{height:40px;width:120px}
+  .lg-fala{margin:0;gap:8px}
+  .lg .login-lado h1{font-size:26px}
+  .lg .login-lado h1 br{display:none}
+  .lg .login-lado p,.lg .passos{display:none}
+  .lg .login-form{flex-basis:100%;padding:16px 14px 32px;justify-content:flex-start}
+  .lg-topo{position:static;align-self:flex-end}
+  .lg-cartao{padding:22px 18px;border-radius:12px;box-shadow:none}
+  .lg-cartao h2{font-size:24px}
+}
