@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1010';
+const VERSAO = '2026.12.22-1020';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -6406,8 +6406,8 @@ function escSalaPalco(k, robos, est) {
   const faixa = robos.length ? `<div style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap">${robos.map(r => { const on = r.est === 'viajando', fa = r.est === 'falha', c = on ? r.cor : fa ? '#FF5A6E' : '#8E8D96';
     return `<div data-robo="${esc(r.jobname)}" role="button" tabindex="0" title="Abrir o ${esc(r.nome)}" style="display:flex;align-items:center;gap:8px;background:#121115;border:1px solid ${on || fa ? c : '#2A2930'};border-radius:12px;padding:4px 12px 4px 8px;min-width:0;cursor:pointer"><span class="${on ? 'bob' : ''}" style="display:inline-flex">${escMiniRobo(r, 26)}</span><div style="min-width:0"><b style="font-size:12px;white-space:nowrap">${esc(r.nome)}</b><div class="mono" style="font-size:10.5px;color:${c};white-space:nowrap">${on ? 'trabalhando agora' : fa ? 'falhou na última saída' : 'próxima ' + proxTxt(r)}</div></div></div>`; }).join('')}</div>` : '';
   const pend = (((S.escDia || {}).pendencias) || []).filter(p => (ESC_R[p.robo] || {}).f === k).sort((a, b) => new Date(b.desde) - new Date(a.desde));
-  const aviso = pend.length ? `<div title="${esc(pend.map(p => '• ' + p.texto).join('\n'))}" style="flex:0 0 auto;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:#2A210F;border:1px solid #F2B544;border-radius:10px;padding:6px 12px;font-size:12px;color:#F2D9A0"><b style="color:#F2B544;white-space:nowrap">${pend.length} pendência(s) aberta(s)</b><span style="flex:1 1 180px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(pend[0].texto)}</span><span style="white-space:nowrap;color:#A9A9AD">Gerente de plantão</span></div>` : '';
-  const linhasPend = pend.map(p => li('!', esc(p.texto.length > 150 ? p.texto.slice(0, 150) + '…' : p.texto), '#F2B544')).join('');
+  let aviso = pend.length ? `<div title="${esc(pend.map(p => '• ' + p.texto).join('\n'))}" style="flex:0 0 auto;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:#2A210F;border:1px solid #F2B544;border-radius:10px;padding:6px 12px;font-size:12px;color:#F2D9A0"><b style="color:#F2B544;white-space:nowrap">${pend.length} pendência(s) aberta(s)</b><span style="flex:1 1 180px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(pend[0].texto)}</span><span style="white-space:nowrap;color:#A9A9AD">Gerente de plantão</span></div>` : '';
+  let linhasPend = pend.slice(0, 3).map(p => li('!', esc(p.texto.length > 150 ? p.texto.slice(0, 150) + '…' : p.texto), '#F2B544')).join('') + (pend.length > 3 ? li('', `… e mais ${pend.length - 3} (veja na Portaria)`, '#8E8D96') : '');
   const viagens = () => robos.flatMap(r => (r.historico || []).slice(0, 14).map(h => ({ ...h, nome: r.nome, cor: r.cor }))).sort((a, b) => new Date(b.inicio) - new Date(a.inicio));
   let K = [], corpo = '', pe = '', titTela = '', linhas = '', chips = [];
   if (k === 'usuarios') {
@@ -6429,16 +6429,23 @@ function escSalaPalco(k, robos, est) {
     chips = [[N(u0.novos), 'novos na última viagem', '#7CE0A3'], [N(U.fila), 'detalhes na fila', '#4D9FFF'], [hoje, 'viagens hoje', '#F2F2F3']];
     titTela = 'Baixas de campo chegando'; linhas = L.filter(e => e.tipo === 'campo').slice(0, 30).map(e => li(hora(e.t), esc(e.txt.replace(/^baixa em campo: /, '')))).join('');
   } else if (k === 'portaria') {
-    const G = T.seguranca || {}, det = Array.isArray(G.detalhes) ? G.detalhes : [], PM = SD.portaria || {}, todas = ((S.escDia || {}).pendencias || []).length;
+    const G = T.seguranca || {}, det = Array.isArray(G.detalhes) ? G.detalhes : [], PM = SD.portaria || {}, GE = SD.gerente || {};
+    const todasP = (((S.escDia || {}).pendencias) || []).slice().sort((a, b) => new Date(b.desde) - new Date(a.desde)), todas = todasP.length;
     const cor = G.criticos ? '#FF5A6E' : G.alertas ? '#F2B544' : '#4CD98A';
+    aviso = ''; linhasPend = ''; // nesta sala as pendências de todo o escritório são o painel principal
     K = [kpi('Segurança', G.criticos ? `${N(G.criticos)} crítico(s)` : G.alertas ? `${N(G.alertas)} alerta(s)` : 'Tudo certo', `${N(G.alertas)} alerta(s) · ${N(G.corrigidos)} corrigido(s)${G.feita_em ? ' · ronda de ' + dh(G.feita_em) : ''}`, cor, !!G.criticos),
-      kpi('Pendências no escritório', N(todas), todas ? 'o Gerente cuida de todas as salas' : 'nada esperando', todas ? '#F2B544' : '#4CD98A', todas > 0),
+      kpi('Pendências no escritório', N(todas), todas ? `${N(GE.resolvidas_hoje)} resolvida(s) hoje pelo Gerente${+GE.precisa_sales ? `<br>${N(GE.precisa_sales)} precisa(m) de você` : ''}` : 'nada esperando', todas ? '#F2B544' : '#4CD98A', todas > 0),
       kpi('Propostas de melhoria', N(PM.propostas_abertas), `${N(PM.feitas_30d)} melhoria(s) feita(s) em 30 dias`)];
-    corpo = painel('Checagens da última ronda', G.feita_em ? dh(G.feita_em) : 'sem ronda', det.map(x => `<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #1F1E24"><b style="color:${x.ok ? '#4CD98A' : '#F2B544'};font-size:15px;line-height:1.2;flex:0 0 14px">${x.ok ? '✓' : '!'}</b><div style="min-width:0"><b style="font-size:12.5px">${esc(x.item || '')}</b>${x.obs ? `<div style="font-size:11.5px;color:#A9A9AD">${esc(x.obs)}</div>` : ''}</div></div>`).join('') || '<span style="font-size:12px;color:#8E8D96">Sem detalhes da ronda.</span>', true);
-    pe = G.resumo ? esc(G.resumo.length > 300 ? G.resumo.slice(0, 300) + '…' : G.resumo) : 'Nenhuma ronda registrada ainda.';
-    chips = [[G.criticos || 0, 'crítico(s)', G.criticos ? '#FF5A6E' : '#4CD98A'], [G.alertas || 0, 'alerta(s)', G.alertas ? '#F2B544' : '#4CD98A'], [todas, 'pendências no escritório', '#F2B544'], [PM.propostas_abertas || 0, 'propostas de melhoria', '#F2F2F3']];
+    const sitG = { aberta: ['o Gerente tenta de novo', '#4D9FFF'], precisa_sales: ['precisa de você', '#FF5A6E'], resolvida: ['resolvida', '#4CD98A'] };
+    const listaP = todasP.map(p => { const r = ESC_R[p.robo] || {}, t = (GE.tratativas || {})[String(p.id)], [st, sc] = t ? (sitG[t.situacao] || [t.situacao, '#A9A9AD']) : ['na fila do Gerente', '#F2B544'];
+      return `<div style="padding:6px 0;border-bottom:1px solid #1F1E24"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:baseline"><b style="font-size:12.5px;color:${r.cor || '#F2F2F3'}">${esc(r.nome || p.robo)} <span class="mono" style="font-weight:400;font-size:10.5px;color:#8E8D96">desde ${dh(p.desde)}</span></b><span class="mono" style="font-size:10.5px;color:${sc};white-space:nowrap">${esc(st)}${t && t.tentativas > 1 ? ` · ${N(t.tentativas)} tentativas` : ''}</span></div><div style="font-size:11.5px;color:#C9C9CC;line-height:1.4">${esc(p.texto.length > 170 ? p.texto.slice(0, 170) + '…' : p.texto)}</div>${t && t.nota ? `<div style="font-size:11px;color:#A9A9AD;line-height:1.4">Gerente: ${esc(t.nota)}</div>` : ''}</div>`; }).join('');
+    const ug = GE.ultima;
+    corpo = painel('Pendências abertas no escritório', ug ? `Gerente passou às ${dh(ug.inicio)} · ${N(GE.rodadas_hoje)} passada(s) hoje` : 'o Gerente ainda não passou', listaP || '<span style="font-size:12px;color:#8E8D96">Nenhuma pendência aberta. O Gerente segue de plantão.</span>', true)
+      + (det.length ? painel('Checagens da última ronda', G.feita_em ? dh(G.feita_em) : '', `<div class="esc-rol" style="max-height:132px;overflow-y:auto">${det.map(x => `<div style="display:flex;gap:10px;align-items:flex-start;padding:4px 0;border-bottom:1px solid #1F1E24"><b style="color:${x.ok ? '#4CD98A' : '#F2B544'};font-size:14px;line-height:1.2;flex:0 0 14px">${x.ok ? '✓' : '!'}</b><div style="min-width:0"><b style="font-size:12px">${esc(x.item || '')}</b>${x.obs ? `<span style="font-size:11.5px;color:#A9A9AD"> · ${esc(x.obs)}</span>` : ''}</div></div>`).join('')}</div>`) : '');
+    pe = G.resumo ? 'Última ronda de segurança: ' + esc(G.resumo.length > 240 ? G.resumo.slice(0, 240) + '…' : G.resumo) : 'Nenhuma ronda de segurança registrada ainda.';
+    chips = [[todas, 'pendências no escritório', '#F2B544'], [N(GE.resolvidas_hoje), 'resolvidas hoje pelo Gerente', '#4CD98A'], [G.criticos || 0, 'crítico(s) de segurança', G.criticos ? '#FF5A6E' : '#4CD98A'], [G.alertas || 0, 'alerta(s) de segurança', G.alertas ? '#F2B544' : '#4CD98A']];
     const tpm = { feita: ['feita', '#4CD98A'], proposta: ['proposta', '#F2B544'], descartada: ['descartada', '#8E8D96'] };
-    titTela = 'Ronda e melhorias'; linhas = (det.filter(x => !x.ok).map(x => li('!', `${esc(x.item)}${x.obs ? ' — ' + esc(x.obs) : ''}`, '#F2B544')).join('') || li('✓', 'Ronda sem pendência', '#4CD98A'))
+    titTela = 'Ronda e melhorias'; linhas = (det.filter(x => !x.ok).map(x => li('!', `${esc(x.item)}${x.obs ? ' — ' + esc(x.obs) : ''}`, '#F2B544')).join('') || (G.feita_em ? li('✓', 'Ronda sem pendência', '#4CD98A') : ''))
       + (PM.ultimas || []).map(m => { const [t, c] = tpm[m.tipo] || [m.tipo, '#C9C9CC']; return li(diaTxt(m.criado_em), `<span style="color:${c}">${esc(t)}</span> · ${esc(m.titulo || '')}`); }).join('');
   } else if (k === 'whatsapp') {
     const C = ((T.robos || []).find(r => r.jobname === 'canhoteiro-whatsapp') || {}).canhotos || {};
