@@ -481,7 +481,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:820px){.sec-abas{padding:8px 10px 0;flex-wrap:nowrap;overflow-x:auto}.sec-abas a{white-space:nowrap}}
 
 /* ===== Hoje ===== */
-.hj-quando{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:10px;text-transform:capitalize}
+.hj-quando{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:10px}
 #hj{display:flex;flex-direction:column;gap:26px}
 .hj-sec{display:flex;flex-direction:column;gap:12px}
 .hj-sec h2{margin:0;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}

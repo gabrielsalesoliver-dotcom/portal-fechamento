@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1800';
+const VERSAO = '2026.12.22-1810';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -286,7 +286,7 @@ const VIEWS = { hoje: () => vHoje(), robos: () => { location.replace('#' + robos
 // ================= Hoje: o que precisa de decisão agora =================
 async function vHoje() {
   const m = $('#main');
-  const dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+  const dia0 = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }), dia = dia0.charAt(0).toUpperCase() + dia0.slice(1);
   m.innerHTML = `<div class="topo"><div><h1>Hoje</h1><p>O que precisa de decisão agora, com prazo e valor. Cada linha abre a tela onde se resolve.</p></div><span class="hj-quando">${esc(dia)} · <button type="button" class="btn sec peq" id="hj-atualizar">Atualizar</button></span></div><div id="hj"><p class="nota">Lendo o dia…</p></div>`;
   $('#hj-atualizar').onclick = () => { S.hojeD = null; atualizarBadges(true); vHoje(); };
   const idsAb = S.comps.filter(c => c.status === 'aberta').map(c => c.id);
@@ -335,17 +335,18 @@ function hojeDesenhar() {
   Object.entries(porComp).forEach(([id, x]) => { const c = S.comps.find(k => k.id === id); if (!c || !x.pagos || !x.ab) return;
     add('alerta', nomeMes(c.mes).split('/')[0].toLowerCase(), `<b>${x.ab} fechamento(s) aprovado(s) de ${nomeMes(c.mes)}</b> ainda sem pagamento registrado`, x.va, '#pendencias', id); });
   // fechamento do mês (mesmos contadores do menu)
+  const cBadge = S.comps.filter(c => c.status === 'aberta').sort((x, y) => y.mes.localeCompare(x.mes))[0];
   const mesB = S.badgesMes ? S.badgesMes.split('/')[0].toLowerCase() : 'mês';
   [['conferencia', 'alerta', 'envio(s) de parceiro aguardando a GSM conferir'], ['notas', 'alerta', 'NF(s) a conferir'], ['adiantamentos', 'alerta', 'pedido(s) de adiantamento ou antecipação aguardando decisão'],
     ['pacote', 'alerta', 'parceiro(s) com NF conferida, prontos para montar lote'], ['pendencias', 'neutro', 'parceiro(s) para cobrar (base, resposta ou NF)']]
-    .forEach(([k, tom, t]) => { if (b[k]) add(tom, mesB, `<b>${b[k]}</b> ${t}`, null, '#' + k); });
+    .forEach(([k, tom, t]) => { if (b[k] && !(k === 'pendencias' && cBadge && cBadge.liberada_parceiros === false)) add(tom, mesB, `<b>${b[k]}</b> ${t}`, null, '#' + k); });
   if (b.operacao) add('neutro', '7 dias', `<b>${b.operacao}</b> atendimento(s) do Umov fora do previsto a revisar`, null, '#operacao');
   // canhotos da Massei e divergências antigas
   const A = PAN && PAN.aberto;
   if (A && +A.sem_n) add('alerta', 'Massei', `<b>${fmtN(+A.sem_n)} notas da Massei</b> em aberto sem canhoto`, A.sem_v, '#escritorio');
   if (divs && divs.length) { const v = divs.reduce((t, d) => t + (+d.valor || 0), 0), desde = divs.reduce((t, d) => !t || d.criado_em < t ? d.criado_em : t, null);
     const pagas = new Set(S.comps.filter(c => c.status === 'fechada' || (porComp[c.id] && porComp[c.id].pagos)).map(c => c.id)), nP = divs.filter(d => pagas.has(d.competencia_id)).length;
-    add(nP ? 'alerta' : 'neutro', 'desde ' + dmT(desde), `<b>${fmtN(divs.length)} divergências em análise</b>${nP ? `, ${fmtN(nP)} delas de meses que já tiveram pagamento` : ''}`, v, '#conferencia'); }
+    add(nP ? 'alerta' : 'neutro', 'desde ' + dmT(desde), `<b>${fmtN(divs.length)} divergências em análise</b>${nP === divs.length ? ', todas de meses que já tiveram pagamento' : nP ? `, ${fmtN(nP)} delas de meses que já tiveram pagamento` : ''}`, v, '#conferencia'); }
   if (mem && memNivel(mem) !== 'ok') add(memNivel(mem) === 'critico' ? 'erro' : 'alerta', 'banco', `<b>Banco de dados em ${Math.round(100 * mem.db_bytes / mem.db_limite)}% do limite</b>${mem.dias_ate_limite_db != null ? `: no ritmo atual enche em cerca de ${mem.dias_ate_limite_db} dias` : ''}`, null, '#torre');
   const ORD = { erro: 0, alerta: 1, neutro: 2 }; itens.sort((x, y) => ORD[x.tom] - ORD[y.tom]);
   const urg = itens.filter(x => x.tom !== 'neutro'), acomp = itens.filter(x => x.tom === 'neutro');
