@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.22-1900';
+const VERSAO = '2026.12.25-1850';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -5811,10 +5811,14 @@ const RX_INTERROMPIDO = /due to user request|^job canceled/i;
 // "Sem rodar no prazo" exige uma saída perdida: a primeira prevista na agenda depois da última rodada boa já passou (com folga).
 // Sem isso, robô que só roda em dia útil aparecia atrasado toda madrugada e todo fim de semana.
 const ROBO_SAIDA = {};
+// feriado nacional (data de Brasília): a operação fica parada e os robôs de dia útil não saem
+const ehFeriadoBR = ms => typeof FERIADOS_NAC !== 'undefined' && FERIADOS_NAC.includes(new Date(+ms - 108e5).toISOString().slice(0, 10));
 function roboPerdeuSaida(r, okEm, agora) {
   if (!r.schedule) return true;
   const k = r.jobname + '|' + r.schedule + '|' + Math.floor(okEm / 60000);
-  if (!(k in ROBO_SAIDA)) { const d = proximaCron(r.schedule, new Date(okEm)); ROBO_SAIDA[k] = d ? +d : null; }
+  if (!(k in ROBO_SAIDA)) { let d = proximaCron(r.schedule, new Date(okEm));
+    for (let i = 0; d && ehFeriadoBR(+d) && i < 40; i++) d = proximaCron(r.schedule, d); // saída em feriado não conta como perdida
+    ROBO_SAIDA[k] = d ? +d : null; }
   const prox = ROBO_SAIDA[k], folga = r.jobid != null ? Math.min(60, Math.max(5, (+r.tolerancia_min || 90) * 0.15)) : 90;
   return prox == null || prox + folga * 60000 < agora;
 }
@@ -6411,7 +6415,7 @@ const ESC_AGENDA_DESDE = +new Date('2026-12-08T14:52:00Z');
 const ESC_ROTINAS = ['coletas-umov', 'emissor-cte-renasoft', 'canhoteiro-whatsapp', 'cobrador-whatsapp', 'cancelador-cte-renasoft', 'pacote-transcricao', 'pagamento-combag-logim', 'vigia-seguranca', 'ronda-nf-parceiros', 'cobranca-fechamento', 'gerente-robos'];
 const ESC_ST = { ok: ['var(--eco, #1D9E75)', 'feito'], nada: ['#7CC4A8', 'rodou, nada a fazer'], esperando: ['#EF9F27', 'esperando você'], falhou: ['#E24B4A', 'falhou'], atrasado: ['#E24B4A', 'não rodou'], rodando: ['#378ADD', 'rodando agora'], parado: ['#FF7A45', 'parado (sem fim há 90+ min)'] };
 function escQuadroDados(robos) {
-  const D = S.escDia || { execucoes: [], pendencias: [] }, agora = Date.now(), por = {};
+  const D = S.escDia || { execucoes: [], pendencias: [] }, agora = Date.now(), por = {}, feriado = ehFeriadoBR(agora);
   ESC_ROTINAS.forEach(j => { const r = robos.find(x => x.jobname === j); if (r) por[j] = r; });
   const linhas = Object.values(por).map(r => {
     const execs = (D.execucoes || []).filter(e => e.robo === r.jobname).map(e => ({ ...e, t: +new Date(e.inicio) }));
@@ -6423,7 +6427,7 @@ function escQuadroDados(robos) {
       if (!e) e = execs.find(x => !usados.has(x) && x.t >= t - 3e5 && x.t < t + 27e5);
       if (e) usados.add(e);
       const st = e ? (e.status === 'rodando' && !e.fim && e.t < agora - 54e5 ? 'parado' : e.status) : (t + 9e5 < agora ? 'atrasado' : null);
-      return { t, st, e }; }).filter(p => p.e || (!desligado && p.t >= ESC_AGENDA_DESDE && p.t >= primeira - 9e5));
+      return { t, st, e }; }).filter(p => p.e || (!desligado && !feriado && p.t >= ESC_AGENDA_DESDE && p.t >= primeira - 9e5));
     const extras = execs.filter(e => !usados.has(e) && e.t >= agora - 864e5 && new Date(e.t).toDateString() === new Date().toDateString());
     return { r, prev, extras };
   });
