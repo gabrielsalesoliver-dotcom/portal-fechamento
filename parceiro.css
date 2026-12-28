@@ -71,5 +71,6 @@
 .pp .bar small{display:block;font-size:13px;color:var(--mu)}.pp .bar b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.pp .bar>div+div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .pp .ms{display:grid;gap:10px}.pp .ms div{background:var(--rule-soft);border-radius:13px;padding:10px 14px;max-width:85%;justify-self:start;overflow-wrap:anywhere}.pp .ms .me{justify-self:end;background:var(--btn);color:var(--on-btn)}.pp .ms small{display:block;font-size:12px;opacity:.8}
 /* nota e adiantamento: blocos que já existiam, no espaço da tela nova */
+.pp .dia{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.pp .dia .topo h1{font-size:22px}.pp .dia .topo p{font-size:14px;color:var(--mu)}
 .pp .velho .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.pp .velho .tabela{overflow-x:auto}
 @media(prefers-reduced-motion:reduce){.pp *{transition:none!important;animation:none!important}}

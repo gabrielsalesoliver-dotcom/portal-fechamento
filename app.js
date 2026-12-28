@@ -3,7 +3,7 @@ import { decodeText, parseCSV, parseUmov, resumoUmov, parseCarteira, parseAtendi
 import BR from './brasil.js?v=2026.11.03-1420';
 import { gerarModelo } from './modelo.js?v=2026.11.03-1420';
 import { lerLinhas, casar } from './importa.js?v=2026.11.13-1215';
-import { portalParceiro } from './parceiro.js?v=2026.12.28-1130';
+import { portalParceiro } from './parceiro.js?v=2026.12.28-1145';
 
 const SB_URL = 'https://quqatijyafqgybzkbuhv.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1cWF0aWp5YWZxZ3liemtidWh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxMzU0NTIsImV4cCI6MjEwNzcxMTQ1Mn0.BTIoDePK8klSS3k2RwwQ6WPuFPJ4SJt16GFjDcpP4r0';
@@ -11,7 +11,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.28-1130';
+const VERSAO = '2026.12.28-1145';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -1008,7 +1008,7 @@ async function vVerParceiro() {
 // Tela nova do parceiro (parceiro.js). Por enquanto só o gestor abre; o acesso do parceiro continua na tela atual.
 function abrirPortalNovo(raiz) {
   const c = S.compsP.find(x => x.id === S.compPId) || S.compsP[0]; if (!raiz || !c) return;
-  return portalParceiro(raiz, { sb, q, todas, c, comps: S.compsP, parc: S.parc, previa: S.previa, userId: S.user.id, lerPlanilha: lerPlanilhaLimitada, lerLinhas, casar, numBR, safeName, secaoNF, secaoAdiantamento, avisa: alertaTopo,
+  return portalParceiro(raiz, { sb, q, todas, c, comps: S.compsP, parc: S.parc, previa: S.previa, userId: S.user.id, lerPlanilha: lerPlanilhaLimitada, lerLinhas, casar, numBR, safeName, secaoNF, secaoAdiantamento, acompanha: vParceiroAcomp, avisa: alertaTopo,
     trocaMes: id => { S.compPId = id; abrirPortalNovo(raiz); } });
 }
 
@@ -7256,7 +7256,7 @@ async function vParceiroAcomp(el) {
   el.innerHTML = '<div class="carregando">Carregando os seus atendimentos no Umov…</div>';
   let PA, PR, EX, PV;
   try { [PA, PR, EX, PV] = await Promise.all([q(sb.rpc('umov_painel', { ...args, p_cliente: null })), q(sb.rpc('umov_prev_real', { ...args, p_cliente: null })),
-      todas(() => sb.rpc('umov_extras', args)), q(sb.rpc('parceiro_previa_valor', args)).catch(() => null)]); }
+      todas(() => sb.rpc('umov_extras', args)), el.dataset.semvalor ? null : q(sb.rpc('parceiro_previa_valor', args)).catch(() => null)]); }
   catch (e) { el.innerHTML = `<div class="msg alerta">Não foi possível carregar o acompanhamento: ${esc(e.message)}</div>`; return; }
   A.PA = PA; A.PR = PR; A.EX = EX || []; A.PV = PV; desenharAcomp(el);
 }
@@ -7264,7 +7264,7 @@ function desenharAcomp(el) {
   const A = S.pacomp, PA = A.PA || {}, PR = A.PR || {}, EX = A.EX, PV = A.PV; const k = PA.kpi || {}, t = PR.tot || {};
   const n0 = v => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); const pc = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
   const hoje = isoDia(new Date()); const naoAut = EX.filter(r => r.rev_situacao === 'nao_autorizado'), revisar = EX.filter(r => !r.rev_situacao);
-  const tipo = PV?.tipo || S.parc.tipo || ''; const unit = tipo !== 'Fechado'; const tk = Number(PV?.ticket_medio) || 0;
+  const tipo = PV?.tipo || S.parc.tipo || ''; const unit = !el.dataset.semvalor && tipo !== 'Fechado'; const tk = Number(PV?.ticket_medio) || 0;
   const previa = PV ? (tipo === 'Fechado' ? Number(PV.fixo) : tipo === 'Misto' ? Number(PV.fixo) + Number(PV.unit_realizado) : Number(PV.unit_realizado)) : null;
   const per = [['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Mês atual'], ['ant', 'Mês anterior']];
   // o que pode afetar o pagamento
