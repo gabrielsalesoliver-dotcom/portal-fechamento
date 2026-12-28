@@ -3,6 +3,7 @@ import { decodeText, parseCSV, parseUmov, resumoUmov, parseCarteira, parseAtendi
 import BR from './brasil.js?v=2026.11.03-1420';
 import { gerarModelo } from './modelo.js?v=2026.11.03-1420';
 import { lerLinhas, casar } from './importa.js?v=2026.11.13-1215';
+import { portalParceiro } from './parceiro.js?v=2026.12.28-1130';
 
 const SB_URL = 'https://quqatijyafqgybzkbuhv.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1cWF0aWp5YWZxZ3liemtidWh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxMzU0NTIsImV4cCI6MjEwNzcxMTQ1Mn0.BTIoDePK8klSS3k2RwwQ6WPuFPJ4SJt16GFjDcpP4r0';
@@ -10,7 +11,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.25-1850';
+const VERSAO = '2026.12.28-1130';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -993,14 +994,22 @@ async function vVerParceiro() {
   m.innerHTML = `<div class="topo"><div><h1>Portal do parceiro</h1><p>A mesma tela que o parceiro vê, com os dados dele. Como gestor, você pode baixar o modelo, enviar o relatório e responder itens em nome do parceiro. Tudo fica registrado como feito pela GSM.</p></div>
     <label class="campo" style="min-width:300px">Parceiro<select id="pvp">${ativos.map(p => `<option value="${p.id}" ${p.id === S.previaParc ? 'selected' : ''}>${esc(p.regiao)} · ${esc(p.nome)}</option>`).join('')}</select></label></div>
     <div class="msg alerta" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Acesso do gestor: você vê todos os meses, inclusive os ainda não liberados para o parceiro.</span><button class="btn sec peq" id="bx-todos">Baixar bases de todos os parceiros (.zip)</button></div>
+    <nav class="abas" aria-label="Versão da tela">${[[false, 'Tela atual'], [true, 'Tela nova (só você vê)']].map(([k, t]) => `<button type="button" data-ppn="${k}" class="${!!S.ppNova === k ? 'on' : ''}">${t}</button>`).join('')}</nav>
     <div id="pvcorpo" style="display:flex;flex-direction:column;gap:22px;border:1px dashed var(--rule);border-radius:10px;padding:20px;background:var(--surface)"><div class="carregando">Carregando…</div></div>`;
   $('#pvp').onchange = e => { S.previaParc = e.target.value; S.compPId = null; vVerParceiro(); };
   $('#bx-todos').onclick = e => { const c = S.comps.find(x => x.id === S.compPId) || comp(); if (c) baixarBasesTodos(c, e.currentTarget); };
+  m.querySelectorAll('[data-ppn]').forEach(b => b.onclick = () => { S.ppNova = b.dataset.ppn === 'true'; vVerParceiro(); });
   S.previa = true;
   S.parc = await q(sb.from('parceiros').select('*').eq('id', S.previaParc).single());
   S.compsP = S.comps.slice().sort((a, b) => b.mes.localeCompare(a.mes));
   if (!S.compPId || !S.compsP.some(c => c.id === S.compPId)) S.compPId = (S.compsP.find(c => c.liberada_parceiros) || S.compsP.find(c => c.status === 'aberta') || S.compsP[0])?.id;
-  vParceiroInicio();
+  S.ppNova ? abrirPortalNovo($('#pvcorpo')) : vParceiroInicio();
+}
+// Tela nova do parceiro (parceiro.js). Por enquanto só o gestor abre; o acesso do parceiro continua na tela atual.
+function abrirPortalNovo(raiz) {
+  const c = S.compsP.find(x => x.id === S.compPId) || S.compsP[0]; if (!raiz || !c) return;
+  return portalParceiro(raiz, { sb, q, todas, c, comps: S.compsP, parc: S.parc, previa: S.previa, userId: S.user.id, lerPlanilha: lerPlanilhaLimitada, lerLinhas, casar, numBR, safeName, secaoNF, secaoAdiantamento, avisa: alertaTopo,
+    trocaMes: id => { S.compPId = id; abrirPortalNovo(raiz); } });
 }
 
 function rotear() {
