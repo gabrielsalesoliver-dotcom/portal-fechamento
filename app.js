@@ -5,13 +5,15 @@ import { gerarModelo } from './modelo.js?v=2026.11.03-1420';
 import { lerLinhas, casar } from './importa.js?v=2026.11.13-1215';
 import { portalParceiro } from './parceiro.js?v=2026.12.28-1145';
 
-const SB_URL = 'https://quqatijyafqgybzkbuhv.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1cWF0aWp5YWZxZ3liemtidWh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxMzU0NTIsImV4cCI6MjEwNzcxMTQ1Mn0.BTIoDePK8klSS3k2RwwQ6WPuFPJ4SJt16GFjDcpP4r0';
+// Ambiente de teste (pasta /teste): outro banco, só com dados inventados. A página de teste nem consegue falar com o banco real.
+const TESTE = window.PORTAL_TESTE === true;
+const SB_URL = TESTE ? 'https://otaoqtauadgkwxlmaqzl.supabase.co' : 'https://quqatijyafqgybzkbuhv.supabase.co';
+const SB_KEY = TESTE ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90YW9xdGF1YWRna3d4bG1hcXpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NjY3NTEsImV4cCI6MjExNDA0Mjc1MX0.6Zg9kDL6iXFkDj4yv-Osedm9Zw2aAAqRtAuavE0g7Kw' : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1cWF0aWp5YWZxZ3liemtidWh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxMzU0NTIsImV4cCI6MjEwNzcxMTQ1Mn0.BTIoDePK8klSS3k2RwwQ6WPuFPJ4SJt16GFjDcpP4r0';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.28-1145';
+const VERSAO = '2026.12.28-1215';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
@@ -282,6 +284,7 @@ const SECOES = [
   ['parceiros', 'Parceiros', [['cadastro', 'Parceiros e rotas'], ['verparceiro', 'Portal do parceiro (GSM)']]],
   ['ajustes', 'Ajustes', [['acessos', 'Acessos e convites'], ['backup', 'Cópia de segurança']]],
 ];
+if (TESTE) SECOES.splice(SECOES.findIndex(x => x[0] === 'robos'), 1); // os robôs não rodam no ambiente de teste
 const MENU = SECOES.map(([, g, itens]) => [g, itens]);
 const VIEWS = { hoje: () => vHoje(), robos: () => vRobos(), financeiro: () => vFinanceiro(), torre: () => vTorre(), escritorio: () => vEscritorio(), robonum: () => vRoboNumeros(), operacao: () => vOperacao($('#main')), painel: () => vPainel(), umov: () => vUmov(), carteira: () => vCarteira(), pontos: () => vPontos(), competencias: () => vCompetencias(), acessos: () => vAcessos(), diretoria: () => vDiretoria($('#main')), historico: () => vHistorico(), backup: () => vBackup(), conferencia: () => vConferencia(), verparceiro: () => vVerParceiro(), pendencias: () => vPendencias(), notas: () => vNotas(), cadastro: () => vCadastro(), adiantamentos: () => vAdiantamentos(), pacote: () => vPacote() };
 
@@ -2074,12 +2077,19 @@ function telaParceiro() {
     <main id="main" style="max-width:1100px;width:100%;margin:0 auto"></main>
   </div>`;
   $('#sair').onclick = sair; $('#lnkpriv').onclick = verPrivacidade;
-  vParceiroInicio();
+  TESTE ? parceiroTeste() : vParceiroInicio();
+}
+// No ambiente de teste o parceiro abre na tela nova e pode comparar com a que está no ar
+function parceiroTeste() {
+  S.ppNova = S.ppNova !== false;
+  $('#main').innerHTML = `<nav class="abas" aria-label="Versão da tela">${[[true, 'Tela nova'], [false, 'Tela atual']].map(([k, r]) => `<button type="button" data-ppn="${k}" class="${S.ppNova === k ? 'on' : ''}">${r}</button>`).join('')}</nav><div id="ptcorpo" style="display:flex;flex-direction:column;gap:22px"></div>`;
+  $('#main').querySelectorAll('[data-ppn]').forEach(b => b.onclick = () => { S.ppNova = b.dataset.ppn === 'true'; parceiroTeste(); });
+  S.ppNova ? abrirPortalNovo($('#ptcorpo')) : vParceiroInicio();
 }
 
 async function vParceiroInicio() {
   if (S.baseFechada === undefined) S.baseFechada = !!S.previa;
-  const m0 = S.previa && $('#pvcorpo') ? $('#pvcorpo') : $('#main');
+  const m0 = S.previa && $('#pvcorpo') ? $('#pvcorpo') : $('#ptcorpo') || $('#main');
   S.pAba = S.pAba || 'acomp';
   m0.innerHTML = `<nav class="abas" aria-label="Seções do portal">${[['acomp', 'Acompanhamento em tempo real'], ['fech', 'Fechamento do mês']].map(([k, t]) => `<button type="button" data-paba="${k}" class="${S.pAba === k ? 'on' : ''}">${t}</button>`).join('')}</nav><div id="pcorpo" style="display:flex;flex-direction:column;gap:22px"></div>`;
   m0.querySelectorAll('[data-paba]').forEach(b => b.onclick = () => { S.pAba = b.dataset.paba; vParceiroInicio(); });
