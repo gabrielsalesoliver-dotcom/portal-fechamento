@@ -66,6 +66,8 @@
 .pp .cal button{font-weight:600;color:var(--ink);cursor:pointer;background:color-mix(in srgb,var(--ok) var(--h),var(--c1))}.pp .cal button:hover{box-shadow:0 0 0 2px var(--ok)}.pp .cal button[aria-pressed=true]{background:var(--btn);color:var(--on-btn);box-shadow:none}
 .pp .qd{justify-self:end;display:inline-flex;align-items:center;gap:3px;background:var(--c1);color:var(--ink);border-radius:6px;padding:2px 5px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}.pp .qd svg{width:12px;height:12px}@container(max-width:400px){.pp .qd svg{display:none}}
 .pp .key{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;color:var(--mu)}.pp .key i{width:16px;height:12px;border-radius:4px;background:color-mix(in srgb,var(--ok) var(--h),var(--c1))}
+/* antecipação no topo da nota */
+.pp .apg{border:2px solid var(--brand)}.pp .aq{background:var(--c2);border-radius:13px;padding:14px 16px}.pp .aq small{display:block;font-size:13px;color:var(--mu)}.pp .aq b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* barra de envio e conversa */
 .pp .bar{position:sticky;bottom:10px;z-index:2;background:var(--c1);border:1px solid var(--li);border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.16);padding:12px 18px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
 .pp .bar small{display:block;font-size:13px;color:var(--mu)}.pp .bar b{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.pp .bar>div+div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}

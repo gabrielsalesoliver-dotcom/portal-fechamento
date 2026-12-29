@@ -3,7 +3,7 @@ import { decodeText, parseCSV, parseUmov, resumoUmov, parseCarteira, parseAtendi
 import BR from './brasil.js?v=2026.11.03-1420';
 import { gerarModelo } from './modelo.js?v=2026.11.03-1420';
 import { lerLinhas, casar } from './importa.js?v=2026.11.13-1215';
-import { portalParceiro } from './parceiro.js?v=2026.12.28-1145';
+import { portalParceiro } from './parceiro.js?v=2026.12.29-1900';
 
 // Ambiente de teste (pasta /teste): outro banco, só com dados inventados. A página de teste nem consegue falar com o banco real.
 const TESTE = window.PORTAL_TESTE === true;
@@ -13,7 +13,7 @@ const sb = window.supabase.createClient(SB_URL, SB_KEY);
 if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const app = document.getElementById('app');
 
-const VERSAO = '2026.12.28-1215';
+const VERSAO = '2026.12.29-1900';
 const S = { user: null, perfil: null, comps: [], parceiros: [], rotas: {}, view: 'painel', compId: null, umovPrev: null, cartPrev: null };
 
 // ---------- utilidades ----------
